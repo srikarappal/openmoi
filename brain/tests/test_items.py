@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from moi_brain.items import (
+    HANDLE,
     page_source_id,
     canonical_url,
     host_label,
@@ -181,3 +182,7 @@ def test_sources_are_named_as_people_name_them():
         "watch:visa.example/slots": "visa.example/slots", "app:calendar": "Calendar", "app:files:abc123": "your files", "history:mail": "your orders in Mail",
         "history:amazon": "your amazon history", "collection:read_later": "read later", "odd": "odd",
     }
+
+
+def test_handles_keep_their_hyphens_and_dots():
+    assert HANDLE.findall("Priya: linkedin @priya-shah, x @priya. Maya: @maya.kim, @ben_o-") == ["@priya-shah", "@priya", "@maya.kim", "@ben_o"]

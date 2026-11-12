@@ -26,7 +26,8 @@ WEB_SCHEMES = {"http", "https"}
 SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov"}
 WHITESPACE = re.compile(r"\s+")
 MAX_TEXT = 4000
-HANDLE = re.compile(r"@[\w.]*\w")
+# A handle as people write it, hyphens included (LinkedIn's priya-shah).
+HANDLE = re.compile(r"@[\w.-]*\w")
 # Answers the tagging pass gives to the questions rules ask live in Item.extra under judged:<name>.
 JUDGED_PREFIX = "judged:"
 
