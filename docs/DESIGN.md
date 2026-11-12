@@ -1522,6 +1522,36 @@ Sites tune their feeds for their own goals: time on site, ads, outrage. openMoi 
 | 10 | Your reading as memory | every article you open -> 3 line note in the journal -> "what was that lithium piece?" answered from what you actually read | built |
 | 11 | Updates, not repeats | new item on a story you followed -> "what changed since you read it Oct 3" -> retellings hidden | built |
 | 12 | Share a filter, not a feed | a friend's "AI news without hype" view file -> runs on your own sources and session -> experts publish judgment instead of content | built |
+| 13 | News as a meme | open a news site -> each story drawn as a meme or a four panel comic in your humor -> the facts and the source one tap away | proposed |
+| 14 | A summary that knows you | a 10+ minute video -> summary built from your memory -> skips what your journal shows you already know, answers what you care about, can say "nothing new for you" | proposed (summaries built; not yet shaped by memory) |
+| 15 | Clickbait answered | bait headline -> article read in the background -> title rewritten to say what happened ("the one food doctors avoid" -> "processed meat") -> the curiosity gap closes before you click | proposed |
+| 16 | Spoiler shield | your watch history says where you are in a show, a book or last night's game -> spoilers hidden on every site -> shown once you catch up | proposed |
+| 17 | Your people's take | any product, restaurant, film or article page -> what the people you follow already said about it across every network -> strangers' reviews second | proposed (the mentions recipe is its reverse) |
+| 18 | Your stakes first | holdings, employer, city and kids' school read locally from your own logins -> news ranked by what touches your life -> each item says why it matters to you | proposed |
+| 19 | Life admin board | every portal you log in to (school, utilities, insurance, health, tax) -> one list of what is due and what changed -> no portal has an API, your session does | proposed (assist mode for portals with short sessions, see below) |
+| 20 | Any listing as your table | apartments, flights or cars on any site -> a table with columns computed from your memory: commute to your office, price per square foot, fits your garage | proposed |
+| 21 | Train their algorithm | your rules -> "not interested", mute and unfollow pressed on the platform for you, one confirmed batch at a time -> the raw site improves even with openMoi closed | proposed (the gate and the cleanup agent are built) |
+| 22 | Friendship without the feed | the few moments this week that deserve a word (a baby, a new job, a loss) found across every network -> a draft in your voice for each -> you confirm, it sends | proposed |
+| 23 | A pause before you buy | checkout page -> a card with what the page hides: you bought a similar one in March, the price was lower two weeks ago, this month's impulse total, your savings goal | proposed (price history and Mail orders built) |
+| 24 | Learn while you scroll | posts you would read anyway -> shown in the language you are learning, at your level -> every tenth card quizzes you on last week's reading | proposed |
+| 25 | Leave without losing | your own posts, saves, playlists and follow lists mirrored into your files as you browse -> quitting a platform costs you nothing | proposed |
+| 26 | Ads gone by construction | the lens draws only items, so banners never exist -> a judgment drops sponsored posts and paid "recommendations" that blocklists miss because they look like content | lens built; the sponsored judgment is a rule you write |
+| 27 | Attention they cannot measure | the site sees a reader scrolling at an even pace, not what you lingered on, clicked or skipped -> images arrive through the proxy without your cookies -> the profile it builds of you goes stale | partly built (proxy, stripped tracking parameters, lenses off the network); trackers still run inside reader tabs |
+| 28 | Scam shield from your own history | "your package is held", a fake store or an impersonated friend -> flagged because your Mail shows no such order and your people file shows another account for that friend | proposed |
+
+Plain ad and tracker blocking exists today, so 26 to 28 count only for what openMoi's way of reading adds. Blocking trackers inside reader tabs would be new work and risks breaking sites or tripping their bot checks.
+
+**Sign in, 2FA and banks.** openMoi never signs in for you and never sees a password or a code.
+
+```
+you sign in yourself, 2FA included -> the session cookie stays in your browser
+  -> openMoi reads pages inside that session -> the session expires or a check appears
+  -> openMoi stops and shows you the real page -> you sign in again -> reading resumes
+```
+
+* Sites whose sessions last weeks after one sign in (X, Google, LinkedIn) are read in the background.
+* Banks and other portals end a session after 10 to 15 minutes and often ask for 2FA each time, so background reads mostly fail there. They are read in assist mode: only the pages you open yourself, so a board such as 19 fills in as you visit each portal.
+* `[not built]` nothing in `policy/sites.json` marks banks as assist only yet; that default comes before anyone points openMoi at one.
 
 ## 34. Gaps
 
