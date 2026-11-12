@@ -193,7 +193,7 @@ def test_a_today_card_asks_for_calendar_once_you_allow_it_and_drops_moved_events
     (paths.views / "today.md").write_text("# Today\n\n## Sources\n* Calendar\n")
     client.post("/refresh", json={"view_id": "today", "force": True})
     page = wait_until_refreshed(client, "today")
-    assert page["items"] == [] and "app:calendar: needs your permission: say /allow calendar. openMoi would read it to show today's meetings in your views. It reads events only and never changes them." in page["warnings"]
+    assert page["items"] == [] and "Calendar: needs your permission: say /allow calendar. openMoi would read it to show today's meetings in your views. It reads events only and never changes them." in page["warnings"]
     assert client.get("/apps").json()["status"]["calendar"] == "not_asked"
     allowed = client.post("/apps/allow", json={"capability": "calendar"}).json()
     assert allowed["status"] == {"calendar": "allowed"} and allowed["message"].startswith("openMoi can read calendar now")

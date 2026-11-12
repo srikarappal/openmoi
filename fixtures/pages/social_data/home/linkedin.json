@@ -1,0 +1,93 @@
+{
+ "title": "LinkedIn",
+ "posts": [
+  {
+   "id": "l1",
+   "name": "Priya Shah",
+   "handle": "priya-shah",
+   "text": "I started at Northwind as head of engineering this week. Grateful for the last five years at Acme.",
+   "minutes_ago": 30
+  },
+  {
+   "id": "l2",
+   "name": "Growth Guru",
+   "handle": "guru",
+   "text": "Sponsored: 7 habits of people who wake up at 4am.",
+   "minutes_ago": 42,
+   "badge": "Promoted"
+  },
+  {
+   "id": "l3",
+   "name": "Tom Becker",
+   "handle": "tom-becker",
+   "text": "We are hiring two transit planners in Oakland. Message me if you care about buses.",
+   "minutes_ago": 70
+  },
+  {
+   "id": "l4",
+   "name": "Lena Park",
+   "handle": "lena-park",
+   "text": "Our six minute battery paper is out in Nature Energy today.",
+   "minutes_ago": 100,
+   "image": "paper"
+  },
+  {
+   "id": "l5",
+   "name": "Thought Leader",
+   "handle": "leader",
+   "text": "Agree? Crypto is the future of everything. Comment YES.",
+   "minutes_ago": 110
+  },
+  {
+   "id": "l6",
+   "name": "Jo Park",
+   "handle": "jo-park",
+   "text": "On leave until March. Back with stories and very little sleep.",
+   "minutes_ago": 140
+  },
+  {
+   "id": "l7",
+   "name": "Dev Patel",
+   "handle": "dev-patel",
+   "text": "Joined the city's open data board as a volunteer. First meeting is Thursday.",
+   "minutes_ago": 180
+  },
+  {
+   "id": "l8",
+   "name": "Recruiter Bot",
+   "handle": "recruiter",
+   "text": "Sponsored: your profile matches 147 jobs.",
+   "minutes_ago": 185,
+   "badge": "Promoted"
+  },
+  {
+   "id": "l9",
+   "name": "Ana Ruiz",
+   "handle": "ana-ruiz",
+   "text": "The library's repair corner needs volunteers who can fix lamps and bikes.",
+   "minutes_ago": 220
+  },
+  {
+   "id": "l10",
+   "name": "Omar Aziz",
+   "handle": "omar-aziz",
+   "text": "Five years at the food bank today. We moved 2 million meals last year.",
+   "minutes_ago": 280,
+   "image": "foodbank"
+  },
+  {
+   "id": "l11",
+   "name": "Hustle Daily",
+   "handle": "hustle",
+   "text": "Furious: lazy workers are a disgrace, says CEO.",
+   "minutes_ago": 300
+  },
+  {
+   "id": "l12",
+   "name": "Noor Haddad",
+   "handle": "noor-haddad",
+   "text": "Speaking at the Lisbon design meetup on Friday about maps for transit.",
+   "minutes_ago": 330
+  }
+ ]
+}

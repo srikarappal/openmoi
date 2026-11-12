@@ -216,7 +216,7 @@ export class Shell implements ViewHost {
     this.scheduler = new Scheduler(
       brain,
       {
-        read: (view_id) => this.views.read_for_edition(view_id),
+        read: (view_id, edition) => this.views.read_for_edition(view_id, edition),
         // Not forced: a page that keeps failing is tried at most every 10 minutes, not every minute.
         watch: (source) => this.views.check_watch(source, false),
         summarize: (wanted) => this.views.summarize(wanted),
@@ -262,6 +262,7 @@ export class Shell implements ViewHost {
   async start(): Promise<void> {
     await this.window.loadFile(path.join(this.dist_dir, "ui", "index.html"))
     this.view_infos = await this.brain.views()
+    this.views.name_views(this.view_infos)
     this.background = app.getLoginItemSettings().openAtLogin
     this.relay.start()
     await this.scheduler.packs_first()
@@ -672,11 +673,13 @@ export class Shell implements ViewHost {
       if (boot === old_boot) throw new Error("the brain that deleted everything is still ending")
     }, START_OVER_MS, 300)
     this.view_infos = await this.brain.views()
+    this.views.name_views(this.view_infos)
     if (this.view_infos[0]) await this.open_view(this.view_infos[0].view_id)
   }
 
   private async on_view_created(view_id: string): Promise<void> {
     this.view_infos = await this.brain.views()
+    this.views.name_views(this.view_infos)
     await this.open_view(view_id)
   }
 
@@ -684,6 +687,7 @@ export class Shell implements ViewHost {
   private async on_applied(proposal: Proposal): Promise<void> {
     const known = new Set(this.view_infos.map((view) => view.view_id))
     this.view_infos = await this.brain.views()
+    this.views.name_views(this.view_infos)
     if (!known.has(proposal.view_id) && this.view_infos.some((view) => view.view_id === proposal.view_id)) {
       await this.open_view(proposal.view_id)
       return

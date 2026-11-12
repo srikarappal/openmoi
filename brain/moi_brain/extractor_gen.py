@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 from moi_brain.extractors import ExtractorSpec, FieldRule, Pagination, page_domain, path_pattern_for
 from moi_brain.llm import Gateway, LlmError
 
-REQUIRED_FIELDS = ("url", "title")
+# Every item needs a link and words: a title, or for posts that have none (a social feed) their text.
+WORDS_FIELDS = ("title", "text")
 EXAMPLE = {
     "item_root": "tr.athing",
     "native_id": {"select": ":scope", "take": "attr:id"},
@@ -25,9 +26,10 @@ Reply with one JSON object:
 {{"item_root": "<CSS selector matching each item>", "native_id": <field rule or null>, "fields": {{"<name>": <field rule>}}, "pagination": {{"kind": "none"}}}}
 A field rule is {{"select": "<CSS selector inside the item, or :scope for the item itself>", "take": "text" or "attr:<name>",
 "transform": null, "absolute_url", "iso_datetime", "regex:<pattern>" or "strip_prefix:<text>", "optional": true or false}}.
-Fields: url (required: attr:href with transform absolute_url), title (required: the main link or heading text),
-and optionally text, author_name, image_url (attr:src with absolute_url), published_at (attr:datetime),
-extra.price_text, extra.rating_text, extra.site.
+Fields: url (required: attr:href with transform absolute_url), title (the main link or heading text; posts on a
+social feed have none, give their words as text instead: one of title and text is required), and optionally text,
+author_name, author_handle, image_url (attr:src with absolute_url), published_at (attr:datetime), extra.price_text,
+extra.rating_text, extra.site.
 item_root must match every item and nothing else, usually the repeated element.
 Prefer stable attributes (data attributes, ids, roles, semantic tags) over generated class names.
 If last_error is set, your previous spec failed that check on the real page; fix it.
@@ -52,9 +54,10 @@ def extractor_messages(url: str, skeleton: str, last_error: str | None) -> list[
 def generate_spec(gateway: Gateway, url: str, skeleton: str, last_error: str | None) -> ExtractorSpec:
     """A listing spec for this page; domain and path pattern come from the URL, never from the model."""
     draft = gateway.complete_json("smart", "extractor", extractor_messages(url, skeleton, last_error), False, ExtractorDraft)
-    missing = [name for name in REQUIRED_FIELDS if name not in draft.fields]
-    if missing:
-        raise LlmError(f"the spec has no {' or '.join(missing)} field")
+    if "url" not in draft.fields:
+        raise LlmError("the spec has no url field")
+    if not any(name in draft.fields for name in WORDS_FIELDS):
+        raise LlmError("the spec has no title or text field")
     return ExtractorSpec(
         domain=page_domain(url),
         path_pattern=path_pattern_for(url),

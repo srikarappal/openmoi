@@ -231,6 +231,31 @@ def source_family(source_id: str) -> str:
     return source_id.split(":", 1)[0]
 
 
+APP_NAMES = {"calendar": "Calendar", "mail": "Mail", "notes": "Notes", "files": "your files"}
+
+
+def source_name(source_id: str) -> str:
+    """A source as people name it, for what openMoi tells you: instagram.com for page:instagram.com/feed."""
+    family, _, rest = source_id.partition(":")
+    if family == "x" and not rest:
+        return "X"
+    if family == "youtube":
+        return f"YouTube @{rest}" if rest else "YouTube"
+    if family in ("page", "watch"):
+        return rest.rstrip("/") or source_id
+    if family in ("shop", "site"):
+        return re.split(r"[/?]", rest)[0] or source_id
+    if family == "rss":
+        return rest or "RSS"
+    if family == "app":
+        return APP_NAMES.get(rest.split(":")[0], rest)
+    if family == "history":
+        return "your orders in Mail" if rest == "mail" else f"your {rest} history"
+    if family == "collection":
+        return rest.replace("_", " ")
+    return source_id
+
+
 def source_matches(source_id: str, wanted: str) -> bool:
     """Exact match, or a family match such as "youtube" for "youtube:veritasium"."""
     return source_id == wanted or source_id.startswith(f"{wanted}:")

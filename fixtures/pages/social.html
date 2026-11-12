@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Social</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #e4e4e7; padding: 12px 20px; font-weight: 700; }
+  main { max-width: 560px; margin: 0 auto; padding: 12px; }
+  .social-post { background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 14px; margin-bottom: 12px; min-height: 96px; }
+  .who { text-decoration: none; color: inherit; } .name { font-weight: 600; } .handle, time { color: #71717a; font-size: 13px; }
+  .photo { width: 100%; border-radius: 8px; margin-top: 8px; } .badge { font-size: 12px; color: #a16207; }
+</style>
+</head>
+<body>
+<!-- A social site's feed for tests and recordings: posts come from social_data/<set>/<net>.json, a screenful at a
+     time as you scroll, like the real thing. The net is the first label of the host (instagram.localhost) or ?net=;
+     the set is ?set= (default "home"). A post with "from_visit": 2 is there only from your second visit to the site
+     on (visits are counted in the browser's own storage), so a test can come back later to new posts. -->
+<header id="site"></header>
+<main id="feed"></main>
+<script>
+  const params = new URLSearchParams(location.search)
+  const net = params.get("net") || location.hostname.split(".")[0]
+  const set = params.get("set") || "home"
+  const feed = document.getElementById("feed")
+  let posts = []
+  let shown = 0
+
+  function show_more(how_many) {
+    for (const post of posts.slice(shown, shown + how_many)) {
+      const node = document.createElement("article")
+      node.className = "social-post"
+      node.dataset.id = post.id
+      if (post.media) node.dataset.media = post.media
+      const who = document.createElement("a")
+      who.className = "who"
+      who.href = `/u/${post.handle}`
+      const name = document.createElement("span")
+      name.className = "name"
+      name.textContent = post.name
+      const handle = document.createElement("span")
+      handle.className = "handle"
+      handle.textContent = ` @${post.handle} `
+      who.append(name, handle)
+      const time = document.createElement("time")
+      const moment = new Date(Date.now() - (post.minutes_ago || 0) * 60000)
+      time.dateTime = moment.toISOString()
+      time.textContent = `${post.minutes_ago || 0} min ago`
+      const text = document.createElement("p")
+      text.className = "text"
+      text.textContent = post.text
+      node.append(who, time, text)
+      if (post.badge) {
+        const badge = document.createElement("span")
+        badge.className = "badge"
+        badge.textContent = post.badge
+        node.append(badge)
+      }
+      if (post.image) {
+        const image = document.createElement("img")
+        image.className = "photo"
+        // Pictures come from the plain loopback address, which openMoi's media proxy can resolve.
+        image.src = `http://127.0.0.1:${location.port}/images/art/${post.image}.png`
+        node.append(image)
+      }
+      const link = document.createElement("a")
+      link.className = "permalink"
+      link.href = post.link || `/articles/${net}_${post.id}`
+      link.textContent = "open"
+      node.append(link)
+      feed.append(node)
+    }
+    shown = Math.min(shown + how_many, posts.length)
+  }
+
+  fetch(`/pages/social_data/${set}/${net}.json`)
+    .then((response) => response.json())
+    .then((data) => {
+      document.getElementById("site").textContent = data.title || net
+      document.title = data.title || net
+      const visits = Number(localStorage.getItem("visits") || 0) + 1
+      localStorage.setItem("visits", String(visits))
+      posts = data.posts.filter((post) => (post.from_visit || 1) <= visits)
+      show_more(6)
+    })
+  window.addEventListener("scroll", () => {
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 600) show_more(6)
+  })
+</script>
+</body>
+</html>

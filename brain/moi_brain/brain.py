@@ -53,6 +53,7 @@ from moi_brain.items import (
     profile_handle,
     rss_source_id,
     site_host,
+    source_name,
     watch_source_id,
     youtube_source_id,
 )
@@ -228,6 +229,8 @@ class SearchHit(BaseModel):
 
 class ViewPage(BaseModel):
     view_id: str
+    # The view's name as you wrote it.
+    title: str = ""
     items: list[ViewItem]
     has_more: bool
     refreshing: bool
@@ -1631,7 +1634,7 @@ class Brain:
             refreshing = reading or self.tagger.busy or self.updater.busy or (compiled.match.kind == "mentions" and self.mention_finder.busy)
         source_ids = set(compiled.source_ids())
         current = {(source_id, location) for source_id, location, _ in self.feed_readers(compiled)} | {(source_id, source_id) for source_id in source_ids}
-        problems = [f"{source_id}: {status}" for source_id, status in self.status_by_source(current).items() if status != "ok"]
+        problems = [f"{source_name(source_id)}: {status}" for source_id, status in self.status_by_source(current).items() if status != "ok"]
         if not self.tagger.healthy:
             problems.append(self.tagger.status)
         if circles.empty and any(condition.field == "author_in" for rule in compiled.rules for condition in rule.conditions()):
@@ -1641,6 +1644,7 @@ class Brain:
             problems.append(DAY_BOARD_NEEDS)
         return ViewPage(
             view_id=view_id,
+            title=compiled.title,
             items=ranked,
             has_more=has_more,
             refreshing=refreshing,

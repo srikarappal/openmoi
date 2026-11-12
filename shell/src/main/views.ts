@@ -1,6 +1,7 @@
 // Feed style views: render from cache, refresh sources, append new items, re-render after edits, forward lens events.
 // Page sources read ahead of you: as you near the end of what is shown, their reader tabs scroll further, enough to
 // refill the view after your rules hide some, so the feed goes on like the site's own until a source ends.
+import { source_name } from "../shared/names"
 import { sleep } from "../shared/timing"
 import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewPage, WatchAlert } from "../shared/types"
 import type { Track } from "./activity"
@@ -53,8 +54,9 @@ export function view_lens_key(view_id: string): string {
 
 // In Chrome you only need to sign in; without the relay, openMoi's own session is the one missing the sign in.
 function challenge_text(source_id: string, driver: DriverKind): string {
-  if (driver === "chrome") return `${source_id} needs you in Chrome: sign in or finish the check there, then refresh.`
-  return `${source_id} needs your Chrome sign in: open Chrome with the openMoi extension and it loads by itself, or sign in here, then refresh.`
+  const name = source_name(source_id)
+  if (driver === "chrome") return `${name} needs you in Chrome: sign in or finish the check there, then refresh.`
+  return `${name} needs your Chrome sign in: open Chrome with the openMoi extension and it loads by itself, or sign in here, then refresh.`
 }
 
 function ignore(): void {}
@@ -93,6 +95,9 @@ function warning_tag(warning: string): string {
 }
 
 export class ViewController {
+  // Views by the name you gave them, and those whose next edition is being read now.
+  private readonly titles = new Map<string, string>()
+  private readonly reading_edition = new Map<string, string>()
   private readonly versions = new Map<string, string>()
   private readonly summaries = new Map<string, string>()
   private readonly reported = new Set<string>()
@@ -138,13 +143,13 @@ export class ViewController {
     context
       .serial(() => this.render(context))
       .then(() => this.refresh(context, false))
-      .catch((error) => this.hooks.notify(`${context.view_id} could not load: ${error}`))
+      .catch((error) => this.hooks.notify(`${this.title(context.view_id)} could not load: ${error}`))
   }
 
   private async render(context: LensContext): Promise<void> {
     const page = await this.brain.view_page(context.view_id, [])
     this.furthest.delete(context.key)
-    context.send({ type: "render", items: page.items, cursor: this.cursor_for(page) })
+    context.send({ type: "render", items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
     this.versions.set(context.view_id, render_version(page))
     const previous = this.summaries.get(context.view_id)
     if (previous !== undefined && previous !== page.summary) this.hooks.echo(`I understood: ${page.summary}`)
@@ -162,6 +167,29 @@ export class ViewController {
     return !page.edition && this.open_sources(page.view_id).length ? DEEPER_CURSOR : null
   }
 
+  // The names of your views, as the shell lists them, so the first thing openMoi says about a view uses its name.
+  name_views(views: Array<{ view_id: string; title: string }>): void {
+    for (const view of views) this.titles.set(view.view_id, view.title)
+  }
+
+  // The view's name as you wrote it, once a page of it was seen; its file name until then.
+  private title(view_id: string): string {
+    return this.titles.get(view_id) ?? view_id
+  }
+
+  // What the end of an edition view's list says: the edition ended and when the next comes, or that the next one is
+  // being read now. Other views leave the lens its own words.
+  private note_for(page: ViewPage): string | null {
+    if (page.title) this.titles.set(page.view_id, page.title)
+    if (!page.edition || !page.next_edition || page.has_more) return null
+    const reading = this.reading_edition.get(page.view_id)
+    if (reading) {
+      const when = clock_time(reading)
+      return Date.parse(reading) > Date.now() ? `The ${when} edition is being read now. It comes out at ${when}.` : `The ${when} edition is being read now.`
+    }
+    return `That is all of the ${clock_time(page.edition)} edition. The next one comes out at ${clock_time(page.next_edition)}.`
+  }
+
   // Once you have read all of an edition, say so once and when the next one comes out.
   private edition_end(page: ViewPage): void {
     if (!page.caught_up || !page.edition || !page.next_edition) return
@@ -169,7 +197,7 @@ export class ViewController {
     if (this.edition_told.has(key)) return
     this.edition_told.add(key)
     this.hooks.notify(
-      `That is all of the ${clock_time(page.edition)} edition of ${page.view_id}. The next one comes out at ${clock_time(page.next_edition)}.`,
+      `That is all of the ${clock_time(page.edition)} edition of ${this.title(page.view_id)}. The next one comes out at ${clock_time(page.next_edition)}.`,
       undefined,
       `edition:${page.view_id}`,
       { label: "Open anyway", command: { type: "open_early", view_id: page.view_id } },
@@ -184,7 +212,7 @@ export class ViewController {
     this.complete_told.add(page.view_id)
     const parts = ordered.map((source) => {
       const since = complete.get(source.source_id)
-      return `${source.source_id.replace(/^page:/, "")}${since ? ` since ${moment_text(since)}` : ""}`
+      return `${source_name(source.source_id)}${since ? ` since ${moment_text(since)}` : ""}`
     })
     this.hooks.notify(`Nothing missed: everything new on ${and_list(parts)} is in this view.`, undefined, `complete:${page.view_id}`)
   }
@@ -339,7 +367,7 @@ export class ViewController {
   // The brain's feeds show as they arrive while page sources load in your session, which may wait for Chrome.
   // An edition opened by itself reads nothing: what it shows was read for it on schedule.
   async refresh(context: LensContext, force: boolean): Promise<void> {
-    await this.hooks.track(`Updating ${context.view_id}`, async () => {
+    await this.hooks.track(`Updating ${this.title(context.view_id)}`, async () => {
       const { page_sources } = await this.brain.refresh(context.view_id, force)
       this.page_sources.set(context.view_id, page_sources)
       this.finished.delete(context.view_id)
@@ -347,20 +375,29 @@ export class ViewController {
       if (this.complete_told.delete(context.view_id)) this.hooks.retract(`complete:${context.view_id}`)
       const reads = this.editioned.has(context.view_id) && !force ? page_sources.filter((source) => source.purpose === "follows") : page_sources
       const wanted = this.wanted_first(reads, FIRST_FILL_RECORDS)
+      const shown = context.rendered.size
       await Promise.all([this.settle(context), this.read_and_settle(context, reads, force, wanted, true)])
+      // You pressed Refresh and something new came: the view starts over from the top, newest first, so what is new
+      // is the first thing you see and not under everything you had already scrolled past.
+      if (force && shown > 0 && context.rendered.size > shown) await context.serial(() => this.render(context))
     })
   }
 
   // A scheduled read for an edition: the brain's feeds, then every page source from the top and deeper than a look.
   // It needs no open lens; it ends once the brain has fetched its feeds, so the edition can be marked read.
-  async read_for_edition(view_id: string): Promise<void> {
-    await this.hooks.track(`Reading for the next ${view_id} edition`, async () => {
-      const { page_sources } = await this.brain.refresh(view_id, true)
-      const wanted = this.wanted_first(page_sources, EDITION_RECORDS)
-      // Not forced: a source read minutes ago, or resting after a sign in check, is not read again for the edition.
-      await this.queued(view_id, () => this.read_sources(view_id, page_sources, false, wanted, true))
-      await this.feeds_fetched(view_id)
-    })
+  async read_for_edition(view_id: string, edition = ""): Promise<void> {
+    if (edition) this.reading_edition.set(view_id, edition)
+    try {
+      await this.hooks.track(`Reading for the next ${this.title(view_id)} edition`, async () => {
+        const { page_sources } = await this.brain.refresh(view_id, true)
+        const wanted = this.wanted_first(page_sources, EDITION_RECORDS)
+        // Not forced: a source read minutes ago, or resting after a sign in check, is not read again for the edition.
+        await this.queued(view_id, () => this.read_sources(view_id, page_sources, false, wanted, true))
+        await this.feeds_fetched(view_id)
+      })
+    } finally {
+      this.reading_edition.delete(view_id)
+    }
   }
 
   private async feeds_fetched(view_id: string): Promise<void> {
@@ -373,7 +410,7 @@ export class ViewController {
   // After a model change: follow the brain while it retries tagging, so warnings that no longer hold go away.
   async recheck(view_id: string): Promise<void> {
     const context = this.lenses.get(view_lens_key(view_id))
-    if (context) await this.hooks.track(`Checking ${view_id} with the new model`, () => this.settle(context))
+    if (context) await this.hooks.track(`Checking ${this.title(view_id)} with the new model`, () => this.settle(context))
   }
 
   // Chrome connected after a read had to use openMoi's own session: read those sources again in Chrome.
@@ -399,7 +436,7 @@ export class ViewController {
     const per_source = Math.ceil((BUFFER_ITEMS - below) / sources.length)
     const rates = this.keep_rates.get(view_id) ?? {}
     const wanted = new Map(sources.map((source) => [source.source_id, Math.min(MAX_FILL_RECORDS, Math.ceil(per_source / Math.max(rates[source.source_id] ?? 1, MIN_KEEP_RATE)))]))
-    await this.hooks.track(`Reading ahead for ${view_id}`, () => this.read_and_settle(context, sources, true, wanted, false))
+    await this.hooks.track(`Reading ahead for ${this.title(view_id)}`, () => this.read_and_settle(context, sources, true, wanted, false))
   }
 
   private read_and_settle(context: LensContext, sources: PageSource[], force: boolean, wanted: Map<string, number>, from_top: boolean): Promise<void> {
@@ -447,7 +484,7 @@ export class ViewController {
         continue
       }
       const tag = source_tag(source.source_id)
-      const outcome = await this.hooks.track(`Reading ${source.source_id}`, () =>
+      const outcome = await this.hooks.track(`Reading ${source_name(source.source_id)}`, () =>
         this.readers.fill(
           source,
           wanted.get(source.source_id) ?? FIRST_FILL_RECORDS,
@@ -468,7 +505,7 @@ export class ViewController {
         if (outcome.driver === "openmoi") this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
         this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
       } else if (outcome.status === "failed") {
-        this.hooks.notify(`${source.source_id} could not be read: ${outcome.error}`, undefined, tag)
+        this.hooks.notify(`${source_name(source.source_id)} could not be read: ${outcome.error}`, undefined, tag)
       }
     }
   }
@@ -486,7 +523,7 @@ export class ViewController {
   async after_edit(view_id: string): Promise<void> {
     const context = this.lenses.get(view_lens_key(view_id))
     if (!context) return
-    await this.hooks.track(`Updating ${view_id} with your change`, async () => {
+    await this.hooks.track(`Updating ${this.title(view_id)} with your change`, async () => {
       await context.serial(() => this.render(context))
       if (await this.waited_for_brain(view_id)) await context.serial(() => this.render(context))
     })
@@ -527,7 +564,7 @@ export class ViewController {
     return context.serial(async () => {
       const page = await this.brain.view_page(context.view_id, [...context.rendered.keys()])
       if (page.keep_rate) this.keep_rates.set(context.view_id, page.keep_rate)
-      if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, cursor: this.cursor_for(page) })
+      if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
       this.report(page)
       this.edition_end(page)
       this.completeness(page)

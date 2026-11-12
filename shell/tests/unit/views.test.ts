@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { BrainClient } from "../../src/main/brain"
 import type { LensContext, LensManager } from "../../src/main/lenses"
 import type { FillOutcome, ReaderPool } from "../../src/main/readers"
-import { ViewController, view_lens_key } from "../../src/main/views"
+import { ViewController, clock_time, view_lens_key } from "../../src/main/views"
 import type { PageSource, ViewPage } from "../../src/shared/types"
 import { Tracked } from "./tracked"
 
@@ -32,8 +32,8 @@ describe("ViewController page sources", () => {
       { status: "read", delivered: 12, driver: "chrome" },
     ])
     await views.refresh(context, false)
-    expect(hooks.labels).toEqual(["Updating feed", "Reading x"])
-    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("x needs your Chrome sign in"), "https://x.com/login", "source:x")
+    expect(hooks.labels).toEqual(["Updating feed", "Reading X"])
+    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs your Chrome sign in"), "https://x.com/login", "source:x")
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenLastCalledWith(X_SOURCE, 30, expect.any(Function), true, true)
     expect(hooks.retract).toHaveBeenLastCalledWith("source:x")
@@ -45,7 +45,7 @@ describe("ViewController page sources", () => {
   it("does not read again for a sign in that is missing in Chrome itself", async () => {
     const { views, context, sources, hooks } = make_views([{ status: "challenge", url: "https://x.com/login", driver: "chrome" }])
     await views.refresh(context, false)
-    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("x needs you in Chrome"), "https://x.com/login", "source:x")
+    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs you in Chrome"), "https://x.com/login", "source:x")
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenCalledTimes(1)
   })
@@ -53,7 +53,7 @@ describe("ViewController page sources", () => {
   it("replaces a failure notice with the next read and leaves skipped reads alone", async () => {
     const { views, context, hooks } = make_views([{ status: "failed", error: "tab closed", driver: "chrome" }, { status: "skipped" }])
     await views.refresh(context, false)
-    expect(hooks.notify).toHaveBeenCalledWith("x could not be read: tab closed", undefined, "source:x")
+    expect(hooks.notify).toHaveBeenCalledWith("X could not be read: tab closed", undefined, "source:x")
     await views.refresh(context, false)
     expect(hooks.retract).toHaveBeenCalledTimes(1)
   })
@@ -359,7 +359,7 @@ describe("ViewController editions", () => {
     expect(brain.ingest).toHaveBeenCalledWith("x", [{ url: "https://x.com/1", text: "hi" }], "https://x.com/home")
     expect(brain.view_page).toHaveBeenCalledTimes(2)
     expect(context.send).not.toHaveBeenCalled()
-    expect(hooks.labels).toEqual(["Reading for the next morning edition", "Reading x"])
+    expect(hooks.labels).toEqual(["Reading for the next morning edition", "Reading X"])
   })
 
   it("gives an open lens what an edition read finds", async () => {
@@ -369,7 +369,20 @@ describe("ViewController editions", () => {
       return read(1)
     })
     await views.read_for_edition("feed")
-    expect(context.send).toHaveBeenCalledWith({ type: "append", items: [], cursor: null })
+    expect(context.send).toHaveBeenCalledWith({ type: "append", items: [], cursor: null, note: `That is all of the ${clock_time(SEVEN)} edition. The next one comes out at ${clock_time(SIX_PM)}.` })
+  })
+
+  it("says at the end of the list that an edition is being read, and when it comes out", async () => {
+    const { views, context, sources } = make_views([], [EDITION, PAGE])
+    const soon = new Date(Date.now() + 5 * 60_000).toISOString()
+    let during: unknown = null
+    sources.fill.mockImplementationOnce(async (...args: unknown[]) => {
+      await (args[2] as (records: unknown[]) => Promise<void>)([{ url: "https://x.com/1", text: "hi" }])
+      during = (context.send as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0].note
+      return read(1)
+    })
+    await views.read_for_edition("feed", soon)
+    expect(during).toMatch(/^The \d+:\d\d [AP]M edition is being read now\. It comes out at \d+:\d\d [AP]M\.$/)
   })
 
   it("never reads ahead in an edition and says once when you have read all of it", async () => {

@@ -13,6 +13,7 @@ from moi_brain.items import (
     site_source_id,
     source_family,
     source_matches,
+    source_name,
     youtube_source_id,
 )
 
@@ -171,3 +172,12 @@ def test_page_source_id(url, source_id):
 def test_facebook_tracking_trails_are_dropped_from_links():
     url = "https://www.facebook.com/maya/posts/pfbid0abc?__cft__[0]=AZW&__tn__=%2CO%2CP-R&ref=share&id=7"
     assert canonical_url(url) == "https://www.facebook.com/maya/posts/pfbid0abc?id=7"
+
+
+def test_sources_are_named_as_people_name_them():
+    names = {source_id: source_name(source_id) for source_id in ("x", "youtube:veritasium", "rss:tech", "page:instagram.com/feed", "shop:amazon.com/s?k=lamp", "watch:visa.example/slots", "app:calendar", "app:files:abc123", "history:mail", "history:amazon", "collection:read_later", "odd")}
+    assert names == {
+        "x": "X", "youtube:veritasium": "YouTube @veritasium", "rss:tech": "tech", "page:instagram.com/feed": "instagram.com/feed", "shop:amazon.com/s?k=lamp": "amazon.com",
+        "watch:visa.example/slots": "visa.example/slots", "app:calendar": "Calendar", "app:files:abc123": "your files", "history:mail": "your orders in Mail",
+        "history:amazon": "your amazon history", "collection:read_later": "read later", "odd": "odd",
+    }

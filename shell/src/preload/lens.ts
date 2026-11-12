@@ -2,7 +2,7 @@
 import { contextBridge, ipcRenderer } from "electron"
 import type { HostToLens, LensToHost, ViewItem } from "../shared/types"
 
-type Listener = (items: ViewItem[], cursor: string | null) => void
+type Listener = (items: ViewItem[], cursor: string | null, note: string | null) => void
 
 const listeners: Record<HostToLens["type"], Listener[]> = { render: [], append: [], update: [] }
 
@@ -27,7 +27,7 @@ ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   const started = performance.now()
   const count = Array.isArray(message.items) ? message.items.length : 0
   try {
-    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor)
+    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null)
   } finally {
     if (message.type === "render" && count > 0) report_when_shown(message.type, count, started)
     else report_timing(message.type, count, started)

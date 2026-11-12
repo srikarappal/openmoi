@@ -121,7 +121,7 @@ def test_broken_sources_show_up_as_warnings(client, paths, services):
     (paths.views / "feed.md").write_text(f"# Feed\n## Sources\n* RSS: {services.base_url}/rss/broken.xml\n* Mastodon\n")
     client.post("/refresh", json={"view_id": "feed"})
     page = wait_until_refreshed(client)
-    assert page["warnings"] == ["Unknown source line: Mastodon", f"rss:broken: {services.base_url}/rss/broken.xml is not a readable feed"]
+    assert page["warnings"] == ["Unknown source line: Mastodon", f"broken: {services.base_url}/rss/broken.xml is not a readable feed"]
 
 
 def test_lens_and_bad_view_ids(client):

@@ -13,7 +13,8 @@ const FIRST_PACKS_MS = 10_000
 const SUMMARIES = "\0summaries"
 
 export interface SchedulerHooks {
-  read(view_id: string): Promise<void>
+  // Reads for the edition of a view that comes out (or came out) at the given time.
+  read(view_id: string, edition: string): Promise<void>
   // A watched page is due for another look.
   watch(source: PageSource): Promise<void>
   // An item a summarize rule wants read in full.
@@ -139,7 +140,7 @@ export class Scheduler {
   // every minute until the edition comes out; it shows what the other sources found.
   private read(view_id: string, edition: string): void {
     const run = this.hooks
-      .read(view_id)
+      .read(view_id, edition)
       .catch((error) => this.hooks.failed(`Reading for ${view_id} failed: ${error instanceof Error ? error.message : String(error)}`))
       .then(() => this.brain.schedule_done(view_id, edition))
       .then(

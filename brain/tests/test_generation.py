@@ -137,10 +137,16 @@ def test_generate_spec_takes_domain_and_pattern_from_the_url(tmp_path):
     assert "lamps" not in sent and "page=2" not in sent
 
 
-def test_generate_spec_needs_url_and_title(tmp_path):
+def test_generate_spec_needs_a_url_and_words_a_title_or_for_social_posts_their_text(tmp_path):
     reply = json.dumps({"item_root": "li", "fields": {"title": {"select": "a"}}})
     with pytest.raises(LlmError, match="no url field"):
         generate_spec(hosted_gateway(tmp_path, Recorder(ok_reply(reply))), "https://e.com/", "<ul></ul>", None)
+    wordless = json.dumps({"item_root": "li", "fields": {"url": {"select": "a", "take": "attr:href"}}})
+    with pytest.raises(LlmError, match="no title or text field"):
+        generate_spec(hosted_gateway(tmp_path, Recorder(ok_reply(wordless))), "https://e.com/", "<ul></ul>", None)
+    post = json.dumps({"item_root": "article", "fields": {"url": {"select": "a", "take": "attr:href"}, "text": {"select": "p"}}})
+    spec = generate_spec(hosted_gateway(tmp_path, Recorder(ok_reply(post))), "https://social.example/", "<article></article>", None)
+    assert set(spec.fields) == {"url", "text"}
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16

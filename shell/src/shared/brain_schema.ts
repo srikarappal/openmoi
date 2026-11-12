@@ -196,6 +196,7 @@ export interface ViewItem {
 
 export interface ViewPage {
   view_id: string
+  title: string
   items: Array<ViewItem>
   has_more: boolean
   refreshing: boolean

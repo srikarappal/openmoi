@@ -59,7 +59,7 @@ describe("Scheduler", () => {
     const { scheduler, brain, hooks } = make_scheduler([[schedule({ read_for: SEVEN })], [schedule()]])
     await scheduler.tick()
     await scheduler.idle()
-    expect(hooks.read).toHaveBeenCalledWith("feed")
+    expect(hooks.read).toHaveBeenCalledWith("feed", SEVEN)
     expect(brain.schedule_done).toHaveBeenCalledWith("feed", SEVEN)
     await scheduler.tick()
     expect(hooks.read).toHaveBeenCalledTimes(1)

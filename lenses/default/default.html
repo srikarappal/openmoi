@@ -28,7 +28,7 @@
   .summary.pending { color: var(--muted); font-style: italic; }
   .group { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; margin: 14px 2px 0; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
   .chip { background: var(--chip); color: var(--muted); border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
   .less { border: none; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
   .less:hover, .play:hover { color: var(--accent); }
@@ -46,6 +46,7 @@
   .reading_tools .note { flex: 1 1 200px; min-height: 2.2em; font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
   .tool_status { color: var(--muted); font-size: 12px; }
   footer { text-align: center; color: var(--muted); padding: 24px 16px 40px; font-size: 13px; }
+  footer.alone { padding-top: 96px; font-size: 16px; color: var(--text); max-width: 440px; margin: 0 auto; line-height: 1.5; }
   article.reader { max-width: 700px; margin: 0 auto; padding: 32px 20px 60px; font-size: 18px; line-height: 1.65; }
   article.reader h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
   article.reader img { max-width: 100%; border-radius: 8px; }
@@ -117,9 +118,17 @@
     return `${Math.round(minutes / 1440)}d`
   }
 
+  // A source as people name it: instagram.com for page:instagram.com/feed, Calendar for app:calendar.
+  const APP_LABELS = { calendar: "Calendar", mail: "Mail", notes: "Notes", files: "Files" }
   function source_label(source_id) {
-    const [family, name] = source_id.split(":")
-    return name ? `${family} ${name}` : family
+    const [family, ...parts] = source_id.split(":")
+    const rest = parts.join(":")
+    if (family === "x" && !rest) return "X"
+    if (family === "youtube") return rest ? `YouTube @${rest}` : "YouTube"
+    if (["page", "watch", "shop", "site"].includes(family)) return rest.split(/[/?]/)[0] || source_id
+    if (family === "app") return APP_LABELS[rest.split(":")[0]] || rest
+    if (family === "history") return rest === "mail" ? "Mail orders" : `${rest} history`
+    return rest ? rest.replaceAll("_", " ") : family
   }
 
   // A summary and what is worth watching, made after the card first showed, arrive as an update. A summary only card
@@ -159,7 +168,9 @@
     if ((item.available_actions || []).length) body.append(action_bar(item))
     const row = element("div", "row")
     const chips = element("div", "chips")
-    for (const reason of view_item.reasons.filter((reason) => !reason.startsWith("from "))) chips.append(element("span", "chip", reason))
+    // Why a card is where it is, when that says something: where it is from is in its first line, and "recent" is
+    // true of nearly everything.
+    for (const reason of view_item.reasons.filter((reason) => !reason.startsWith("from ") && reason !== "recent")) chips.append(element("span", "chip", reason))
     // A YouTube video plays here, in the host's player above the lens.
     const actions = []
     const video = is_youtube(item)
@@ -407,26 +418,29 @@
     }
   }
 
-  function update_footer(cursor) {
+  // The end of the list: more is loading, or the host's own line (an edition ended, one is being read), or caught up.
+  function update_footer(cursor, note) {
     next_cursor = cursor
-    footer.textContent = cursor ? "Loading more" : rendered.size ? "You're caught up." : "Nothing new yet."
+    footer.textContent = cursor ? "Loading more" : note || (rendered.size ? "You're caught up." : "Nothing new yet.")
+    footer.classList.toggle("alone", !rendered.size)
     // Observing again reports whether the end is still in view, so a short page keeps asking for more.
     more_observer.unobserve(footer)
     more_observer.observe(footer)
   }
 
-  moi.on_render((items, cursor) => {
+  moi.on_render((items, cursor, note) => {
     items_root.replaceChildren()
     rendered.clear()
     last_group = null
     items_root.className = is_grid(items) ? "grid" : ""
     add(items)
-    update_footer(cursor)
+    update_footer(cursor, note)
+    window.scrollTo(0, 0)
   })
 
-  moi.on_append((items, cursor) => {
+  moi.on_append((items, cursor, note) => {
     add(items)
-    update_footer(cursor)
+    update_footer(cursor, note)
   })
 
   // Items you can already see gain their summary in place; nothing moves.

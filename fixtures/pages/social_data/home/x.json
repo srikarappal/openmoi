@@ -1,0 +1,95 @@
+{
+ "title": "X",
+ "posts": [
+  {
+   "id": "x1",
+   "name": "Maya Kim",
+   "handle": "maya",
+   "text": "Our bakery opens Saturday at 8. First fifty loaves are on us.",
+   "minutes_ago": 35,
+   "image": "bakery"
+  },
+  {
+   "id": "x2",
+   "name": "Crypto Whale",
+   "handle": "whale",
+   "text": "This crypto coin will 100x by Friday, do not miss out.",
+   "minutes_ago": 40
+  },
+  {
+   "id": "x3",
+   "name": "Ben Ortiz",
+   "handle": "ben",
+   "text": "Finished the trail marathon in 4:12. Legs are gone, heart is full.",
+   "minutes_ago": 55,
+   "image": "trail"
+  },
+  {
+   "id": "x4",
+   "name": "Daily Outrage",
+   "handle": "outrage",
+   "text": "You will be furious when you see what the council did. A disgrace.",
+   "minutes_ago": 60
+  },
+  {
+   "id": "x5",
+   "name": "Priya Shah",
+   "handle": "priya",
+   "text": "We shipped the offline mode today. Two years of work, one very tired team.",
+   "minutes_ago": 80
+  },
+  {
+   "id": "x6",
+   "name": "Sponsored",
+   "handle": "brandco",
+   "text": "Sponsored: the mattress that changed 2 million lives.",
+   "minutes_ago": 85,
+   "image": "mattress",
+   "badge": "Sponsored"
+  },
+  {
+   "id": "x7",
+   "name": "Tom Becker",
+   "handle": "tomb",
+   "text": "Notes from the city planning meeting: the bike lane on 5th is approved.",
+   "minutes_ago": 120
+  },
+  {
+   "id": "x8",
+   "name": "Lena Park",
+   "handle": "lena",
+   "text": "New paper out: batteries that charge in six minutes, tested over 2,000 cycles.",
+   "minutes_ago": 150,
+   "image": "battery"
+  },
+  {
+   "id": "x9",
+   "name": "Crypto Daily",
+   "handle": "cryptodaily",
+   "text": "Five crypto tokens to buy before the weekend.",
+   "minutes_ago": 170
+  },
+  {
+   "id": "x10",
+   "name": "Sam Lee",
+   "handle": "sam",
+   "text": "Looking for a used cargo bike in Oakland. Anyone selling?",
+   "minutes_ago": 200
+  },
+  {
+   "id": "x11",
+   "name": "Ana Ruiz",
+   "handle": "ana",
+   "text": "The library reopens Monday with a seed exchange and a repair corner.",
+   "minutes_ago": 240,
+   "image": "library"
+  },
+  {
+   "id": "x12",
+   "name": "Hot Takes",
+   "handle": "takes",
+   "text": "Outrage: this one tweet destroyed a whole career.",
+   "minutes_ago": 260
+  }
+ ]
+}

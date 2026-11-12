@@ -6,10 +6,13 @@ Used in process by the brain's pytest suite and as a subprocess by the shell's E
 
 import argparse
 import base64
+import hashlib
 import html
 import json
+import struct
 import threading
 import time
+import zlib
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,8 +23,31 @@ from urllib.parse import parse_qs, urlparse
 from fake_model import embeddings, model_reply
 
 PAGES_DIR = Path(__file__).resolve().parent / "pages"
+# Pictures for the fake social posts, made by scripts/make_fixture_art.py; a plain gradient stands in for a missing one.
+ART_DIR = Path(__file__).resolve().parent / "images" / "art"
 # A 1 by 1 PNG, for lens images that go through the media proxy.
 PIXEL_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+ART_SIZE = (480, 270)
+
+
+def png_chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def art_png(seed: str) -> bytes:
+    """A picture for a post, made from its name: a soft two color gradient, the same every time for one name."""
+    width, height = ART_SIZE
+    digest = hashlib.sha256(seed.encode()).digest()
+    top, bottom = digest[0:3], digest[3:6]
+    rows = bytearray()
+    for row in range(height):
+        share = row / (height - 1)
+        color = bytes(int(120 + (top[index] * (1 - share) + bottom[index] * share) * 0.45) for index in range(3))
+        rows += b"\x00" + color * width
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header) + png_chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + png_chunk(b"IEND", b"")
+
+
 CHANNEL_ID = "UCfakechannel00000000001"
 TECH_ITEMS = [
     ("tech1", "New laptop chip doubles battery life", "Engineers explain the new design.", 1),
@@ -215,6 +241,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, "text/html", f"<!doctype html><title>Player {video_id}</title><p>Playing {video_id}</p>")
         elif parts.path == "/images/pixel.png":
             self.reply_bytes(200, "image/png", PIXEL_PNG)
+        elif parts.path.startswith("/images/art/"):
+            drawn = ART_DIR / Path(parts.path).name
+            self.reply_bytes(200, "image/png", drawn.read_bytes() if drawn.is_file() else art_png(parts.path))
         elif parts.path == "/images/redirect":
             self.redirect(f"{base}/images/pixel.png?moved=1")
         elif parts.path == "/images/to_private":
@@ -238,8 +267,12 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path in ROUTES:
             content_type, render = ROUTES[parts.path]
             self.reply(200, content_type, render(base))
+        elif parts.path == "/" and self.headers.get("host", "").split(":")[0].endswith(".localhost"):
+            # A fake social site on its own host (instagram.localhost): its feed is its front page.
+            self.reply(200, "text/html", (PAGES_DIR / "social.html").read_text())
         elif parts.path.startswith("/pages/") and (PAGES_DIR / parts.path.removeprefix("/pages/")).is_file():
-            self.reply(200, "text/html", (PAGES_DIR / parts.path.removeprefix("/pages/")).read_text())
+            found = PAGES_DIR / parts.path.removeprefix("/pages/")
+            self.reply(200, "application/json" if found.suffix == ".json" else "text/html", found.read_text())
         elif parts.path.startswith("/articles/"):
             self.reply(200, "text/html", article_page(parts.path))
         else:

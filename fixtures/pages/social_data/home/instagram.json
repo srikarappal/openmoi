@@ -1,0 +1,106 @@
+{
+ "title": "Instagram",
+ "posts": [
+  {
+   "id": "i1",
+   "name": "Maya Kim",
+   "handle": "maya.kim",
+   "text": "First batch out of the new oven.",
+   "minutes_ago": 20,
+   "image": "oven"
+  },
+  {
+   "id": "i2",
+   "name": "Noor Haddad",
+   "handle": "noor",
+   "text": "Lisbon, day three. The tiles alone are worth the trip.",
+   "minutes_ago": 45,
+   "image": "lisbon"
+  },
+  {
+   "id": "i3",
+   "name": "Suggested for you",
+   "handle": "reels.daily",
+   "text": "Sponsored: 10 gadgets you did not know you needed.",
+   "minutes_ago": 50,
+   "image": "gadgets",
+   "badge": "Sponsored",
+   "media": "short_video"
+  },
+  {
+   "id": "i4",
+   "name": "Ben Ortiz",
+   "handle": "ben.runs",
+   "text": "Finish line. Never again. See you next year.",
+   "minutes_ago": 58,
+   "image": "finish"
+  },
+  {
+   "id": "i5",
+   "name": "Jo Park",
+   "handle": "jo",
+   "text": "Our daughter arrived on Tuesday. Everyone is well and very tired.",
+   "minutes_ago": 90,
+   "image": "baby"
+  },
+  {
+   "id": "i6",
+   "name": "Viral Clips",
+   "handle": "viralclips",
+   "text": "Sponsored: you will not believe this crypto trick.",
+   "minutes_ago": 95,
+   "image": "clip",
+   "badge": "Sponsored",
+   "media": "short_video"
+  },
+  {
+   "id": "i7",
+   "name": "Ana Ruiz",
+   "handle": "ana.r",
+   "text": "Seed packets ready for Monday at the library.",
+   "minutes_ago": 130,
+   "image": "seeds"
+  },
+  {
+   "id": "i8",
+   "name": "Dev Patel",
+   "handle": "dev",
+   "text": "Rebuilt the back porch this weekend. Only two trips to the hardware store.",
+   "minutes_ago": 160,
+   "image": "porch"
+  },
+  {
+   "id": "i9",
+   "name": "Lena Park",
+   "handle": "lena.p",
+   "text": "Lab at midnight. The cells held.",
+   "minutes_ago": 190,
+   "image": "lab"
+  },
+  {
+   "id": "i10",
+   "name": "Trending",
+   "handle": "trending",
+   "text": "Outrage as celebrity chef is destroyed over one review.",
+   "minutes_ago": 210,
+   "image": "chef",
+   "media": "short_video"
+  },
+  {
+   "id": "i11",
+   "name": "Sam Lee",
+   "handle": "sam.lee",
+   "text": "Found the cargo bike. Test ride tomorrow.",
+   "minutes_ago": 250,
+   "image": "bike"
+  },
+  {
+   "id": "i12",
+   "name": "Omar Aziz",
+   "handle": "omar",
+   "text": "Sunday market haul: figs, bread and too much cheese.",
+   "minutes_ago": 300,
+   "image": "market"
+  }
+ ]
+}

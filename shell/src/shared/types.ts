@@ -130,6 +130,8 @@ export interface PageSource {
 
 export interface ViewPage {
   view_id: string
+  // The view's name as you wrote it (its # heading).
+  title?: string
   items: ViewItem[]
   has_more: boolean
   refreshing: boolean
@@ -231,6 +233,8 @@ export interface HostToLens {
   type: "render" | "append" | "update"
   items: ViewItem[]
   cursor: string | null
+  // A line for the end of the list when the host has something to say there: an edition ended, one is being read.
+  note?: string | null
 }
 
 export type LensToHost =

@@ -280,6 +280,21 @@ ENDLESS_SPEC = {
     },
     "pagination": {"kind": "scroll", "step_px": 900},
 }
+# A social site's feed (fixtures/pages/social.html): who posted, what, when, a picture and what kind of post it is.
+SOCIAL_SPEC = {
+    "item_root": "article.social-post",
+    "native_id": {"select": ":scope", "take": "attr:data-id"},
+    "fields": {
+        "text": {"select": "p.text", "take": "text"},
+        "url": {"select": "a.permalink", "take": "attr:href", "transform": "absolute_url"},
+        "author_name": {"select": ".name", "take": "text", "optional": True},
+        "author_handle": {"select": ".handle", "take": "text", "optional": True},
+        "published_at": {"select": "time", "take": "attr:datetime", "optional": True},
+        "image_url": {"select": "img.photo", "take": "attr:src", "optional": True},
+        "media_kind": {"select": ":scope", "take": "attr:data-media", "optional": True},
+    },
+    "pagination": {"kind": "scroll", "step_px": 900},
+}
 FOLLOWS_SPEC = {
     "item_root": "li.account",
     "fields": {"title": {"select": ".name", "take": "text"}, "url": {"select": "a", "take": "attr:href", "transform": "absolute_url"}},
@@ -294,6 +309,7 @@ SPECS_BY_MARKER = {
     'class="athing"': LISTING_SPEC,
     "s-search-result": SHOP_SPEC,
     'class="stream-entry"': ENDLESS_SPEC,
+    "social-post": SOCIAL_SPEC,
     'class="account"': FOLLOWS_SPEC,
     'class="story-a"': DRIFT_SPECS["story-a"],
     'class="story-b"': DRIFT_SPECS["story-b"],
