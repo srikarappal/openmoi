@@ -124,6 +124,7 @@ export class Harness {
         MOI_BRAIN_SOCKET: brain_socket,
         MOI_TOKEN: TOKEN,
         MOI_RELAY_PORT: String(relay_port),
+        MOI_READ_WITH: "chrome",
         ...options.env,
       },
     })

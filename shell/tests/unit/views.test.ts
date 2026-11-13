@@ -33,7 +33,7 @@ describe("ViewController page sources", () => {
     ])
     await views.refresh(context, false)
     expect(hooks.labels).toEqual(["Updating feed", "Reading X"])
-    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs your Chrome sign in"), "https://x.com/login", "source:x")
+    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs you to sign in once"), "https://x.com/login", "source:x")
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenLastCalledWith(X_SOURCE, 30, expect.any(Function), true, true)
     expect(hooks.retract).toHaveBeenLastCalledWith("source:x")

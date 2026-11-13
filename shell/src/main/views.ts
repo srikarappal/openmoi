@@ -52,11 +52,11 @@ export function view_lens_key(view_id: string): string {
   return `view:${view_id}`
 }
 
-// In Chrome you only need to sign in; without the relay, openMoi's own session is the one missing the sign in.
+// openMoi reads in its own session: you sign in to a site once, in a tab here, and it stays signed in.
 function challenge_text(source_id: string, driver: DriverKind): string {
   const name = source_name(source_id)
   if (driver === "chrome") return `${name} needs you in Chrome: sign in or finish the check there, then refresh.`
-  return `${name} needs your Chrome sign in: open Chrome with the openMoi extension and it loads by itself, or sign in here, then refresh.`
+  return `${name} needs you to sign in once: press Open, sign in there, then refresh. openMoi stays signed in after that.`
 }
 
 function ignore(): void {}

@@ -29,6 +29,9 @@ export class RelayLink {
     private readonly brain: BrainClient,
     private readonly fallback: PageDriver,
     private readonly hooks: RelayLinkHooks,
+    // Reads go through openMoi's own session, where pages are drawn and so keep loading as they scroll; a tab of
+    // your Chrome that nobody looks at is not drawn, and its feed stays at the first screen.
+    private readonly read_own = false,
   ) {
     this.chrome = new RelayDriver(brain)
   }
@@ -50,6 +53,7 @@ export class RelayLink {
   // For reading: a Chrome you paired before gets time to reconnect, since openMoi's own session is not signed in anywhere.
   // One that is there but needs Pair again will not connect by waiting, so reads go on without it.
   async reading_driver(wait_ms = CHROME_WAIT_MS): Promise<PageDriver> {
+    if (this.read_own) return this.fallback
     const deadline = Date.now() + wait_ms
     while (!this.status.connected && !this.status.unrecognized && (!this.polled || this.status.paired) && Date.now() < deadline) await sleep(WAIT_STEP_MS)
     return this.driver()
