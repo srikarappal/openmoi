@@ -61,9 +61,21 @@ const tab_memory = {
 const commands = new ChromeCommands(chrome, tab_memory)
 const relay = new RelayClient(commands, open_socket, on_relay_change, secrets)
 
+// Whether openMoi is running: its relay answers any plain request. A WebSocket opened while it is not running is
+// written to Chrome's list of extension errors on every retry; a failed fetch that is caught is not.
+async function relay_is_up(url: string): Promise<boolean> {
+  try {
+    await fetch(url.replace(/^ws/, "http"), { mode: "no-cors", cache: "no-store" })
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function ensure_connected(): Promise<void> {
   if (offline_since !== null && Date.now() - offline_since > GONE_MS) await commands.close_opened()
-  relay.connect((await settings()).relay_url)
+  const url = (await settings()).relay_url
+  if (relay.state === "connected" || (await relay_is_up(url))) relay.connect(url)
 }
 
 async function reconnect(): Promise<void> {

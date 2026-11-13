@@ -104,7 +104,18 @@ function install(data: Record<string, unknown> = {}): void {
   fake = new FakeChrome()
   fake.data = { ...data }
   FakeWebSocket.opened = []
-  Object.assign(globalThis, { chrome: { ...fake, alarms: fake.alarms_api }, WebSocket: FakeWebSocket })
+  probes.length = 0
+  Object.assign(globalThis, { chrome: { ...fake, alarms: fake.alarms_api }, WebSocket: FakeWebSocket, fetch: fake_fetch })
+}
+
+// The plain request the extension makes to see that openMoi is running before it opens its socket.
+const probes: string[] = []
+let relay_running = true
+
+async function fake_fetch(url: string): Promise<{ ok: boolean }> {
+  probes.push(url)
+  if (!relay_running) throw new TypeError("Failed to fetch")
+  return { ok: false }
 }
 
 async function settle(): Promise<void> {
@@ -160,6 +171,20 @@ describe("extension background", () => {
     await welcome(socket)
     expect(fake.data.relay_secret).toBe(SECRET)
     expect(fake.badges.at(-1)).toBe("")
+  })
+
+  it("opens no socket while openMoi is not running, so Chrome lists no error, and connects once it is", async () => {
+    relay_running = false
+    try {
+      expect(await load_background()).toBeUndefined()
+      expect(probes).toEqual(["http://127.0.0.1:47321/relay"])
+      relay_running = true
+      fake.fire("alarm", { name: "moi_reconnect" })
+      await settle()
+      expect(FakeWebSocket.opened.map((socket) => socket.url)).toEqual(["ws://127.0.0.1:47321/relay"])
+    } finally {
+      relay_running = true
+    }
   })
 
   it("uses the default address, reconnects after a drop and on the alarm and when the address changes", async () => {
