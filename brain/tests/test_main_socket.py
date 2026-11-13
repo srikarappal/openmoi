@@ -65,3 +65,17 @@ def test_the_brain_refuses_a_socket_folder_others_can_open():
         assert done.returncode != 0 and "only you can open (0700)" in done.stderr
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_the_brain_ends_by_itself_once_the_app_that_started_it_is_gone():
+    folder = Path(tempfile.mkdtemp(prefix="moi-"))
+    app = subprocess.Popen(["sleep", "3"])
+    env = {**os.environ, "MOI_TOKEN": TOKEN, "MOI_HOME": str(folder / "home"), "MOI_RELAY_PORT": str(free_port()), "MOI_PARENT_PID": str(app.pid)}
+    brain = subprocess.Popen([sys.executable, "-m", "moi_brain", "--socket", str(folder / "b.sock")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        app.wait(timeout=10)
+        assert brain.wait(timeout=15) == 0
+    finally:
+        if brain.poll() is None:
+            brain.terminate()
+        shutil.rmtree(folder, ignore_errors=True)

@@ -452,7 +452,8 @@ export class BrainProcess {
     this.child = spawn(command, args, {
       cwd: project,
       detached: true,
-      env: { ...process.env, ...extra, MOI_TOKEN: this.token },
+      // The brain ends by itself when this app is gone, however it went.
+      env: { ...process.env, ...extra, MOI_TOKEN: this.token, MOI_PARENT_PID: String(process.pid) },
       stdio: ["ignore", "inherit", "inherit"],
     })
     this.child.on("error", (error) => {

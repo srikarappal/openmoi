@@ -88,6 +88,10 @@ def replace_body(text: str, body: str) -> str:
     lines = text.splitlines()
     title = lines[0] if lines and HEADING.match(lines[0]) else None
     if title:
-        return "\n".join([title, "", body.strip()]) + "\n"
+        # A model asked for the new list often sends the title line with it; the file keeps the one it has.
+        new_lines = body.strip().splitlines()
+        if new_lines and new_lines[0].strip().lower() == title.strip().lower():
+            new_lines = new_lines[1:]
+        return "\n".join([title, "", "\n".join(new_lines).strip()]) + "\n"
     first_line = body.strip().splitlines()[0] if body.strip() else ""
     return ("\n" if HEADING.match(first_line) else "") + body.strip() + "\n"

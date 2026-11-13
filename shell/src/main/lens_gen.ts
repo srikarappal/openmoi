@@ -1,5 +1,6 @@
 // Builds a new lens when a view's Layout changed: generate (a patch on the live lens), then the static gate, the test
-// gate and the visual judge; up to three rounds, each told what failed last, then accept or keep the old lens.
+// gate and the visual judge; up to three rounds, each told what failed last, then accept or keep the old lens. The chat
+// hears how each round went as it ends: with a slow model a round takes minutes, and silence reads as a hang.
 import { gate_problem } from "../shared/lens_gate"
 import type { LensKind } from "../shared/types"
 import type { Track } from "./activity"
@@ -13,6 +14,12 @@ export interface LensGenHooks {
   say(text: string): void
   on_new_lens(view_id: string, kind: LensKind): Promise<void>
   track: Track
+}
+
+// How long something took, as people say it: 40 s, 4 min.
+function took(started: number): string {
+  const seconds = Math.round((Date.now() - started) / 1000)
+  return seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`
 }
 
 export function view_label(view_id: string): string {
@@ -45,7 +52,7 @@ export class LensGenerator {
     // The Layout the live lens was made for once this build is over: a queued Layout other than that is built next.
     let made_for: string = layout_hash
     return this.hooks
-      .track(`Designing a new look for ${view_label(view_id)}, usually under a minute`, () => this.build(view_id, kind))
+      .track(`Designing a new look for ${view_label(view_id)}`, () => this.build(view_id, kind))
       .then((built) => {
         if (built === null) this.failed.add(layout_key)
         else made_for = built
@@ -75,9 +82,10 @@ export class LensGenerator {
   // The Layout hash of the lens that passed every gate and went live, or null when none did.
   private async build(view_id: string, kind: LensKind): Promise<string | null> {
     const started = Date.now()
-    this.hooks.say(`Building a new look for ${view_label(view_id)}.`)
+    this.hooks.say(`Building a new look for ${view_label(view_id)}: the model writes it, then openMoi tests it before it goes live. Up to ${ROUNDS} tries; a slow model can take minutes for each.`)
     let last_error: string | undefined
     for (let round = 0; round < ROUNDS; round++) {
+      const round_started = Date.now()
       const { html, layout_hash } = await this.brain.generate_lens(view_id, kind, last_error)
       const problem = await this.problem(view_id, kind, html)
       if (!problem) {
@@ -89,8 +97,9 @@ export class LensGenerator {
         return layout_hash
       }
       last_error = problem
+      if (round + 1 < ROUNDS) this.hooks.say(`Try ${round + 1} of ${ROUNDS} did not pass its tests after ${took(round_started)} (${problem}). Trying again, telling the model what failed.`)
     }
-    this.hooks.say(`That look did not work (${last_error}). Keeping the current one.`)
+    this.hooks.say(`That look did not work after ${ROUNDS} tries and ${took(started)} (${last_error}). Keeping the current one.`)
     return null
   }
 }

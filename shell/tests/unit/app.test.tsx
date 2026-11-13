@@ -169,8 +169,8 @@ describe("the openMoi window", () => {
   it("says Idle, or what is running and for how long", async () => {
     await show({})
     expect(query(".status.idle")?.textContent).toBe("Idle")
-    await show({ activities: [{ activity_id: 1, label: "Designing a new look for feed, usually under a minute", started_at: Date.now() - 12_000 }] })
-    expect(texts(".activity_label")).toEqual(["Designing a new look for feed, usually under a minute"])
+    await show({ activities: [{ activity_id: 1, label: "Designing a new look for feed", started_at: Date.now() - 12_000 }] })
+    expect(texts(".activity_label")).toEqual(["Designing a new look for feed"])
     expect(query(".elapsed")?.textContent).toBe("12 s")
   })
 })

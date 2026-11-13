@@ -8,6 +8,8 @@ import os
 import secrets
 import stat
 import sys
+import threading
+import time
 from pathlib import Path
 
 import uvicorn
@@ -27,6 +29,7 @@ from moi_brain.feeds import YOUTUBE_BASE
 from moi_brain.relay import DEFAULT_PORT
 
 SOCKET_HOST = "moi.brain"
+PARENT_CHECK_SECONDS = 2.0
 
 
 def main() -> None:
@@ -39,6 +42,9 @@ def main() -> None:
     if args.socket:
         check_socket_folder(Path(args.socket))
     wipe_problem = start_over_if_asked(paths)
+    parent = os.environ.get("MOI_PARENT_PID", "")
+    if parent.isdigit():
+        threading.Thread(target=end_with_parent, args=(int(parent),), daemon=True).start()
     for env_file in (paths.assets / ".env", paths.home / ".env"):
         load_env_file(env_file)
     try:
@@ -61,6 +67,25 @@ def main() -> None:
         return
     hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
     uvicorn.run(create_app(brain, token, hosts), host="127.0.0.1", port=args.port, log_level="warning")
+
+
+def process_alive(pid: int) -> bool:
+    """Whether a process with this id exists (signal 0 only asks)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def end_with_parent(pid: int) -> None:
+    """The brain belongs to the app that started it: once that app is gone, however it went (quit, killed, crashed),
+    the brain ends too, so none is ever left running on its own."""
+    while process_alive(pid):
+        time.sleep(PARENT_CHECK_SECONDS)
+    os._exit(0)
 
 
 def check_socket_folder(socket: Path) -> None:

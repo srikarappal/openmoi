@@ -167,6 +167,7 @@ describe("BrainProcess", () => {
     expect(child.command).toBe("uv")
     expect(child.args).toEqual(["run", "--project", "/repo/brain", "python", "-m", "moi_brain", "--socket", socket_path])
     expect(child.options.env.MOI_TOKEN).toBe("fixed")
+    expect(child.options.env.MOI_PARENT_PID).toBe(String(process.pid))
     expect(brain.client.socket_path).toBe(socket_path)
     brain.stop()
     expect(child.killed).toBe(true)

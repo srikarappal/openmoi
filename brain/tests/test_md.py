@@ -59,6 +59,8 @@ def test_replace_last_section_and_append_new_one():
 def test_replace_body_keeps_the_title():
     assert replace_body("# dislikes\n\n* old\n", "* crypto\n* gossip") == "# dislikes\n\n* crypto\n* gossip\n"
     assert replace_body("no title here", "* new") == "* new\n"
+    assert replace_body("# about me\n\n* old\n", "# About me\n\n<!-- facts -->\n* tiles, 3 in a row") == "# about me\n\n<!-- facts -->\n* tiles, 3 in a row\n"
+    assert replace_body("# likes\n\n* old\n", "# other heading\n* kept as text") == "# likes\n\n# other heading\n* kept as text\n"
 
 
 def test_body_text_skips_title_and_comments():
