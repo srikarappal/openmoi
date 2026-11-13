@@ -53,6 +53,7 @@ test("probe a live page through Chrome", async () => {
         for (const record of records) seen.set(String(record.native_id ?? record.url), { ...seen.get(String(record.native_id ?? record.url)), ...record })
         lines.push(`step ${step}: ${records.length} on the page, ${seen.size} in all, extract took ${Date.now() - began} ms`)
         await call("run", { handle, op: "scroll", args: { step_px: 1200 } })
+        if (step % 4 === 0) lines.push(`  the page says: ${JSON.stringify(await call("run", { handle, op: "info", args: {} }))}`)
         await sleep(2_500)
       }
       if (process.env.MOI_PROBE_SKELETON) writeFileSync(path.join(director.harness.home, "skeleton.txt"), await call<string>("run", { handle, op: "skeleton", args: {} }))
