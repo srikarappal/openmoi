@@ -21,6 +21,27 @@ function page(html: string): Document {
   return new DOMParser().parseFromString(`<html><body>${html}</body></html>`, "text/html")
 }
 
+describe("the shipped Reddit spec", () => {
+  it("reads a feed's posts from their own attributes: the subreddit as who, a picture when there is one", () => {
+    const spec: ExtractorSpec = JSON.parse(readFileSync(path.join(REPO_DIR, "extractors", "reddit_feed.json"), "utf-8"))
+    const doc = page(`
+      <shreddit-post id="t3_abc12" permalink="/r/technology/comments/abc12/chip_news/" post-title="New chip doubles battery life" author="maya_k"
+        subreddit-prefixed-name="r/technology" created-timestamp="2026-11-12T18:00:00.000000+0000" score="512" comment-count="88">
+        <div slot="post-media-container"><img class="preview-img" src="https://preview.redd.it/chip.jpg?width=640"></div>
+      </shreddit-post>
+      <shreddit-post id="t3_def34" permalink="/r/AskReddit/comments/def34/a_question/" post-title="What changed your mind?" author="sam" subreddit-prefixed-name="r/AskReddit">
+        <div slot="text-body"><p>Asking for a friend.</p></div>
+      </shreddit-post>`)
+    expect(extract_records(doc, spec, "https://www.reddit.com/")).toEqual([
+      {
+        url: "https://www.reddit.com/r/technology/comments/abc12/chip_news/", title: "New chip doubles battery life", author_name: "r/technology", author_handle: "maya_k",
+        published_at: "2026-11-12T18:00:00.000000+0000", image_url: "https://preview.redd.it/chip.jpg?width=640", "extra.score": "512", "extra.comments": "88", native_id: "t3_abc12",
+      },
+      { url: "https://www.reddit.com/r/AskReddit/comments/def34/a_question/", title: "What changed your mind?", text: "Asking for a friend.", author_name: "r/AskReddit", author_handle: "sam", native_id: "t3_def34" },
+    ])
+  })
+})
+
 describe("a post's picture on X", () => {
   it.each([
     ["a photo", `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/a.jpg"></div>`, "https://pbs.twimg.com/media/a.jpg"],

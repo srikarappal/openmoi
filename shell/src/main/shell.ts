@@ -104,6 +104,8 @@ export class Shell implements ViewHost {
   readonly relay: RelayLink
   readonly scheduler: Scheduler
   readonly activity = new ActivityTracker(() => this.push_state())
+  // Views of pages being read, attached under everything else.
+  private readonly readers_behind = new Set<WebContentsView>()
   // Set once you quit, so closing the window then really closes it.
   quitting = false
   private tray: Tray | null = null
@@ -397,12 +399,26 @@ export class Shell implements ViewHost {
   }
 
   attach_behind(view: WebContentsView): void {
+    this.readers_behind.add(view)
     this.window.contentView.addChildView(view, 0)
     view.setBounds(this.content_bounds())
+    this.place_readers()
   }
 
   detach(view: WebContentsView): void {
+    this.readers_behind.delete(view)
     this.window.contentView.removeChildView(view)
+  }
+
+  // Pages being read sit under the active view and keep rendering there. With nothing on top of them (the gate, the
+  // stop screen), they move past the window's edge, so a page being read never shows through.
+  private place_readers(): void {
+    const bounds = this.content_bounds()
+    const covered = this.active_view() !== undefined
+    const place = covered ? bounds : { ...bounds, x: bounds.x + bounds.width + SIDE_PANEL_WIDTH + 64 }
+    for (const view of this.readers_behind) {
+      if (view.getBounds().x !== place.x) view.setBounds(place)
+    }
   }
 
   private content_bounds(): Electron.Rectangle {
@@ -413,6 +429,7 @@ export class Shell implements ViewHost {
   private layout(): void {
     const bounds = this.content_bounds()
     for (const child of this.window.contentView.children) child.setBounds(bounds)
+    this.place_readers()
   }
 
   private active_tab(): Tab | undefined {
@@ -875,6 +892,8 @@ export class Shell implements ViewHost {
   }
 
   push_state(): void {
-    if (!this.window.isDestroyed()) this.window.webContents.send("moi:state", this.state())
+    if (this.window.isDestroyed()) return
+    this.place_readers()
+    this.window.webContents.send("moi:state", this.state())
   }
 }

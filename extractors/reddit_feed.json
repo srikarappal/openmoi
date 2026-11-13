@@ -1,0 +1,24 @@
+{
+  "domain": "reddit.com",
+  "path_pattern": "/*",
+  "page_type": "feed",
+  "version": 1,
+  "start_url": "https://www.reddit.com/",
+  "item_root": "shreddit-post",
+  "native_id": {"select": ":scope", "take": "attr:id"},
+  "fields": {
+    "url": {"select": ":scope", "take": "attr:permalink", "transform": "absolute_url"},
+    "title": {"select": ":scope", "take": "attr:post-title"},
+    "text": {"select": "[slot='text-body']", "take": "text", "optional": true},
+    "author_name": {"select": ":scope", "take": "attr:subreddit-prefixed-name", "optional": true},
+    "author_handle": {"select": ":scope", "take": "attr:author", "optional": true},
+    "published_at": {"select": ":scope", "take": "attr:created-timestamp", "optional": true},
+    "image_url": {
+      "select": "[slot='post-media-container'] img[src^='https://'], img.preview-img[src^='https://']", "take": "attr:src", "optional": true,
+      "otherwise": {"select": "[slot='thumbnail'] img[src^='https://']", "take": "attr:src", "optional": true}
+    },
+    "extra.score": {"select": ":scope", "take": "attr:score", "optional": true},
+    "extra.comments": {"select": ":scope", "take": "attr:comment-count", "optional": true}
+  },
+  "pagination": {"kind": "scroll", "step_px": 1400}
+}

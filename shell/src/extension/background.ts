@@ -72,7 +72,18 @@ async function relay_is_up(url: string): Promise<boolean> {
   }
 }
 
+// An extension loaded from a folder (openMoi's own build) keeps running the code it started with after that folder
+// is rebuilt. While it has nothing to do, it looks at its own file and starts again when the file has changed.
+let own_code: string | null = null
+
+async function restart_if_rebuilt(): Promise<void> {
+  const code = await (await fetch(chrome.runtime.getURL("background.js"), { cache: "no-store" })).text()
+  if (own_code !== null && code !== own_code && relay.state !== "connected") chrome.runtime.reload()
+  own_code ??= code
+}
+
 async function ensure_connected(): Promise<void> {
+  await restart_if_rebuilt().catch(ignore)
   if (offline_since !== null && Date.now() - offline_since > GONE_MS) await commands.close_opened()
   const url = (await settings()).relay_url
   if (relay.state === "connected" || (await relay_is_up(url))) relay.connect(url)

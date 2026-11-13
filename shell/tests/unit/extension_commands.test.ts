@@ -6,6 +6,8 @@ interface FakeTab {
   status: string
   active: boolean
   windowId: number
+  frozen?: boolean
+  autoDiscardable?: boolean
 }
 
 // Just enough of Chrome's tabs, groups, windows and scripting APIs, recording what openMoi asked for.
@@ -28,6 +30,9 @@ class FakeChrome {
       const tab = this.tab_state.get(id)
       if (!tab) throw new Error(`No tab with id: ${id}.`)
       return { id, ...tab }
+    },
+    update: async (id: number, properties: Partial<FakeTab>) => {
+      Object.assign(this.tab_state.get(id) ?? {}, properties)
     },
     remove: async (id: number) => {
       this.calls.push(`remove ${id}`)
@@ -60,6 +65,8 @@ class FakeChrome {
         this.calls.push(`inject ${files.join(",")} into ${target.tabId}`)
         return [{}]
       }
+      // A frozen tab runs nothing until Chrome wakes it.
+      if (this.tab_state.get(target.tabId)?.frozen) return new Promise<never>(() => undefined)
       if (func?.name === "has_page_ops") return [{ result: this.injected.has(target.tabId) }]
       return [{ result: { ran: args?.[0], with: args?.[1] } }]
     },
@@ -77,17 +84,34 @@ class FakeChrome {
   }
 }
 
+describe("a reader tab Chrome put to sleep", () => {
+  it("is never left for Chrome to discard, and a frozen one fails soon, saying why", async () => {
+    const { fake, commands } = make_commands()
+    const { handle } = await commands.open({ url: "https://x.com/home" })
+    expect(fake.tab_state.get(Number(handle))?.autoDiscardable).toBe(false)
+    fake.tab_state.get(Number(handle))!.frozen = true
+    vi.useFakeTimers()
+    try {
+      const answer = expect(commands.run({ handle, op: "extract" })).rejects.toThrow("the tab did not answer (Chrome froze it to save energy)")
+      await vi.advanceTimersByTimeAsync(12_000)
+      await answer
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 function make_commands() {
   const fake = new FakeChrome()
   return { fake, commands: new ChromeCommands(fake as unknown as ChromeApi) }
 }
 
 describe("ChromeCommands", () => {
-  it("opens background reads quietly in a collapsed openMoi group and waits for the load", async () => {
+  it("opens background reads quietly in an open openMoi group (a collapsed one gets frozen) and waits for the load", async () => {
     const { fake, commands } = make_commands()
     const { handle } = await commands.open({ url: "https://x.com/home", background: true })
     expect(fake.tab_state.get(Number(handle))).toMatchObject({ url: "https://x.com/home", status: "complete", active: false })
-    expect(fake.calls).toEqual([`group ${handle} into new`, 'group 7 {"title":"openMoi","collapsed":true}'])
+    expect(fake.calls).toEqual([`group ${handle} into new`, 'group 7 {"title":"openMoi","collapsed":false}'])
     await commands.open({ url: "https://x.com/home", background: true })
     expect(fake.calls.at(-1)).toMatch(/into 7$/)
     expect(commands.opened.size).toBe(2)

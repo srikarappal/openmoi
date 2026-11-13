@@ -95,10 +95,12 @@ export class Harness {
     readonly brain_socket: string,
     readonly root: string,
     readonly relay_port: number,
+    // A home that outlives the run (a real sites run keeps its folder for looking at afterwards).
+    private readonly kept_home: string | null = null,
   ) {}
 
   get home(): string {
-    return path.join(this.root, "home")
+    return this.kept_home ?? path.join(this.root, "home")
   }
 
   static async launch(world: FakeWorld, options: LaunchOptions = {}): Promise<Harness> {
@@ -127,6 +129,20 @@ export class Harness {
     })
     const chrome = await app.firstWindow()
     return new Harness(app, chrome, brain_socket, root, relay_port)
+  }
+
+  // The app on real sites and real models: the repo's own assets, a home prepared by the caller (its views, its
+  // config.json and the Chrome pairing), the relay on its usual port so your Chrome's extension connects. Nothing is
+  // faked, so what it reads is whatever your accounts show today.
+  static async launch_real(home: string, env: Record<string, string> = {}): Promise<Harness> {
+    const root = mkdtempSync(path.join(tmpdir(), "moi_real_"))
+    const brain_socket = path.join(root, "brain.sock")
+    const app = await electron.launch({
+      args: [path.join(SHELL_DIR, "dist", "main.js")],
+      env: { ...process.env, MOI_HOME: home, MOI_HEADLESS: "1", MOI_BRAIN_SOCKET: brain_socket, MOI_TOKEN: TOKEN, ...env },
+    })
+    const chrome = await app.firstWindow()
+    return new Harness(app, chrome, brain_socket, root, 47321, home)
   }
 
   // A fresh home and assets folder with the fixture views, the X extractor pointed at the fake world and the fake model.

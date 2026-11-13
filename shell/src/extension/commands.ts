@@ -8,6 +8,8 @@ const LOAD_TIMEOUT_MS = 20_000
 const LOAD_POLL_MS = 150
 const GROUP_TITLE = "openMoi"
 const PAGE_OPS_FILE = "content.js"
+// A page operation takes milliseconds; one that has not answered by now sits in a tab Chrome put to sleep.
+const RUN_TIMEOUT_MS = 12_000
 
 interface OpenArgs {
   url: string
@@ -90,7 +92,8 @@ export class ChromeCommands {
     }
   }
 
-  // Background reads go to a quiet tab in a collapsed "openMoi" group; originals open in front of you.
+  // Background reads go to a quiet tab in an "openMoi" group; originals open in front of you. The group stays open and
+  // the tab is never discarded: Chrome freezes the tabs of a collapsed group, and a frozen tab answers nothing.
   // A page opened in front of you is yours as soon as it shows; a background read waits for the load and closes a tab that never loads.
   async open({ url, background = true }: OpenArgs): Promise<{ handle: string }> {
     const tab = await this.api.tabs.create({ url, active: !background })
@@ -101,6 +104,7 @@ export class ChromeCommands {
     }
     this.opened.add(tab.id)
     this.remember()
+    await this.api.tabs.update(tab.id, { autoDiscardable: false }).catch(ignore)
     await this.group(tab.id)
     try {
       await this.loaded(tab.id)
@@ -113,9 +117,22 @@ export class ChromeCommands {
 
   async run({ handle, op, args = {} }: RunArgs): Promise<unknown> {
     const tab_id = this.allowed(handle)
-    await this.inject(tab_id)
-    const [frame] = await this.api.scripting.executeScript({ target: { tabId: tab_id }, func: call_page_op, args: [op, args] })
-    return frame?.result ?? null
+    const answer = this.inject(tab_id).then(() => this.api.scripting.executeScript({ target: { tabId: tab_id }, func: call_page_op, args: [op, args] }))
+    const frames = await Promise.race([answer, sleep(RUN_TIMEOUT_MS).then(() => null)])
+    if (frames === null) {
+      answer.catch(ignore)
+      throw new Error(`the tab did not answer (${await this.sleep_state(tab_id)})`)
+    }
+    return frames[0]?.result ?? null
+  }
+
+  // Why a tab may not be answering, in words for the notice.
+  private async sleep_state(tab_id: number): Promise<string> {
+    const tab = (await this.api.tabs.get(tab_id).catch(() => null)) as (chrome.tabs.Tab & { frozen?: boolean }) | null
+    if (!tab) return "it is gone"
+    if (tab.discarded) return "Chrome discarded it to save memory"
+    if (tab.frozen) return "Chrome froze it to save energy"
+    return `it is ${tab.status ?? "busy"}`
   }
 
   // The shared page operations, injected once per page load.
@@ -179,7 +196,7 @@ export class ChromeCommands {
     }
     try {
       this.group_id = await this.api.tabs.group({ tabIds: [tab_id] })
-      await this.api.tabGroups.update(this.group_id, { title: GROUP_TITLE, collapsed: true })
+      await this.api.tabGroups.update(this.group_id, { title: GROUP_TITLE, collapsed: false })
     } catch {
       this.group_id = null
     }
