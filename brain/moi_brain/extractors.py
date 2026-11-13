@@ -21,6 +21,8 @@ class FieldRule(BaseModel):
     transform: str | None = None
     optional: bool = False
     nth: int = 0
+    # Tried when this rule finds nothing: a post's picture may be a photo, a video's poster or a link card's image.
+    otherwise: "FieldRule | None" = None
 
 
 class Pagination(BaseModel):

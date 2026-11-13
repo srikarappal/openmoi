@@ -88,6 +88,8 @@ export interface FieldRule {
   transform?: string | null
   optional?: boolean
   nth?: number
+  // Tried when this rule finds nothing: a post's picture may be a photo, a video's poster or a link card's image.
+  otherwise?: FieldRule | null
 }
 
 export interface ExtractorSpec {

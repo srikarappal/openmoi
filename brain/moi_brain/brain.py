@@ -713,6 +713,12 @@ class Brain:
             if stored_item and item.extra.get("price_text") and item.extra["price_text"] != stored_item.extra.get("price_text"):
                 self.store.update_extra(item.item_id, {"price_text": item.extra["price_text"]})
                 known[item.item_id] = stored_item.model_copy(update={"extra": {**stored_item.extra, "price_text": item.extra["price_text"]}})
+        # A post first read before its picture had loaded gains it from a later read.
+        for item in items:
+            stored_item = known.get(item.item_id)
+            if stored_item and item.image_url and not stored_item.image_url:
+                self.store.fill_picture(item.item_id, item.image_url, item.media_kind)
+                known[item.item_id] = stored_item.model_copy(update={"image_url": item.image_url, "media_kind": stored_item.media_kind or item.media_kind})
         self.store.save_vectors({item.item_id: (kind, packed(vectors[item.item_id])) for item in fresh if item.item_id in stored})
         self.check_updates(list(stored.values()), recent)
         if not tag_now:

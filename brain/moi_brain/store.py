@@ -379,6 +379,16 @@ class Store:
             ).fetchall()
         return [Item.model_validate_json(row[0]) for row in rows]
 
+    def fill_picture(self, item_id: str, image_url: str, media_kind: str | None) -> None:
+        """Gives an item that has no picture the one a later read found."""
+        with self.lock, self.connection:
+            row = self.connection.execute("SELECT item_json FROM items WHERE item_id = ?", (item_id,)).fetchone()
+            if row:
+                item = Item.model_validate_json(row[0])
+                if not item.image_url:
+                    item = item.model_copy(update={"image_url": image_url, "media_kind": item.media_kind or media_kind})
+                    self.connection.execute("UPDATE items SET item_json = ? WHERE item_id = ?", (item.model_dump_json(), item_id))
+
     def update_extra(self, item_id: str, values: dict[str, str]) -> None:
         with self.lock, self.connection:
             row = self.connection.execute("SELECT item_json FROM items WHERE item_id = ?", (item_id,)).fetchone()

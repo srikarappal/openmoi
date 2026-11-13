@@ -21,6 +21,19 @@ function page(html: string): Document {
   return new DOMParser().parseFromString(`<html><body>${html}</body></html>`, "text/html")
 }
 
+describe("a post's picture on X", () => {
+  it.each([
+    ["a photo", `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/a.jpg"></div>`, "https://pbs.twimg.com/media/a.jpg"],
+    ["a photo still only a background", `<div data-testid="tweetPhoto"><div style="background-image: url(&quot;https://pbs.twimg.com/media/b.jpg&quot;);"></div></div>`, "https://pbs.twimg.com/media/b.jpg"],
+    ["a video's poster", `<div data-testid="videoPlayer"><video poster="https://pbs.twimg.com/amplify_video_thumb/1/img/c.jpg"></video></div>`, "https://pbs.twimg.com/amplify_video_thumb/1/img/c.jpg"],
+    ["a link card", `<div data-testid="card.wrapper"><img src="https://pbs.twimg.com/card_img/d.jpg"></div>`, "https://pbs.twimg.com/card_img/d.jpg"],
+    ["no picture", "", undefined],
+  ])("is read from %s", (_name, extras, expected) => {
+    const [record] = extract_records(page(post("maya", 7, extras)), X_SPEC, "https://x.com/home")
+    expect(record.image_url).toBe(expected)
+  })
+})
+
 describe("extract_records with the shipped X spec", () => {
   it("reads posts, absolute urls, handles, media and ids", () => {
     const doc = page(

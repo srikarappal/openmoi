@@ -149,6 +149,8 @@ def test_entry_image_sources():
     assert entry_image(enclosure, "") == "https://i/b.png"
     assert entry_image({}, '<p>x</p><img alt="" src="https://i/c.gif">') == "https://i/c.gif"
     assert entry_image({}, "<p>no image</p>") is None
+    in_full_text = {"content": [{"value": '<figure><img alt="" src="https://i/v.jpg?quality=90&#038;strip=all" /></figure><p>story</p>'}]}
+    assert entry_image(in_full_text, "A summary without a picture") == "https://i/v.jpg?quality=90&strip=all"
 
 
 def test_entry_titles_are_unescaped_even_when_double_escaped():

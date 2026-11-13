@@ -50,8 +50,10 @@ def entry_image(entry: Any, summary: str) -> str | None:
     for link in entry.get("links", []):
         if link.get("rel") == "enclosure" and str(link.get("type", "")).startswith("image/"):
             return link.get("href")
-    match = IMG_SRC.search(summary)
-    return match.group(1) if match else None
+    # A feed that keeps its pictures in the full text (The Verge) has none in its summary.
+    full = " ".join(str(part.get("value", "")) for part in entry.get("content", []) if isinstance(part, dict))
+    match = IMG_SRC.search(summary) or IMG_SRC.search(full)
+    return html.unescape(match.group(1)) if match else None
 
 
 def entry_record(entry: Any, kind: str) -> dict[str, Any]:

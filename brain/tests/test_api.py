@@ -195,3 +195,14 @@ def test_two_feeds_on_one_site_are_both_read_on_a_normal_refresh(paths, settings
     finally:
         brain.http.close()
 
+
+
+def test_a_post_first_read_without_its_picture_gains_it_from_a_later_read(client):
+    post = {"native_id": "1", "url": "https://x.com/maya/status/1", "text": "Photo day"}
+    client.post("/ingest", json={"source_id": "x", "records": [post]})
+    again = client.post("/ingest", json={"source_id": "x", "records": [{**post, "image_url": "https://pbs.twimg.com/media/a.jpg"}]}).json()["items"]
+    assert again[0]["image_url"] == "https://pbs.twimg.com/media/a.jpg"
+    [shown] = client.post("/view/feed", json={}).json()["items"]
+    assert shown["item"]["image_url"] == "https://pbs.twimg.com/media/a.jpg"
+    client.post("/ingest", json={"source_id": "x", "records": [{**post, "image_url": "https://pbs.twimg.com/media/other.jpg"}]})
+    assert client.post("/view/feed", json={}).json()["items"][0]["item"]["image_url"] == "https://pbs.twimg.com/media/a.jpg"

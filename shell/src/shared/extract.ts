@@ -1,6 +1,8 @@
 // The extraction interpreter: runs a declarative ExtractorSpec against any DOM and returns raw records.
 import type { ExtractorSpec, FieldRule, RawRecord } from "./types"
 
+const MAX_OTHERWISE = 5
+
 export function extract_records(root: ParentNode, spec: ExtractorSpec, page_url: string): RawRecord[] {
   const records: RawRecord[] = []
   for (const element of Array.from(root.querySelectorAll(spec.item_root))) {
@@ -23,7 +25,14 @@ export function extract_record(element: Element, spec: ExtractorSpec, page_url: 
   return record
 }
 
-export function read_field(element: Element, rule: FieldRule, page_url: string): string | null {
+// A rule's value, or that of the rule it names to try otherwise (a few deep at most).
+export function read_field(element: Element, rule: FieldRule, page_url: string, depth = 0): string | null {
+  const found = read_one(element, rule, page_url)
+  if (found !== null || !rule.otherwise || depth >= MAX_OTHERWISE) return found
+  return read_field(element, rule.otherwise, page_url, depth + 1)
+}
+
+function read_one(element: Element, rule: FieldRule, page_url: string): string | null {
   const target = rule.select === ":scope" ? element : element.querySelectorAll(rule.select)[rule.nth ?? 0]
   if (!target) return null
   const raw = take_value(target, rule.take)
