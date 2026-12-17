@@ -35,8 +35,8 @@ async function close_both(app: Harness, chrome: ChromeWithExtension): Promise<vo
 test("until you allow Chrome nothing is read there; after, X comes through your Chrome sign in by itself", async () => {
   const { app, chrome } = await launch_both()
   try {
-    const needs_chrome = app.chrome.locator(".notice", { hasText: "open Chrome with the openMoi extension" })
-    await expect(needs_chrome).toHaveCount(1, { timeout: 30_000 })
+    const needs_sign_in = app.chrome.locator(".notice", { hasText: "X needs you to sign in once" })
+    await expect(needs_sign_in).toHaveCount(1, { timeout: 30_000 })
     await expect(app.chrome.locator(".relay")).toHaveText("Chrome waiting")
     expect((await app.brain<Debug>("/debug")).relay.connected).toBe(false)
     expect(await app.lens_text()).not.toContain("Post number")
@@ -48,7 +48,7 @@ test("until you allow Chrome nothing is read there; after, X comes through your 
       (value) => value.includes("Post number 0 from maya"),
     )
     expect(text).toContain("Post number 0 from maya")
-    await expect(needs_chrome).toHaveCount(0)
+    await expect(needs_sign_in).toHaveCount(0)
     expect((await app.brain<Debug>("/debug")).store.items.x).toBeGreaterThanOrEqual(5)
     // One reader tab stays open in Chrome while openMoi reads, so scrolling on continues where it stopped.
     expect(chrome.urls().filter((url) => url.includes("x_home_signed_in"))).toHaveLength(1)

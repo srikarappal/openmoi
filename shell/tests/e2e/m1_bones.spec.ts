@@ -69,7 +69,7 @@ test("feed merges X, YouTube and RSS, opens originals and records events", async
 test("a login wall stops reading X and asks you, while other sources still load", async () => {
   const harness = await Harness.launch(world, { x_page: "x_login.html" })
   try {
-    await expect(harness.chrome.locator(".notice").first()).toContainText("x needs you", { timeout: 45_000 })
+    await expect(harness.chrome.locator(".notice").first()).toContainText("X needs you", { timeout: 45_000 })
     const text = await eventually(
       () => harness.lens_text(),
       (value) => value.includes("New laptop chip"),

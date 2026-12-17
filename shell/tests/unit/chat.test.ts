@@ -140,6 +140,8 @@ describe("ChatController", () => {
     const { chat, hooks } = make_chat({ edit: async () => proposal(), apply_edit })
     await chat.send("no shorts")
     const first = chat.apply("p1")
+    expect(chat.list()[1].status).toBe("applying")
+    await chat.discard("p1")
     const second = chat.apply("p1")
     finish(proposal())
     await Promise.all([first, second])

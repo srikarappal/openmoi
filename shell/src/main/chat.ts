@@ -55,7 +55,6 @@ export class ChatController {
   private entries: ChatEntry[] = []
   private next_id = 1
   private readonly requests = new Map<string, EditRequest>()
-  private readonly applying = new Set<string>()
   private working_count = 0
 
   constructor(
@@ -275,9 +274,10 @@ export class ChatController {
   // A second click while the first is applying does nothing, and a problem after the files were written does not undo "applied".
   async apply(proposal_id: string): Promise<void> {
     const entry = this.pending(proposal_id)
-    if (!entry || this.applying.has(proposal_id)) return
+    if (!entry) return
     const request = this.requests.get(proposal_id)
-    this.applying.add(proposal_id)
+    entry.status = "applying"
+    this.hooks.changed()
     let proposal: Proposal
     try {
       proposal = await this.brain.apply_edit(proposal_id)
@@ -291,7 +291,6 @@ export class ChatController {
       }
       return
     } finally {
-      this.applying.delete(proposal_id)
       this.requests.delete(proposal_id)
     }
     entry.status = "applied"

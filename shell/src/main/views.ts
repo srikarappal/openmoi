@@ -2,8 +2,7 @@
 // Page sources read ahead of you: as you near the end of what is shown, their reader tabs scroll further, enough to
 // refill the view after your rules hide some, so the feed goes on like the site's own until a source ends.
 import { source_name } from "../shared/names"
-import { sleep } from "../shared/timing"
-import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewPage, WatchAlert } from "../shared/types"
+import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewItem, ViewPage, WatchAlert } from "../shared/types"
 import type { Track } from "./activity"
 import type { BrainClient } from "./brain"
 import type { DriverKind } from "./drivers"
@@ -12,8 +11,7 @@ import type { ReaderPool } from "./readers"
 
 // The most cards a lookup's in place update covers: every card shown, up to the brain's own limit.
 const MAX_UPDATE = 500
-const SETTLE_POLL_MS = 1_000
-const SETTLE_ATTEMPTS = 30
+const SETTLE_MS = 30_000
 const MORE_CURSOR = "more"
 // Past the stored items the lens may ask for more: the reader tabs then scroll their sources further.
 const DEEPER_CURSOR = "deeper"
@@ -95,7 +93,7 @@ function warning_tag(warning: string): string {
 }
 
 export class ViewController {
-  // Views by the name you gave them, and those whose next edition is being read now.
+  private readonly saves = new Map<string, { item_id: string; name: string; saved: boolean; confirmed: boolean; tail: Promise<void> }>()
   private readonly titles = new Map<string, string>()
   private readonly reading_edition = new Map<string, string>()
   private readonly versions = new Map<string, string>()
@@ -130,8 +128,10 @@ export class ViewController {
   async show(view_id: string): Promise<LensContext> {
     const existing = this.lenses.get(view_lens_key(view_id))
     if (!existing) return this.lenses.open(view_lens_key(view_id), view_id, await this.brain.lens(view_id, "feed"))
-    const page = await this.brain.view_page(view_id, [])
-    if (render_version(page) !== this.versions.get(view_id)) await existing.serial(() => this.render(existing))
+    await existing.serial(async () => {
+      const page = await this.brain.view_page(view_id, [])
+      if (render_version(page) !== this.versions.get(view_id)) this.paint(existing, page)
+    })
     return existing
   }
 
@@ -146,8 +146,13 @@ export class ViewController {
       .catch((error) => this.hooks.notify(`${this.title(context.view_id)} could not load: ${error}`))
   }
 
-  private async render(context: LensContext): Promise<void> {
+  private async render(context: LensContext): Promise<ViewPage> {
     const page = await this.brain.view_page(context.view_id, [])
+    this.paint(context, page)
+    return page
+  }
+
+  private paint(context: LensContext, page: ViewPage): void {
     this.furthest.delete(context.key)
     context.send({ type: "render", items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
     this.versions.set(context.view_id, render_version(page))
@@ -260,10 +265,7 @@ export class ViewController {
   // False for anything else.
   async item_event(item: Item, message: LensToHost): Promise<boolean> {
     if (message.type === "save" || message.type === "unsave") {
-      const saved = message.type === "save"
-      const info = await this.brain.save_item(message.collection, item.item_id, saved)
-      this.mark_saved(item.item_id, info.name, saved)
-      this.hooks.saved(info, saved)
+      await this.save(item.item_id, message.collection, message.type === "save")
     } else if (message.type === "act") {
       await this.hooks.act(item, message.action, message.text)
     } else if (message.type === "highlight") {
@@ -301,12 +303,59 @@ export class ViewController {
     }
   }
 
+  pending_changed(item_id: string): void {
+    for (const context of this.lenses.all()) {
+      const item = context.rendered.get(item_id)
+      if (item) context.send({ type: "update", items: [{ item, reasons: [], collections: context.collections.get(item_id) }], cursor: null })
+    }
+  }
+
+  // Keep a refresh or a Mine render from erasing a click that is still being written.
+  with_pending(entry: ViewItem, pending_actions: string[]): ViewItem {
+    let collections = entry.collections
+    for (const change of this.saves.values()) {
+      if (change.item_id !== entry.item.item_id) continue
+      collections = (collections ?? []).filter((name) => name !== change.name)
+      if (change.saved) collections.push(change.name)
+    }
+    return { ...entry, collections, pending_actions }
+  }
+
+  // Show each click immediately. Persist toggles in order so a failed last click restores the last successful one.
+  private async save(item_id: string, collection: string, saved: boolean): Promise<void> {
+    const name = collection.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40)
+    const key = JSON.stringify([item_id, name])
+    const state = this.saves.get(key) ?? {
+      item_id, name, saved,
+      confirmed: this.lenses.all().some((context) => context.collections.get(item_id)?.includes(name) === true),
+      tail: Promise.resolve(),
+    }
+    state.saved = saved
+    this.mark_saved(item_id, name, saved)
+    const write = state.tail.then(() => this.brain.save_item(collection, item_id, saved))
+    const tail = write.then(() => { state.confirmed = saved }, ignore)
+    state.tail = tail
+    this.saves.set(key, state)
+    try {
+      const info = await write
+      // A collection can change without changing its view file. Refresh its cached list on the next visit.
+      for (const view_id of info.views) this.versions.delete(view_id)
+      if (state.tail === tail) this.hooks.saved(info, saved)
+    } finally {
+      if (state.tail === tail) {
+        this.saves.delete(key)
+        this.mark_saved(item_id, name, state.confirmed)
+      }
+    }
+  }
+
   // Every open lens showing an item learns which collections it is in now, so its Save button says so.
   private mark_saved(item_id: string, name: string, saved: boolean): void {
     for (const context of this.lenses.all()) {
       const shown = context.rendered.get(item_id)
-      if (!shown) continue
-      const collections = (context.collections.get(item_id) ?? []).filter((each) => each !== name)
+      const current = context.collections.get(item_id) ?? []
+      if (!shown || current.includes(name) === saved) continue
+      const collections = current.filter((each) => each !== name)
       if (saved) collections.push(name)
       context.collections.set(item_id, collections)
       context.send({ type: "update", items: [{ item: shown, reasons: [], collections }], cursor: null })
@@ -401,10 +450,9 @@ export class ViewController {
   }
 
   private async feeds_fetched(view_id: string): Promise<void> {
-    for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
-      if (!(await this.brain.view_page(view_id, [])).reading) return
-      await sleep(SETTLE_POLL_MS)
-    }
+    const deadline = Date.now() + SETTLE_MS
+    let page = await this.brain.view_page(view_id, [])
+    while (page.reading && await this.changed(page, deadline)) page = await this.brain.view_page(view_id, [])
   }
 
   // After a model change: follow the brain while it retries tagging, so warnings that no longer hold go away.
@@ -510,13 +558,19 @@ export class ViewController {
     }
   }
 
-  // Appends whatever is new until the brain has finished fetching and tagging.
-  private async settle(context: LensContext): Promise<void> {
-    for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
-      const page = await this.append_next(context)
-      if (!page.refreshing) return
-      await sleep(SETTLE_POLL_MS)
+  // Wait outside the lens queue so a slow source never blocks navigation or paging.
+  private async changed(page: ViewPage, deadline: number): Promise<boolean> {
+    while (Date.now() < deadline) {
+      const remaining = Math.max(1, deadline - Date.now())
+      if (await this.brain.wait_for_change(page.revision, remaining) !== page.revision) return true
     }
+    return false
+  }
+
+  private async settle(context: LensContext, initial?: ViewPage): Promise<void> {
+    const deadline = Date.now() + SETTLE_MS
+    let page = initial ?? await this.append_next(context)
+    while (page.refreshing && await this.changed(page, deadline)) page = await this.append_next(context)
   }
 
   // After an edit: re-render now, then once more if the brain was still retagging items for new rules.
@@ -524,8 +578,10 @@ export class ViewController {
     const context = this.lenses.get(view_lens_key(view_id))
     if (!context) return
     await this.hooks.track(`Updating ${this.title(view_id)} with your change`, async () => {
+      const page = await context.serial(() => this.render(context))
+      if (!page.refreshing) return
+      await this.settle(context, page)
       await context.serial(() => this.render(context))
-      if (await this.waited_for_brain(view_id)) await context.serial(() => this.render(context))
     })
   }
 
@@ -533,14 +589,6 @@ export class ViewController {
   async reload_lens(view_id: string): Promise<void> {
     const context = this.lenses.get(view_lens_key(view_id))
     if (context) await this.lenses.load(context, await this.brain.lens(view_id, "feed"))
-  }
-
-  private async waited_for_brain(view_id: string): Promise<boolean> {
-    for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
-      if (!(await this.brain.view_page(view_id, [])).refreshing) return attempt > 0
-      await sleep(SETTLE_POLL_MS)
-    }
-    return true
   }
 
   // Who you follow changes who counts as a stranger, so an open lens shows the view again by the new circles.
@@ -576,22 +624,22 @@ export class ViewController {
     const item = "item_id" in message ? context.rendered.get(message.item_id) : undefined
     const related = message.type === "open" && !item ? context.related.get(message.item_id) : undefined
     if (message.type === "open" && related) {
-      await this.brain.events([{ view_id: context.view_id, item_id: message.item_id, event_kind: "open" }])
       this.hooks.open_original(related)
+      await this.brain.events([{ view_id: context.view_id, item_id: message.item_id, event_kind: "open" }])
     } else if (message.type === "lookup" && item) {
       await this.look_up(context, item, message.entity)
     } else if (message.type === "open" && item) {
-      const recorded = await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
       this.hooks.open_original(item.url)
+      const recorded = await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
       if (recorded?.notes?.includes(item.item_id)) this.take_note(item).catch((error) => this.hooks.notify(`No note was taken: ${error}`))
     } else if (message.type === "play" && item) {
-      await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
       if (!this.hooks.play(item)) this.hooks.open_original(item.url)
+      await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
     } else if (item && (await this.item_event(item, message))) {
       return
     } else if (message.type === "less_like_this" && item) {
-      await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "less_like_this" }])
       this.hooks.less_like_this(context.view_id, item)
+      await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "less_like_this" }])
     } else if (message.type === "more" && message.cursor === DEEPER_CURSOR) {
       await this.read_ahead(context, true)
     } else if (message.type === "more") {

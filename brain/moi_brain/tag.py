@@ -148,12 +148,14 @@ class Tagger:
         state_file: Path,
         topics: Callable[[], list[str]],
         judgments: Callable[[], list[Judgment]] = no_judgments,
+        changed: Callable[[], None] | None = None,
     ):
         self.store = store
         self.gateway = gateway
         self.state_file = state_file
         self.topics = topics
         self.judgments = judgments
+        self.changed = changed
         self.status = "ok"
         self.failed_at = 0.0
         self.condition = threading.Condition()
@@ -196,6 +198,8 @@ class Tagger:
             finally:
                 with self.condition:
                     self.working = False
+                if self.changed:
+                    self.changed()
 
     def tag(self, items: list[Item], topics: list[str], judgments: list[Judgment] | None = None) -> list[Item]:
         """Items with topics and judged answers set and tagged true. Once a batch fails the rest come back unchanged at
@@ -244,7 +248,7 @@ class Tagger:
         if changed:
             write_atomic(self.state_file, json.dumps({"topics": topics, "questions": questions}))
         if added:
-            self.enqueue(self.store.recent_items(now - RETAG_WINDOW)[:MAX_RETAG])
+            self.enqueue(self.store.recent_items(now - RETAG_WINDOW, MAX_RETAG))
         else:
             self.catch_up(now, judgments)
 
@@ -253,6 +257,9 @@ class Tagger:
         minute while it is paused."""
         if self.busy or (not self.healthy and time.monotonic() - self.failed_at < RETRY_SECONDS):
             return
-        untagged = [item for item in self.store.recent_items(now - RETAG_WINDOW) if not item.tagged or not is_judged(item, judgments or [])]
+        if judgments:
+            untagged = [item for item in self.store.recent_items(now - RETAG_WINDOW) if not item.tagged or not is_judged(item, judgments)]
+        else:
+            untagged = self.store.recent_items(now - RETAG_WINDOW, MAX_RETAG, untagged_only=True)
         if untagged:
             self.enqueue(untagged[:MAX_RETAG])

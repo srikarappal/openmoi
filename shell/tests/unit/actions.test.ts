@@ -177,7 +177,7 @@ function make_controller(answer: ActionDecision) {
     action_result: vi.fn(async () => ({ recorded: true, item: { ...ITEM, extra: { "acted:like": "yes" } } })),
     pending_actions: vi.fn(async (): Promise<ActionDecision[]> => []),
   }
-  const hooks = { open_page: vi.fn(async () => page), open_original: vi.fn(), notify: vi.fn(), retract: vi.fn(), changed: vi.fn(), item_changed: vi.fn() }
+  const hooks = { open_page: vi.fn(async () => page), open_original: vi.fn(), notify: vi.fn(), retract: vi.fn(), changed: vi.fn(), item_changed: vi.fn(), pending_changed: vi.fn() }
   return { controller: new ActionController(brain as unknown as BrainClient, hooks), brain, hooks, page }
 }
 
@@ -201,8 +201,11 @@ describe("ActionController", () => {
 
   it("undone in time, the like never happens", async () => {
     const { controller, brain, hooks } = make_controller(decision({ undo_seconds: 5 }))
-    await controller.request(ITEM, "like", "")
+    const checking = controller.request(ITEM, "like", "")
+    expect(controller.pending_for(ITEM.item_id)).toEqual(["like"])
+    await checking
     await controller.undo("r1")
+    expect(controller.pending_for(ITEM.item_id)).toEqual([])
     await controller.undo("r1")
     await vi.advanceTimersByTimeAsync(6_000)
     expect(hooks.open_page).not.toHaveBeenCalled()
@@ -240,9 +243,9 @@ describe("ActionController", () => {
   it("a second like for an item whose like waits for its undo time is ignored", async () => {
     const { controller, brain, hooks, page } = make_controller(decision({ undo_seconds: 5 }))
     await controller.request(ITEM, "like", "")
-    brain.check_action.mockResolvedValueOnce(decision({ request_id: "r2", undo_seconds: 5 }))
     await controller.request(ITEM, "like", "")
-    expect(brain.action_result).toHaveBeenCalledWith("r2", "declined", "the same action already waits for its undo time")
+    expect(brain.check_action).toHaveBeenCalledTimes(1)
+    expect(controller.pending_for(ITEM.item_id)).toEqual(["like"])
     expect(hooks.notify).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(5_000)
     expect(hooks.open_page).toHaveBeenCalledTimes(1)
@@ -252,6 +255,7 @@ describe("ActionController", () => {
   it("says why the gate refused, and for money or the irreversible opens the page for you to do it", async () => {
     const { controller, hooks } = make_controller(decision({ allowed: false, reason: "Actions are off for blog.example." }))
     await controller.request(ITEM, "like", "")
+    expect(controller.pending_for(ITEM.item_id)).toEqual([])
     expect(hooks.notify).toHaveBeenCalledWith("Actions are off for blog.example.")
     expect(hooks.open_original).not.toHaveBeenCalled()
     const order = make_controller(decision({ allowed: false, tier: 3, reason: "openMoi never does this for you." }))

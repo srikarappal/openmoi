@@ -380,7 +380,8 @@ class MentionFinder:
     switch like any model call). Each post is read once per target source, names or not; a model that is not
     answering leaves the posts to be read on a later open."""
 
-    def __init__(self, store: Store, gateway: Gateway, clock: Callable[[], datetime]):
+    def __init__(self, store: Store, gateway: Gateway, clock: Callable[[], datetime], changed: Callable[[], None] | None = None):
+        self.changed = changed
         self.store = store
         self.gateway = gateway
         self.clock = clock
@@ -428,6 +429,8 @@ class MentionFinder:
                 with self.condition:
                     self.queued -= {(target, item_id) for item_id in item_ids}
                     self.working = False
+                if self.changed:
+                    self.changed()
 
     def find(self, target: str, item_ids: list[str]) -> None:
         found = self.store.get_items(item_ids)

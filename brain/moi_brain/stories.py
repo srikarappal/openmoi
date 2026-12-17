@@ -17,6 +17,7 @@ import re
 import sys
 import threading
 from collections import deque
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -239,7 +240,8 @@ class Updater:
     """Asks, in the background, whether a new copy of a story you saw adds anything. Until it has answered the copy
     stays hidden; a model that is not answering leaves the copies hidden, as repeats, and tries again later."""
 
-    def __init__(self, store: Store, gateway: Gateway):
+    def __init__(self, store: Store, gateway: Gateway, changed: Callable[[], None] | None = None):
+        self.changed = changed
         self.store = store
         self.gateway = gateway
         self.condition = threading.Condition()
@@ -272,6 +274,8 @@ class Updater:
             finally:
                 with self.condition:
                     self.working = False
+                if self.changed:
+                    self.changed()
 
     def compare(self, seen_id: str, new_id: str) -> None:
         items = self.store.get_items([seen_id, new_id])

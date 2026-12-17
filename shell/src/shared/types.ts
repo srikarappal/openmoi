@@ -68,6 +68,7 @@ export interface Mention {
 }
 
 export interface ViewItem {
+  pending_actions?: string[]
   item: Item
   reasons: string[]
   related?: Related[]
@@ -131,6 +132,7 @@ export interface PageSource {
 }
 
 export interface ViewPage {
+  revision: number
   view_id: string
   // The view's name as you wrote it (its # heading).
   title?: string
@@ -504,7 +506,7 @@ export interface ChatEntry {
   role: "you" | "moi"
   text: string
   proposal?: Proposal
-  status?: "pending" | "applied" | "discarded"
+  status?: "pending" | "applying" | "applied" | "discarded"
   // A plan an agent made, for you to approve, then its run as it goes.
   plan?: AgentRun
 }
@@ -551,6 +553,7 @@ export interface MineRequestEvent {
 }
 
 export interface RelayPoll {
+  revision: number
   status: RelayInfo & { extension_id: string | null; passive_batches: number }
   events: MineRequestEvent[]
 }

@@ -59,7 +59,7 @@
 <script>
   const items_root = document.getElementById("items")
   const footer = document.getElementById("footer")
-  const rendered = new Set()
+  const rendered = new Map()
   const visible_since = new Map()
   const seen_sent = new Set()
   let next_cursor = null
@@ -165,7 +165,7 @@
     if (item.extra.price_note) body.append(element("div", "price_note", item.extra.price_note))
     if ((view_item.mentions || []).length) body.append(mention_row(item, view_item.mentions))
     if ((view_item.related || []).length) body.append(related_list(view_item.related))
-    if ((item.available_actions || []).length) body.append(action_bar(item))
+    if ((item.available_actions || []).length) body.append(action_bar(item, view_item.pending_actions))
     const row = element("div", "row")
     const chips = element("div", "chips")
     // Why a card is where it is, when that says something: where it is from is in its first line, and "recent" is
@@ -245,7 +245,7 @@
   const DONE_LABELS = { like: "Liked", follow: "Following", bookmark: "Bookmarked" }
 
   // What openMoi can do on the site for you, asked on your click; the host's gate decides and confirms.
-  function action_bar(item) {
+  function action_bar(item, pending = []) {
     const bar = element("div", "acts")
     const available = item.available_actions || []
     for (const action of Object.keys(ACT_LABELS).filter((name) => available.includes(name))) {
@@ -254,6 +254,11 @@
       const button = element("button", "act", done ? DONE_LABELS[action] || ACT_LABELS[action] : ACT_LABELS[action])
       button.dataset.action = done && available.includes(undo) ? undo : action
       button.setAttribute("aria-pressed", done ? "true" : "false")
+      if (pending.includes(button.dataset.action)) {
+        button.disabled = true
+        button.setAttribute("aria-busy", "true")
+        button.textContent += " pending"
+      }
       button.addEventListener("click", (event) => {
         event.stopPropagation()
         moi.act(item.item_id, button.dataset.action, "")
@@ -410,11 +415,12 @@
   function add(items) {
     for (const view_item of items) {
       if (rendered.has(view_item.item.item_id)) continue
-      rendered.add(view_item.item.item_id)
       const group = view_item.group || null
       if (group && group !== last_group) items_root.append(element("h2", "group", group_label(group)))
       last_group = group
-      items_root.append(is_reader(items) ? reader(view_item) : card(view_item))
+      const node = is_reader(items) ? reader(view_item) : card(view_item)
+      rendered.set(view_item.item.item_id, node)
+      items_root.append(node)
     }
   }
 
@@ -447,12 +453,17 @@
   if (moi.on_update) {
     moi.on_update((items) => {
       for (const view_item of items) {
-        const node = Array.from(items_root.querySelectorAll("[data-item-id]")).find((candidate) => candidate.dataset.itemId === view_item.item.item_id)
+        const node = rendered.get(view_item.item.item_id)
         const body = node && node.querySelector(".body")
         if (!body) continue
         if (Array.isArray(view_item.collections)) for (const button of body.querySelectorAll(".save")) show_saved(button, view_item.collections.includes(button.dataset.collection))
         const acts = body.querySelector(".acts")
-        if (acts && (view_item.item.available_actions || []).length) acts.replaceWith(action_bar(view_item.item))
+        if (acts && (view_item.item.available_actions || []).length) {
+          const next = action_bar(view_item.item, view_item.pending_actions)
+          const reply = acts.querySelector(".reply_tools")
+          if (reply) next.querySelector(".reply_tools")?.replaceWith(reply)
+          acts.replaceWith(next)
+        }
         if (view_item.item.extra.blocks && !body.querySelector(".read_here")) body.querySelector(".less").before(read_here_button(node, view_item.item))
         if (Array.isArray(view_item.mentions) || Array.isArray(view_item.related)) {
           for (const old of body.querySelectorAll(".mentions, .related")) old.remove()

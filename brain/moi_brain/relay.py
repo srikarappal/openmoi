@@ -72,7 +72,8 @@ def extension_id_of(connection: ServerConnection) -> str | None:
 
 
 class RelayHub:
-    def __init__(self, trust_file: Path, on_event: EventHandler, config: ConfigSource):
+    def __init__(self, trust_file: Path, on_event: EventHandler, config: ConfigSource, changed: Callable[[], None] | None = None):
+        self.changed = changed
         self.trust_file = trust_file
         self.on_event = on_event
         self.config = config
@@ -130,6 +131,8 @@ class RelayHub:
             pass
         finally:
             self.forget(connection)
+            if self.changed:
+                self.changed()
 
     def hello(self, connection: ServerConnection, extension_id: str, challenge: str, message: dict[str, Any]) -> None:
         """A paired extension that answered the challenge is welcomed; anything else waits for you to allow it."""
@@ -220,6 +223,8 @@ class RelayHub:
             return
         if kind == "hello":
             self.hello(connection, extension_id, challenge, message)
+            if self.changed:
+                self.changed()
             return
         with self.lock:
             active = connection is self.connection
@@ -280,6 +285,8 @@ class RelayHub:
         write_atomic(self.trust_file, json.dumps(self.trusted, indent=2, sort_keys=True), private=True)
         if not (candidate and self.activate(candidate[0], extension_id, candidate[2], secret, issued=True)):
             self.allowed_at[extension_id] = time.monotonic()
+        if self.changed:
+            self.changed()
 
     def push_config(self) -> None:
         """Send the current passive sources to a connected extension."""

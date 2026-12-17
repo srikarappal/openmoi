@@ -195,6 +195,7 @@ export interface ViewItem {
 }
 
 export interface ViewPage {
+  revision: number
   view_id: string
   title: string
   items: Array<ViewItem>

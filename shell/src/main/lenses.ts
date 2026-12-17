@@ -1,7 +1,7 @@
 // Lens views: each shows one view (or one Mine page) through sandboxed generated HTML.
 import { ipcMain, WebContentsView } from "electron"
 import { lens_data_url, parse_lens_message, with_media } from "../shared/lens_doc"
-import type { HostToLens, Item, LensToHost } from "../shared/types"
+import type { HostToLens, Item, LensToHost, ViewItem } from "../shared/types"
 import type { ViewHost } from "./host"
 import { forget_media, media_url } from "./media"
 import { forget_lens, lens_preferences } from "./sessions"
@@ -80,6 +80,7 @@ export class LensContext {
     readonly key: string,
     readonly view_id: string,
     readonly view: WebContentsView,
+    private readonly with_pending?: (item: ViewItem) => ViewItem,
   ) {}
 
   send(message: HostToLens): void {
@@ -90,12 +91,13 @@ export class LensContext {
       this.collections.clear()
       forget_media(contents_id)
     }
-    for (const view_item of message.items) {
+    const items = this.with_pending ? message.items.map(this.with_pending) : message.items
+    for (const view_item of items) {
       this.rendered.set(view_item.item.item_id, view_item.item)
       for (const related of view_item.related ?? []) this.related.set(related.item_id, related.url)
       if (view_item.collections) this.collections.set(view_item.item.item_id, view_item.collections)
     }
-    this.view.webContents.send("moi:lens", { ...message, items: with_media(message.items, (url) => media_url(contents_id, url)) })
+    this.view.webContents.send("moi:lens", { ...message, items: with_media(items, (url) => media_url(contents_id, url)) })
   }
 
   // Runs page fetches one at a time so concurrent refreshes and scrolls never append the same items twice.
@@ -109,6 +111,7 @@ export class LensContext {
 function ignore(): void {}
 
 export interface LensEvents {
+  with_pending?(item: ViewItem): ViewItem
   on_ready(context: LensContext): void
   on_event(context: LensContext, message: LensToHost): void
 }
@@ -201,7 +204,7 @@ export class LensManager {
       }
       this.gestures.set(contents_id, { at: Date.now(), pointer: POINTER_INPUT.has(input.type), x: place.x ?? 0, y: place.y ?? 0, key: place.key ?? "", control: null, used: false })
     })
-    const context = new LensContext(key, view_id, view)
+    const context = new LensContext(key, view_id, view, this.events.with_pending)
     this.contexts.set(key, context)
     this.by_contents.set(view.webContents.id, context)
     this.host.attach(view)

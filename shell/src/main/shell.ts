@@ -151,7 +151,11 @@ export class Shell implements ViewHost {
       mine: (request) => this.open_chrome_page(request).catch((error) => this.notify(explain(error))),
     }, process.env.MOI_READ_WITH !== "chrome")
     this.readers = new ReaderPool(() => this.relay.reading_driver(), brain, undefined, undefined, undefined, (source, feeds) => this.views.offer_feeds(source, feeds))
-    this.lenses = new LensManager(this, { on_ready: (context) => this.on_lens_ready(context), on_event: (context, message) => this.on_lens_event(context, message) })
+    this.lenses = new LensManager(this, {
+      on_ready: (context) => this.on_lens_ready(context),
+      on_event: (context, message) => this.on_lens_event(context, message),
+      with_pending: (entry) => this.views.with_pending(entry, this.actions.pending_for(entry.item.item_id)),
+    })
     this.chat = new ChatController(brain, {
       chat_view: () => this.chat_view_id,
       on_applied: (proposal) => this.on_applied(proposal),
@@ -181,6 +185,7 @@ export class Shell implements ViewHost {
       retract: (tag) => this.retract(tag),
       changed: () => this.push_state(),
       item_changed: (item) => this.views.item_changed(item),
+      pending_changed: (item_id) => this.views.pending_changed(item_id),
     })
     this.agents = new AgentWatcher(brain, {
       update: (run) => this.chat.update_plan(run),
@@ -465,8 +470,14 @@ export class Shell implements ViewHost {
 
   // Loading a view can take a moment; if you opened something else meanwhile, that stays in front.
   async open_view(view_id: string): Promise<void> {
-    const ticket = this.activations
-    await this.views.show(view_id)
+    if (this.lenses.get(view_lens_key(view_id))) {
+      this.activate({ kind: "view", view_id })
+      this.begin_visit(view_id)
+      this.views.show(view_id).catch((error) => this.notify(`Could not update ${view_id}: ${error}`))
+      return
+    }
+    const ticket = ++this.activations
+    await this.activity.track(`Opening ${view_id}`, () => this.views.show(view_id))
     if (ticket !== this.activations) return
     this.activate({ kind: "view", view_id })
     this.begin_visit(view_id)
@@ -710,11 +721,9 @@ export class Shell implements ViewHost {
       return
     }
     if (proposal.lens_action === "rollback") {
-      await this.views.reload_lens(proposal.view_id)
-      await this.mine.reload_lens(proposal.view_id)
+      await Promise.all([this.views.reload_lens(proposal.view_id), this.mine.reload_lens(proposal.view_id)])
     } else {
-      await this.views.after_edit(proposal.view_id)
-      await this.mine.after_edit(proposal.view_id)
+      await Promise.all([this.views.after_edit(proposal.view_id), this.mine.after_edit(proposal.view_id)])
     }
     this.push_state()
   }

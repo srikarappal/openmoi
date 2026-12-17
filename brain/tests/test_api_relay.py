@@ -45,6 +45,7 @@ def wait_for_passive(client, batches: int) -> dict:
 
 def test_without_chrome_calls_fail_as_relay_errors(client, relay_port):
     assert client.get("/relay/poll").json() == {
+        "revision": 0,
         "status": {"connected": False, "extension_id": None, "waiting_for_approval": None, "unrecognized": None, "paired": False, "passive_batches": 0},
         "events": [],
     }
@@ -56,6 +57,7 @@ def test_without_chrome_calls_fail_as_relay_errors(client, relay_port):
 def test_pairing_shows_up_in_the_poll_until_approved(client, relay_port):
     waiting = FakeExtension(relay_port)
     waiting.recv()
+    assert client.post("/changes", json={"revision": 0, "channel": "relay", "timeout_ms": 1000}).json() > 0
     assert client.get("/relay/poll").json()["status"]["waiting_for_approval"] == EXTENSION_ID
     assert client.post("/relay/trust", json={"extension_id": EXTENSION_ID}).json()["connected"] is True
     assert client.post("/relay/trust", json={"extension_id": "not-an-id"}).status_code == 422

@@ -64,6 +64,7 @@ export interface ActionHooks {
   changed(): void
   // An item the action changed (liked, followed): lenses showing it update.
   item_changed(item: Item): void
+  pending_changed(item_id: string): void
 }
 
 export interface Outcome {
@@ -188,15 +189,43 @@ export class ActionController {
   pending: ActionDecision | null = null
   private readonly queued: ActionDecision[] = []
   private readonly offered = new Set<string>()
-  private readonly waiting = new Map<string, { decision: ActionDecision; timer: ReturnType<typeof setTimeout> }>()
+  private readonly waiting = new Map<string, { decision: ActionDecision; item_id: string; timer: ReturnType<typeof setTimeout> }>()
+  private readonly progress = new Map<string, Set<string>>()
 
   constructor(
     private readonly brain: BrainClient,
     private readonly hooks: ActionHooks,
   ) {}
 
-  // Your click on an item asks the gate; what it allows is confirmed, given its undo time, or done.
+  pending_for(item_id: string): string[] {
+    return [...(this.progress.get(item_id) ?? [])]
+  }
+
+  private finished(item_id: string, action: string): void {
+    const actions = this.progress.get(item_id)
+    if (!actions?.delete(action)) return
+    if (!actions.size) this.progress.delete(item_id)
+    this.hooks.pending_changed(item_id)
+  }
+
+  // A reversible action stays visibly pending until it is undone, refused or verified on the site.
   async request(item: Item, action: string, text: string): Promise<void> {
+    const item_id = item.item_id
+    const tracked = /^(un)?(like|follow|bookmark)$/.test(action)
+    if (tracked) {
+      const actions = this.progress.get(item_id) ?? new Set<string>()
+      if (actions.has(action)) return
+      this.progress.set(item_id, actions.add(action))
+      this.hooks.pending_changed(item_id)
+    }
+    try {
+      await this.check(item, action, text)
+    } finally {
+      if (tracked && ![...this.waiting.values()].some((entry) => entry.item_id === item_id && entry.decision.action === action)) this.finished(item_id, action)
+    }
+  }
+
+  private async check(item: Item, action: string, text: string): Promise<void> {
     const decision = await this.brain.check_action(item.item_id, action, text)
     if (!decision.allowed) {
       this.hooks.notify(decision.reason)
@@ -221,7 +250,7 @@ export class ActionController {
         return
       }
       const timer = setTimeout(() => this.run_waiting(decision.request_id), decision.undo_seconds * 1000)
-      this.waiting.set(decision.request_id, { decision, timer })
+      this.waiting.set(decision.request_id, { decision, item_id: item.item_id, timer })
       this.hooks.notify(`${decision.label} in ${decision.undo_seconds} s: ${decision.title}`, undefined, { label: "Undo", command: { type: "undo_action", request_id: decision.request_id } }, tag_of(decision))
       return
     }
@@ -274,6 +303,7 @@ export class ActionController {
     const waiting = this.waiting.get(request_id)
     if (!waiting) return
     clearTimeout(waiting.timer)
+    this.finished(waiting.item_id, waiting.decision.action)
     this.waiting.delete(request_id)
     this.hooks.retract(tag_of(waiting.decision))
     await this.brain.action_result(request_id, "undone")
@@ -284,7 +314,9 @@ export class ActionController {
     if (!waiting) return
     this.waiting.delete(request_id)
     this.hooks.retract(tag_of(waiting.decision))
-    this.execute(waiting.decision).catch((error) => this.hooks.notify(`${waiting.decision.label} failed: ${error instanceof Error ? error.message : String(error)}`))
+    this.execute(waiting.decision)
+      .catch((error) => this.hooks.notify(`${waiting.decision.label} failed: ${error instanceof Error ? error.message : String(error)}`))
+      .finally(() => this.finished(waiting.item_id, waiting.decision.action))
   }
 
   private async execute(decision: ActionDecision): Promise<void> {

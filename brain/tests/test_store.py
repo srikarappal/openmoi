@@ -67,6 +67,18 @@ def test_get_item_and_update_topics(tmp_path):
     assert store.get_item("missing") is None
 
 
+def test_catch_up_limits_after_filtering_already_tagged_items(tmp_path):
+    store = Store(tmp_path / "db.sqlite")
+    newest = make_item("x", "new", hours_old=1)
+    next_item = make_item("x", "next", hours_old=2)
+    store.upsert_items([newest, next_item, make_item("x", "last", hours_old=3)])
+    since = NOW - timedelta(days=1)
+    assert store.recent_items(since, 1, untagged_only=True) == [newest]
+    store.update_topics({newest.item_id: []})
+    assert store.recent_items(since, 1, untagged_only=True) == [next_item]
+    assert store.recent_items(since, 1)[0].item_id == newest.item_id
+
+
 def test_expire_keeps_items_you_opened(tmp_path):
     store = Store(tmp_path / "db.sqlite")
     stale = make_item("x", "1", fetched=NOW - timedelta(days=40))

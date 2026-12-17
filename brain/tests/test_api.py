@@ -46,6 +46,16 @@ def test_token_is_required(brain):
     assert health["status"] == "ok" and len(health["boot"]) == 32
 
 
+def test_view_changes_wake_after_refresh_even_when_the_wait_starts_late(client):
+    revision = client.post("/view/feed", json={}).json()["revision"]
+    client.post("/refresh", json={"view_id": "feed"})
+    page = wait_until_refreshed(client)
+    assert page["revision"] > revision
+    assert client.post("/changes", json={"revision": revision, "timeout_ms": 1000}).json() == page["revision"]
+    assert client.post("/changes", json={"revision": page["revision"], "timeout_ms": 1}).json() == page["revision"]
+    assert client.post("/changes", json={"revision": revision, "timeout_ms": 30001}).status_code == 422
+
+
 def test_views_lists_the_feed(client):
     assert client.get("/views").json() == [{"view_id": "feed", "title": "Feed"}]
 

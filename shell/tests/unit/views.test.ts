@@ -8,13 +8,14 @@ import { Tracked } from "./tracked"
 
 const X_SOURCE = { source_id: "x", start_url: "https://x.com/home" } as PageSource
 const FEED_SOURCE = { source_id: "page:feed.example.com", start_url: "https://feed.example.com/" } as PageSource
-const PAGE = { view_id: "feed", items: [], has_more: false, refreshing: false, warnings: [], version: "v1", summary: "", lens_stale: false, layout_hash: "h" } as unknown as ViewPage
+const PAGE = { revision: 0, view_id: "feed", items: [], has_more: false, refreshing: false, warnings: [], version: "v1", summary: "", lens_stale: false, layout_hash: "h" } as unknown as ViewPage
 
 function make_views(outcomes: FillOutcome[], pages: ViewPage[] = [], page_sources: PageSource[] = [X_SOURCE]) {
   const context = { key: view_lens_key("feed"), view_id: "feed", rendered: new Map(), related: new Map(), send: vi.fn(), serial: <T>(work: () => Promise<T>) => work() } as unknown as LensContext
   const brain = {
     refresh: vi.fn(async () => ({ page_sources })),
     view_page: vi.fn(async () => pages.shift() ?? PAGE),
+    wait_for_change: vi.fn(async (revision: number) => revision + 1),
     ingest: vi.fn(async () => {}),
   }
   const sources = { fill: vi.fn(async (..._args: unknown[]) => outcomes.shift() ?? ({ status: "skipped" } as FillOutcome)) }
@@ -217,7 +218,7 @@ describe("ViewController rendering", () => {
 
   it("re-renders an open view only when its files changed and says what it understood", async () => {
     const changed = { ...PAGE, version: "v2", summary: "Reading X. No shorts." } as ViewPage
-    const { views, context, hooks } = render_setup([PAGE, PAGE, PAGE, changed, changed])
+    const { views, context, hooks } = render_setup([PAGE, PAGE, changed])
     await views.show("feed")
     expect(render_count(context)).toBe(1)
     await views.show("feed")
@@ -230,15 +231,9 @@ describe("ViewController rendering", () => {
 
   it("after an edit renders at once, then again once the brain finished retagging", async () => {
     const busy = { ...PAGE, refreshing: true } as ViewPage
-    const { views, context } = render_setup([PAGE, busy, PAGE, PAGE])
-    vi.useFakeTimers()
-    try {
-      const editing = views.after_edit("feed")
-      await vi.advanceTimersByTimeAsync(2_000)
-      await editing
-    } finally {
-      vi.useRealTimers()
-    }
+    const { views, context, brain } = render_setup([busy, PAGE, PAGE])
+    await views.after_edit("feed")
+    expect(brain.wait_for_change).toHaveBeenCalledExactlyOnceWith(busy.revision, expect.any(Number))
     expect((context.send as ReturnType<typeof vi.fn>).mock.calls.filter((call) => call[0].type === "render")).toHaveLength(2)
   })
 
@@ -309,6 +304,48 @@ describe("ViewController rendering", () => {
     expect(hooks.echo).toHaveBeenLastCalledWith('Kept in memory/highlights.md: highlight: "a line" from A (https://a.com/a)')
     await views.on_event(context, { type: "save", item_id: "ghost", collection: "read_later" })
     expect(brain.save_item).toHaveBeenCalledTimes(2)
+  })
+
+  it("rechecks the items in a cached collection even when its file has not changed", async () => {
+    const { views, context, brain } = make_views([])
+    Object.assign(context, { collections: new Map() })
+    Object.assign(brain, { save_item: async () => ({ name: "read_later", views: ["feed"] }) })
+    await views.show("feed")
+    context.rendered.set("a", { item_id: "a" } as never)
+    await views.on_event(context, { type: "save", item_id: "a", collection: "read_later" })
+    await views.show("feed")
+    expect(render_count(context)).toBe(2)
+  })
+
+  it("shows rapid saves immediately and restores the last successful write on failure", async () => {
+    const { views, context, brain, hooks } = make_views([])
+    const info = { name: "read_later", title: "Read later", count: 1, views: [] }
+    const save_item = vi.fn(async () => info).mockResolvedValueOnce(info).mockRejectedValueOnce(new Error("busy"))
+    Object.assign(brain, { save_item })
+    Object.assign(context, { collections: new Map() })
+    context.rendered.set("a", { item_id: "a" } as never)
+    const save = views.on_event(context, { type: "save", item_id: "a", collection: "Read later" })
+    expect(context.collections.get("a")).toEqual(["read_later"])
+    expect(views.with_pending({ item: context.rendered.get("a")!, reasons: [], collections: [] }, []).collections).toEqual(["read_later"])
+    const remove = views.on_event(context, { type: "unsave", item_id: "a", collection: "read_later" })
+    expect(context.collections.get("a")).toEqual([])
+    await save
+    await expect(remove).rejects.toThrow("busy")
+    expect(context.collections.get("a")).toEqual(["read_later"])
+    expect(hooks.saved).not.toHaveBeenCalled()
+  })
+
+  it("opens and plays immediately even if the event log is unavailable", async () => {
+    const { views, context, brain, hooks } = render_setup([])
+    const item = { item_id: "a", url: "https://example.com/article" }
+    context.rendered.set("a", item as never)
+    brain.events.mockRejectedValue(new Error("offline"))
+    const opening = views.on_event(context, { type: "open", item_id: "a" })
+    expect(hooks.open_original).toHaveBeenCalledWith(item.url)
+    await expect(opening).rejects.toThrow("offline")
+    const playing = views.on_event(context, { type: "play", item_id: "a" })
+    expect(hooks.play).toHaveBeenCalledWith(item)
+    await expect(playing).rejects.toThrow("offline")
   })
 
   it("passes an action you clicked to the gate, and an item it changed to every lens showing it", async () => {

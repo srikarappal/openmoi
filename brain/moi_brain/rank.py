@@ -162,6 +162,8 @@ def apply_limits(scored: list[Scored], rules: list[Rule], now: datetime, circles
 
     An item that one limit drops does not use up another limit's allowance."""
     limits = [(index, rule) for index, rule in enumerate(rules) if rule.do == "limit" and rule.count_per_day is not None]
+    if not limits:
+        return scored
     counts: dict[tuple[int, str], int] = {}
     kept = []
     for entry in scored:
@@ -226,7 +228,8 @@ def best_copy_per_story(scored: list[Scored], shown: set[str] | frozenset[str]) 
         copy = kept[keys[item.item_id]]
         if item.item_id != copy.item_id and item.source_id != copy.source_id:
             also.setdefault(copy.item_id, set()).add(item.source_id)
-    return [entry for entry in scored if entry[1].item_id in chosen | updates], {item_id: sorted(sources) for item_id, sources in also.items()}
+    allowed_ids = chosen | updates
+    return [entry for entry in scored if entry[1].item_id in allowed_ids], {item_id: sorted(sources) for item_id, sources in also.items()}
 
 
 def rank(

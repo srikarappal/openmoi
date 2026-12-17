@@ -103,7 +103,9 @@ MENTION_CHECKS_TABLE = "CREATE TABLE IF NOT EXISTS mention_checks (item_id TEXT 
 FOLLOW_TTL = timedelta(days=30)
 HISTORY_PREFIX = "history:"
 SEARCH_WORD = re.compile(r"[^\W_]+", re.UNICODE)
+UNTAGGED = "COALESCE(json_extract(item_json, '$.tagged'), 0) = 0"
 INDEXES = (
+    f"CREATE INDEX IF NOT EXISTS items_to_tag ON items (COALESCE(published_at, fetched_at) DESC) WHERE seen_at IS NULL AND {UNTAGGED}",
     "CREATE INDEX IF NOT EXISTS items_by_url ON items (url)",
     "CREATE INDEX IF NOT EXISTS items_by_source ON items (source_id, published_at)",
     "CREATE INDEX IF NOT EXISTS events_by_item ON events (item_id)",
@@ -263,13 +265,14 @@ class Store:
             rows = self.connection.execute(query, (*source_ids, iso(since))).fetchall()
         return [(Item.model_validate_json(item_json), datetime.fromisoformat(seen_at) if seen_at else None) for item_json, seen_at in rows]
 
-    def recent_items(self, since: datetime) -> list[Item]:
-        """Unseen items after since, newest first, so a capped retag covers what you are about to read."""
+    def recent_items(self, since: datetime, limit: int = -1, untagged_only: bool = False) -> list[Item]:
+        """Unseen items after since, newest first. Ordinary catch up reads only the untagged index."""
+        condition = f"AND {UNTAGGED}" if untagged_only else ""
         with self.lock:
             rows = self.connection.execute(
-                "SELECT item_json FROM items WHERE seen_at IS NULL AND COALESCE(published_at, fetched_at) >= ? "
-                "ORDER BY COALESCE(published_at, fetched_at) DESC",
-                (iso(since),),
+                f"SELECT item_json FROM items WHERE seen_at IS NULL AND COALESCE(published_at, fetched_at) >= ? {condition} "
+                "ORDER BY COALESCE(published_at, fetched_at) DESC LIMIT ?",
+                (iso(since), limit),
             ).fetchall()
         return [Item.model_validate_json(row[0]) for row in rows]
 

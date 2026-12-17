@@ -7,7 +7,7 @@ from datetime import datetime
 from operator import attrgetter
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -128,8 +128,15 @@ class RelayTrustRequest(BaseModel):
 
 
 class RelayPoll(BaseModel):
+    revision: int
     status: dict[str, Any]
     events: list[MineRequest]
+
+
+class ChangeRequest(BaseModel):
+    channel: Literal["views", "relay"] = "views"
+    revision: int = Field(ge=0)
+    timeout_ms: int = Field(ge=1, le=30_000)
 
 
 class ViewRequest(BaseModel):
@@ -248,6 +255,12 @@ def ingest(body: IngestRequest, brain: BrainDep) -> IngestResponse:
 @router.post("/follows")
 def follows(body: FollowsRequest, brain: BrainDep) -> dict[str, int]:
     return {"stored": brain.add_follows(body.list_url, body.records)}
+
+
+@router.post("/changes")
+def wait_for_change(body: ChangeRequest, brain: BrainDep) -> int:
+    changes = brain.relay_changes if body.channel == "relay" else brain.changes
+    return changes.wait(body.revision, body.timeout_ms / 1000)
 
 
 @router.post("/view/{view_id}")
@@ -555,8 +568,10 @@ def edit(body: EditRequest, brain: BrainDep) -> Proposal:
 
 
 @router.post("/edit/apply")
-def apply_edit(body: ProposalRequest, brain: BrainDep) -> Proposal:
-    return brain.apply_edit(body.proposal_id)
+def apply_edit(body: ProposalRequest, brain: BrainDep, background: BackgroundTasks) -> Proposal:
+    proposal = brain.apply_edit(body.proposal_id)
+    background.add_task(brain.compile_edit, proposal.view_id)
+    return proposal
 
 
 @router.post("/edit/discard")
@@ -619,7 +634,7 @@ def accept_extractor(spec: ExtractorSpec, brain: BrainDep) -> SpecResponse:
 
 @router.get("/relay/poll")
 def relay_poll(brain: BrainDep) -> RelayPoll:
-    return RelayPoll(status=brain.relay_status(), events=brain.take_relay_events())
+    return RelayPoll(revision=brain.relay_changes.revision, status=brain.relay_status(), events=brain.take_relay_events())
 
 
 @router.post("/relay/trust")

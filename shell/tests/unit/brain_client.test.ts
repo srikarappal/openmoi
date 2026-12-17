@@ -144,6 +144,20 @@ describe("BrainClient", () => {
     expect(seen[21].body).toEqual({ op: "open", args: { url: "https://x.com" } })
   })
 
+  it("shares a wait across views without consuming a relay change", async () => {
+    const brain = new BrainClient(socket_path, "secret")
+    const waiting = brain.wait_for_change(7, 1000)
+    expect(brain.wait_for_change(7, 1000)).toBe(waiting)
+    await Promise.all([waiting, brain.wait_for_change(7, 1000, "relay")])
+    expect(seen.map((call) => call.body)).toEqual(expect.arrayContaining([
+      { channel: "views", revision: 7, timeout_ms: 1000 },
+      { channel: "relay", revision: 7, timeout_ms: 1000 },
+    ]))
+    expect(seen).toHaveLength(2)
+    await brain.wait_for_change(7, 1000)
+    expect(seen).toHaveLength(3)
+  })
+
   it("turns brain errors into BrainError with the kind the brain gave", async () => {
     const brain = new BrainClient(socket_path, "secret")
     const typed = (await brain.request("GET", "/fail/json").catch((error: unknown) => error)) as InstanceType<typeof BrainError>

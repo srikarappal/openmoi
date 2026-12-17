@@ -67,8 +67,10 @@ test("nested rules, pins and groups shape the feed in the real app", async () =>
   try {
     const text = await loaded(harness, "Senate debates")
     expect(text).not.toContain("Election results shake up tech policy")
-    expect(text.indexOf("RSS TECH")).toBeLessThan(text.indexOf("A tour of the new space telescope images"))
-    expect(text.indexOf("A tour of the new space telescope images")).toBeLessThan(text.indexOf("RSS NEWS"))
+    const [groups] = await harness.in_lenses<string[]>('Array.from(document.querySelectorAll(".group"), (node) => node.innerText)')
+    expect(groups).toEqual(["TECH", "NEWS"])
+    expect(text.indexOf("TECH")).toBeLessThan(text.indexOf("A tour of the new space telescope images"))
+    expect(text.indexOf("A tour of the new space telescope images")).toBeLessThan(text.indexOf("NEWS"))
     expect(text).toContain("pinned: topic science")
   } finally {
     await harness.close()
@@ -351,8 +353,21 @@ test("Read later: save with a click, make its tab, read the offline copy there, 
   try {
     await loaded(harness, "New laptop chip")
     const card = `[...document.querySelectorAll("[data-item-id]")].find((node) => node.innerText.includes("New laptop chip"))`
+    await harness.in_lenses(`
+      const save_button_node = ${card}.querySelector(".save")
+      save_button_node.addEventListener("click", () => performance.mark("save_click"), { once: true })
+      const save_observer = new MutationObserver(() => {
+        if (save_button_node.getAttribute("aria-pressed") !== "true") return
+        performance.measure("save_feedback", "save_click")
+        save_observer.disconnect()
+      })
+      save_observer.observe(save_button_node, { attributes: true })
+      true
+    `)
     await harness.click_lens(`${card}.querySelector(".save")`)
     await expect(harness.chrome.locator(".notice", { hasText: "Saved to Read later (1)." })).toBeVisible()
+    const [feedback_ms] = await harness.in_lenses<number>('performance.getEntriesByName("save_feedback")[0].duration')
+    test.info().annotations.push({ type: "Save feedback", description: `${feedback_ms} ms` })
     await harness.chrome.locator(".notice button", { hasText: "Make a Read later tab" }).click()
     await expect(harness.chrome.locator("button.tab.view.active")).toHaveText("Read later")
     expect(harness.file("views/read_later.md")).toContain("* Collection: read later")
@@ -463,7 +478,9 @@ test("actions go through the gate: a like waits for undo, a reply and a cart wai
 
     await harness.click_lens(`${post}.querySelector(".act[data-action='like']")`)
     await expect(harness.chrome.locator(".notice", { hasText: "Like in 5 s" })).toBeVisible()
+    expect(await harness.last_lens_text()).toContain("Like pending")
     await harness.chrome.locator(".notice button", { hasText: "Undo" }).click()
+    await eventually(() => harness.last_lens_text(), (text) => !text.includes("Like pending"))
     await harness.chrome.waitForTimeout(6_000)
     expect(await world.hits("/acted")).toEqual([])
 

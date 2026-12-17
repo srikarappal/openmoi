@@ -24,7 +24,8 @@ function fake_brain(fields: Record<string, unknown> = {}) {
       { view_id: "feed", title: "Feed" },
       { view_id: "tech", title: "Tech" },
     ]),
-    relay_poll: vi.fn(async () => ({ status: OFFLINE, events: [] })),
+    relay_poll: vi.fn(async () => ({ revision: 0, status: OFFLINE, events: [] })),
+    wait_for_change: vi.fn(() => new Promise<number>(() => {})),
     relay_trust: vi.fn(async () => OFFLINE),
     relay_call: vi.fn(async () => ({ handle: "9" })),
     lens: vi.fn(async () => "<p>lens</p>"),
@@ -59,6 +60,20 @@ async function started(fields: Record<string, unknown> = {}) {
   const [window] = FakeBrowserWindow.created
   return { shell, brain, window }
 }
+
+it("brings a cached view forward before its background check and keeps newer navigation in front", async () => {
+  const { shell, brain } = await started()
+  let finish: (page: ViewPage) => void = () => {}
+  brain.view_page.mockReturnValueOnce(new Promise<ViewPage>((resolve) => { finish = resolve }))
+  shell.open_tab("https://a.example/")
+  const opening = shell.open_view("feed")
+  expect(shell.state().active).toEqual({ kind: "view", view_id: "feed" })
+  await opening
+  shell.open_tab("https://b.example/")
+  finish(PAGE)
+  await vi.waitFor(() => expect(brain.view_page).toHaveBeenCalled())
+  expect(shell.state().active.kind).toBe("tab")
+})
 
 function from_ui(window: FakeBrowserWindow) {
   return { ...ipc_event(window.webContents), senderFrame: window.webContents.mainFrame }

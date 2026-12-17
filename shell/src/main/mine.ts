@@ -128,11 +128,11 @@ export class MineController {
     const item = "item_id" in message ? context.rendered.get(message.item_id) : undefined
     if (!page || !item) return
     if (message.type === "open") {
-      await this.brain.events([{ view_id: page.view_id, item_id: item.item_id, event_kind: "open" }])
       this.hooks.open_original(context.key, item.url)
-    } else if (message.type === "play") {
       await this.brain.events([{ view_id: page.view_id, item_id: item.item_id, event_kind: "open" }])
+    } else if (message.type === "play") {
       if (!this.hooks.play(item)) this.hooks.open_original(context.key, item.url)
+      await this.brain.events([{ view_id: page.view_id, item_id: item.item_id, event_kind: "open" }])
     } else if (await this.hooks.item_event(item, message)) {
       return
     } else if (message.type === "less_like_this") {

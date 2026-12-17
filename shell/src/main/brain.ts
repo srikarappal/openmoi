@@ -86,6 +86,8 @@ function over_socket(socket_path: string, method: string, route: string, headers
 }
 
 export class BrainClient {
+  private readonly changes = new Map<string, Promise<number>>()
+
   constructor(
     readonly socket_path: string,
     private readonly token: string,
@@ -126,6 +128,17 @@ export class BrainClient {
 
   view_page(view_id: string, exclude_ids: string[], limit?: number): Promise<ViewPage> {
     return this.request("POST", `/view/${encodeURIComponent(view_id)}`, limit === undefined ? { exclude_ids } : { exclude_ids, limit })
+  }
+
+  // Open views at the same revision share one sleeping request. A timeout returns the same revision.
+  wait_for_change(revision: number, timeout_ms: number, channel: "views" | "relay" = "views"): Promise<number> {
+    const key = `${channel}:${revision}`
+    const previous = this.changes.get(key)
+    if (previous) return previous
+    const waiting = this.request<number>("POST", "/changes", { channel, revision, timeout_ms }, timeout_ms + 5000)
+      .finally(() => this.changes.delete(key))
+    this.changes.set(key, waiting)
+    return waiting
   }
 
   // notes: items just opened that a note rule covers.

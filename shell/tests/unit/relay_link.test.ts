@@ -7,12 +7,13 @@ import type { RelayPoll } from "../../src/shared/types"
 const FALLBACK = { kind: "openmoi" } as PageDriver
 
 function poll_result(fields: Partial<RelayPoll["status"]> = {}, events: RelayPoll["events"] = []): RelayPoll {
-  return { status: { connected: false, waiting_for_approval: null, paired: false, unrecognized: null, extension_id: null, passive_batches: 0, ...fields }, events }
+  return { revision: 0, status: { connected: false, waiting_for_approval: null, paired: false, unrecognized: null, extension_id: null, passive_batches: 0, ...fields }, events }
 }
 
 function make_link(polls: RelayPoll[]) {
   const brain = {
     relay_poll: vi.fn(async () => polls.shift() ?? poll_result()),
+    wait_for_change: vi.fn(() => new Promise<number>(() => {})),
     relay_trust: vi.fn(async () => poll_result({ connected: true }).status),
     relay_call: vi.fn(async (op: string, args: Record<string, unknown>) => ({ handle: "512", op, args })),
   }
@@ -87,6 +88,19 @@ describe("RelayLink", () => {
     expect(await link.reading_driver(5_000)).toBe(FALLBACK)
     expect(Date.now() - started).toBeLessThan(500)
     expect(hooks.changed).toHaveBeenCalledTimes(1)
+  })
+
+  it("waits for a relay event and wakes readers as soon as Chrome reconnects", async () => {
+    const { link, brain } = make_link([poll_result({ paired: true }), poll_result({ paired: true, connected: true })])
+    brain.wait_for_change.mockResolvedValueOnce(1)
+    link.start()
+    try {
+      expect((await link.reading_driver(1000)).kind).toBe("chrome")
+      expect(brain.relay_poll).toHaveBeenCalledTimes(2)
+      expect(brain.wait_for_change).toHaveBeenCalledWith(0, 30_000, "relay")
+    } finally {
+      link.stop()
+    }
   })
 
   it("hands Mine requests from Chrome to the shell", async () => {

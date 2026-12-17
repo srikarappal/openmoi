@@ -227,7 +227,26 @@ class SearchHit(BaseModel):
     score: float
 
 
+class Changes:
+    """A completion during a read must wake the next wait too."""
+
+    def __init__(self) -> None:
+        self.condition = threading.Condition()
+        self.revision = 0
+
+    def publish(self) -> None:
+        with self.condition:
+            self.revision += 1
+            self.condition.notify_all()
+
+    def wait(self, revision: int, timeout: float) -> int:
+        with self.condition:
+            self.condition.wait_for(lambda: self.revision != revision, timeout)
+            return self.revision
+
+
 class ViewPage(BaseModel):
+    revision: int
     view_id: str
     # The view's name as you wrote it.
     title: str = ""
@@ -388,9 +407,10 @@ class Brain:
         self.memory = Memory(paths)
         self.google = GoogleAccount(paths.google_tokens, self.http)
         self.compiler = Compiler(paths, self.gateway, self.memory, self.subscriptions)
-        self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments)
-        self.updater = Updater(self.store, self.gateway)
-        self.mention_finder = MentionFinder(self.store, self.gateway, self.clock)
+        self.changes = Changes()
+        self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish)
+        self.updater = Updater(self.store, self.gateway, self.changes.publish)
+        self.mention_finder = MentionFinder(self.store, self.gateway, self.clock, self.changes.publish)
         # Names a held search found nothing for, by (target, item, name): what the target held then.
         self.held_misses: dict[tuple[str, str, str], tuple[str, int]] = {}
         self.mac = MacHelper(mac_helper)
@@ -407,7 +427,8 @@ class Brain:
         self.close_waiting_plan_actions("openMoi restarted before you confirmed")
         self.ranker = Ranker(paths.ranker)
         self.lenses = LensStore(paths.default_lens, paths.lenses)
-        self.relay = RelayHub(paths.relay_trust, self.queue_relay_event, self.relay_config)
+        self.relay_changes = Changes()
+        self.relay = RelayHub(paths.relay_trust, self.queue_relay_event, self.relay_config, self.relay_changes.publish)
         self.relay_events: deque[MineRequest] = deque(maxlen=MAX_RELAY_EVENTS)
         # Events from Chrome are handled off the relay's socket thread, which also carries the replies calls wait for.
         self.relay_inbox: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=MAX_RELAY_INBOX)
@@ -452,9 +473,11 @@ class Brain:
                     print(f"refresh of {source_id} failed: {error!r}", file=sys.stderr)
                     self.source_status[key] = f"could not be stored: {error}"
                 self.fetched_at[key] = self.clock()
+                self.changes.publish()
         finally:
             with self.lock:
                 self.refreshing.discard(view_id)
+            self.changes.publish()
 
     def feed_readers(self, compiled: CompiledView) -> list[FeedReader]:
         readers: list[FeedReader] = []
@@ -666,6 +689,7 @@ class Brain:
         try:
             if message.get("event") == "mine":
                 self.relay_events.append(MineRequest.model_validate(message))
+                self.relay_changes.publish()
                 return
             records = PassiveRecords.model_validate(message)
         except ValidationError:
@@ -674,6 +698,7 @@ class Brain:
         if source and records.page_url.startswith(url_prefix(source.start_url)):
             self.ingest(records.source_id, records.records, records.page_url)
             self.passive_batches += 1
+            self.relay_changes.publish()
 
     def take_relay_events(self) -> list[MineRequest]:
         """Pops the waiting Mine requests one by one, so one that arrives meanwhile is never lost."""
@@ -817,7 +842,8 @@ class Brain:
         return watch_judgments(self.compiler.all_compiled())
 
     def retag_if_needed(self) -> None:
-        self.tagger.ensure_current(self.watch_list(), self.clock(), self.watch_judgments())
+        views = self.compiler.all_compiled()
+        self.tagger.ensure_current(watch_list(views), self.clock(), watch_judgments(views))
 
     def already_stored(self, source_id: str, records: list[dict[str, Any]], page_url: str | None = None) -> list[int]:
         """Positions of the records this source had stored before, by id or by URL: a reader of a newest first page
@@ -1574,6 +1600,17 @@ class Brain:
     ) -> ViewPage:
         compiled = self.compiler.compiled(view_id)
         self.retag_if_needed()
+        page = self.view_snapshot(view_id, compiled, exclude_ids, limit, order)
+        if not page.refreshing and page.revision != self.changes.revision:
+            # A worker finished during ranking. Read once more without chasing a continuous stream of changes.
+            page = self.view_snapshot(view_id, compiled, exclude_ids, limit, order)
+            if page.revision != self.changes.revision:
+                page.refreshing = True
+                page.caught_up = False
+        return page
+
+    def view_snapshot(self, view_id: str, compiled: CompiledView, exclude_ids: list[str], limit: int, order: Order) -> ViewPage:
+        revision = self.changes.revision
         now = self.clock()
         shop_ids = [shop_source_id(url) for url in self.shop_urls(compiled)]
         entries = self.store.items_with_seen([*compiled.source_ids(), *shop_ids], now - VIEW_WINDOW)
@@ -1649,6 +1686,7 @@ class Brain:
         if match.kind == "time_window" and not any(app.app == "calendar" for source in compiled.sources for app in source.apps):
             problems.append(DAY_BOARD_NEEDS)
         return ViewPage(
+            revision=revision,
             view_id=view_id,
             title=compiled.title,
             items=ranked,
@@ -1934,16 +1972,19 @@ class Brain:
         )
 
     def apply_edit(self, proposal_id: str) -> Proposal:
-        """Write the proposal, recompile its view now so problems show at once, roll the lens back if asked."""
+        """Acknowledge the file write before model work. Rollback needs only the layout hash."""
         proposal = self.editor.apply(proposal_id)
-        compiled = self.compiler.compiled(proposal.view_id)
         if proposal.lens_action == "rollback":
+            compiled = self.compiler.compiled(proposal.view_id, use_model=False)
             for kind in LENS_KINDS:
                 key = lens_key(proposal.view_id, kind)
                 if self.lenses.pointer(key).version:
                     self.lenses.rollback(key, compiled.layout_hash)
-        self.retag_if_needed()
         return proposal
+
+    def compile_edit(self, view_id: str) -> None:
+        self.compiler.compiled(view_id)
+        self.retag_if_needed()
 
     def lens_html(self, view_id: str, kind: str) -> str:
         return self.lenses.html(lens_key(check_view_id(view_id), kind))
