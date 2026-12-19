@@ -1,13 +1,18 @@
 """Integration: the HTTP API with real files, SQLite and the fake outside world."""
 
+import threading
 from datetime import datetime, timedelta
+from functools import partial
+from unittest.mock import Mock
 
 import httpx
 from conftest import TOKEN, wait_until_refreshed
 from fastapi.testclient import TestClient
 
 from moi_brain.api import create_app
-from moi_brain.brain import SEEN_KEEP, Brain, utc_now
+from moi_brain.brain import FEED_INTERVAL, SEEN_KEEP, Brain, utc_now
+from moi_brain.feeds import FeedError
+from moi_brain.items import Event
 
 X_RECORDS = [
     {"native_id": "1000", "url": "https://x.com/maya/status/1000", "author_name": "Maya R", "author_handle": "maya", "text": "Post number 0 from maya"},
@@ -89,6 +94,80 @@ def test_recent_feeds_are_not_refetched_unless_forced(client, services):
     client.post("/refresh", json={"view_id": "feed", "force": True})
     wait_until_refreshed(client)
     assert len(services.requests) > count
+
+
+def blocked_feed(released):
+    assert released.wait(timeout=5)
+    return []
+
+
+def test_parallel_feed_jobs_share_work_and_publish_fast_results_first(brain):
+    released = threading.Event()
+    slow = Mock(side_effect=partial(blocked_feed, released))
+    entry = ("rss:slow", "slow", slow)
+    job = brain.queue_feed(entry, False, 0)
+    try:
+        assert job and brain.queue_feed(entry, True, 0) is job
+        fast = brain.queue_feed(("rss:fast", "fast", list), False, 0)
+        assert fast
+        fast.result(timeout=3)
+        assert brain.source_status[("rss:fast", "fast")] == "ok"
+        assert not job.done()
+    finally:
+        released.set()
+        job.result(timeout=3)
+    assert slow.call_count == 1
+
+
+def test_reading_history_prioritizes_feeds_and_failed_sources_back_off(brain):
+    [item] = brain.store_records("rss:tech", [X_RECORDS[0]], tag_now=True)
+    brain.record_events([Event(view_id="feed", item_id=item.item_id, event_kind="open")] * 2)
+    assert brain.store.source_interest(utc_now() - timedelta(days=7))["rss:tech"] == 10
+    key = ("rss:tech", "tech")
+    brain.fetched_at[key] = utc_now() - FEED_INTERVAL
+    assert brain.queue_feed((*key, list), False, 0) is None
+    failed = brain.queue_feed((*key, Mock(side_effect=FeedError("offline"))), False, 10)
+    assert failed
+    failed.result(timeout=3)
+    brain.fetched_at[key] -= FEED_INTERVAL
+    assert brain.queue_feed((*key, list), False, 10) is None
+    recovered = brain.queue_feed((*key, list), True, 10)
+    assert recovered
+    recovered.result(timeout=3)
+    assert key not in brain.feed_failures
+
+
+def test_slow_feed_rests_longer_until_a_fast_read(brain, monkeypatch):
+    key = ("rss:tech", "tech")
+    monkeypatch.setattr("moi_brain.brain.SLOW_FEED_SECONDS", 0)
+    brain.refresh_source(key, list)
+    brain.fetched_at[key] -= 2 * FEED_INTERVAL
+    assert brain.queue_feed((*key, list), False, 10) is None
+    monkeypatch.setattr("moi_brain.brain.SLOW_FEED_SECONDS", 5)
+    brain.refresh_source(key, list)
+    assert key not in brain.slow_feeds
+
+
+def test_an_edit_replaces_only_changed_analysis_and_stale_answers_cannot_overwrite_it(brain, monkeypatch):
+    tagging = Mock(wraps=brain.tagger.tag_batch)
+    monkeypatch.setattr(brain.tagger, "tag_batch", tagging)
+    original = X_RECORDS[0]
+    [first] = brain.store_records("x", [original], tag_now=True)
+    brain.store.add_mentions("shop", {first.item_id: ["camera"]}, utc_now())
+    brain.store_records("x", [original], tag_now=True)
+    assert not brain.store.unchecked_for_mentions([first.item_id], "shop")
+    assert tagging.call_count == 1
+    revised = {**original, "text": "This post now covers sourdough bread"}
+    [updated] = brain.store_records("x", [revised], tag_now=True)
+    assert updated.item_id == first.item_id
+    assert brain.store.unchecked_for_mentions([first.item_id], "shop") == [first.item_id]
+    assert not brain.store.mentions_of([first.item_id], "shop").get(first.item_id)
+    assert tagging.call_count == 2
+    brain.store.update_tags([first.model_copy(update={"topics": ["stale"]})])
+    [cached] = brain.store_records("x", [revised], tag_now=True)
+    assert cached.text == revised["text"] and cached.tagged
+    assert "stale" not in cached.topics
+    assert tagging.call_count == 2
 
 
 def test_ingest_normalizes_page_records_into_the_view(client):

@@ -6,9 +6,11 @@ import re
 import sys
 import os
 import threading
+import time
 import uuid
 from collections import deque
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -95,6 +97,7 @@ from moi_brain.watch import change_item, changed_lines, watch_lines
 # A read scrolls a source page step by step at human pace; daily_steps caps how far it scrolls each source per day.
 PILOT_BUDGET = {"page_loads": 1, "scroll_steps": 5, "min_step_interval_ms": 1500, "daily_steps": 200}
 FEED_INTERVAL = timedelta(minutes=5)
+SLOW_FEED_SECONDS = 5
 VIEW_WINDOW = timedelta(days=7)
 # What you saw stays in the view this long, so a new look or a reload shows the same feed instead of an empty one.
 SEEN_KEEP = timedelta(hours=12)
@@ -439,6 +442,10 @@ class Brain:
         self.refreshing: set[str] = set()
         self.source_status: dict[tuple[str, str], str] = {}
         self.fetched_at: dict[tuple[str, str], datetime] = {}
+        self.feed_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="feeds")
+        self.feed_jobs: dict[tuple[str, str], Future[None]] = {}
+        self.feed_failures: dict[tuple[str, str], int] = {}
+        self.slow_feeds: set[tuple[str, str]] = set()
 
     def start_refresh(self, view_id: str, force: bool = False) -> list[PageSource]:
         """Refresh feed sources in a background thread; returns the page sources the shell should read."""
@@ -456,28 +463,64 @@ class Brain:
         try:
             self.store.expire(self.clock())
             self.roll_up_journal()
+            interest = self.store.source_interest(self.clock() - timedelta(days=7))
+            readers = sorted(self.feed_readers(compiled), key=lambda entry: -interest.get(entry[0], 0))
+            jobs = [self.queue_feed(entry, force, interest.get(entry[0], 0)) for entry in readers]
             self.refresh_subscriptions()
-            for source_id, location, reader in self.feed_readers(compiled):
-                key = (source_id, location)
-                last = self.fetched_at.get(key)
-                if not force and last and self.clock() - last < FEED_INTERVAL:
-                    continue
-                try:
-                    self.store_records(source_id, reader())
-                    self.source_status[key] = "ok"
-                except FeedError as error:
-                    self.source_status[key] = str(error)
-                except AppError as error:
-                    self.source_status[key] = permission_text(location.split(":")[0], error.kind, str(error))
-                except Exception as error:
-                    print(f"refresh of {source_id} failed: {error!r}", file=sys.stderr)
-                    self.source_status[key] = f"could not be stored: {error}"
-                self.fetched_at[key] = self.clock()
-                self.changes.publish()
+            for job in jobs:
+                if job:
+                    job.result()
         finally:
             with self.lock:
                 self.refreshing.discard(view_id)
             self.changes.publish()
+
+    def queue_feed(self, entry: FeedReader, force: bool, interest: int) -> Future[None] | None:
+        """Share outstanding reads across views. A manual refresh skips the interval, never the shared job."""
+        source_id, location, reader = entry
+        key = (source_id, location)
+        with self.lock:
+            running = self.feed_jobs.get(key)
+            if running and not running.done():
+                return running
+            last = self.fetched_at.get(key)
+            failures = self.feed_failures.get(key, 0)
+            # Two opens or ten impressions in a week earn the shortest interval. Slow feeds wait at least 20 minutes.
+            interval = 1 if interest >= 10 or source_id.startswith("app:") else 2 if interest else 3
+            delay = max(interval, 4 if key in self.slow_feeds else 1, 2 ** failures)
+            if not force and last and self.clock() - last < FEED_INTERVAL * delay:
+                return None
+            job = self.feed_pool.submit(self.refresh_source, key, reader)
+            self.feed_jobs[key] = job
+            return job
+
+    def refresh_source(self, key: tuple[str, str], reader: Callable[[], list[dict[str, Any]]]) -> None:
+        source_id, location = key
+        started = time.monotonic()
+        try:
+            records = reader()
+            slow = time.monotonic() - started >= SLOW_FEED_SECONDS
+            self.store_records(source_id, records)
+            status = "ok"
+        except FeedError as error:
+            status = str(error)
+        except AppError as error:
+            status = permission_text(location.split(":")[0], error.kind, str(error))
+        except Exception as error:
+            print(f"refresh of {source_id} failed: {error!r}", file=sys.stderr)
+            status = f"could not be stored: {error}"
+        with self.lock:
+            self.source_status[key] = status
+            self.fetched_at[key] = self.clock()
+            if status == "ok":
+                self.feed_failures.pop(key, None)
+                if slow:
+                    self.slow_feeds.add(key)
+                else:
+                    self.slow_feeds.discard(key)
+            else:
+                self.feed_failures[key] = min(4, self.feed_failures.get(key, 0) + 1)
+        self.changes.publish()
 
     def feed_readers(self, compiled: CompiledView) -> list[FeedReader]:
         readers: list[FeedReader] = []
@@ -719,16 +762,21 @@ class Brain:
         normalized = [normalize(source_id, record, now, page_url) for record in records]
         items = list({item.item_id: item for item in normalized if item}.values())
         known = self.store.get_items([item.item_id for item in items])
+        # Stable source ids can acquire new words. Only new or edited bodies need vectors, clusters and tags.
+        edited = {item.item_id for item in items if (old := known.get(item.item_id)) and (old.title, old.text) != (item.title, item.text)}
+        for item_id in edited:
+            del known[item_id]
         if rewritten(source_id):
-            # An app item is taken as the app has it now; the store keeps what tagging said while its words hold.
             known = {item.item_id: item for item in items if item.item_id in known}
-        recent = self.store.items_since(now - CLUSTER_WINDOW)
         new_items = [enriched(item) for item in items if item.item_id not in known]
+        recent = self.store.items_since(now - CLUSTER_WINDOW) if new_items else []
+        if edited:
+            recent = [(item, seen_at) for item, seen_at in recent if item.item_id not in edited]
         kind, vectors = self.item_vectors(new_items, [item for item, _ in recent])
         fresh = assign_clusters(new_items, [item for item, _ in recent], vectors, {item.item_id for item, seen_at in recent if seen_at})
         if tag_now:
             fresh, known = self.tag_now(fresh, known)
-        stored = {item.item_id: item for item in self.store.upsert_items([*known.values(), *fresh], listed_at=now)}
+        stored = {item.item_id: item for item in self.store.upsert_items([*known.values(), *fresh], listed_at=now, edited=edited)}
         prices = [(product_key(item), price.amount, price.symbol) for item in items if (price := parse_price(item.extra.get("price_text", "")))]
         if prices:
             self.store.record_prices(prices, now)

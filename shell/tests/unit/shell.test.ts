@@ -61,6 +61,21 @@ async function started(fields: Record<string, unknown> = {}) {
   return { shell, brain, window }
 }
 
+it("paints the local feed while the pack check is pending and holds external reads until it settles", async () => {
+  let release!: (result: { status: string }) => void
+  const pending = new Promise<{ status: string }>(resolve => { release = resolve })
+  const { shell, brain } = await started({ update_packs: () => pending })
+  const lens = shell.lenses.get("view:feed")
+  await lens_says(lens?.view.webContents, { type: "ready" })
+  expect(brain.view_page).toHaveBeenCalledWith("feed", [])
+  const manual = shell.views.refresh(lens!, true)
+  expect(brain.refresh).not.toHaveBeenCalled()
+  release({ status: "ok" })
+  await manual
+  expect(brain.refresh).toHaveBeenCalledWith("feed", true)
+  expect(brain.refresh).toHaveBeenCalledWith("feed", false)
+})
+
 it("brings a cached view forward before its background check and keeps newer navigation in front", async () => {
   const { shell, brain } = await started()
   let finish: (page: ViewPage) => void = () => {}

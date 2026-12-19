@@ -3,6 +3,8 @@
 // Scrolling goes at human pace and within a daily budget per source; a feed that stops giving new items has ended.
 // A page whose posts come newest first is complete once its reader reaches two posts in a row read before: nothing
 // newer than them was missed. One old post alone (a pinned one) does not count.
+import { createHash } from "node:crypto"
+import { site_domain } from "../shared/address"
 import { record_key } from "../shared/extract"
 import { Throttle, sleep } from "../shared/timing"
 import { MAX_FULL_TEXT } from "../shared/article"
@@ -33,7 +35,7 @@ const JITTER = 0.5
 
 export type FillOutcome =
   | { status: "read"; delivered: number; driver: DriverKind }
-  | { status: "skipped"; resting?: true }
+  | { status: "skipped"; resting?: true; failed?: true }
   | { status: "ended"; delivered: number; driver: DriverKind }
   | { status: "exhausted"; delivered: number; driver: DriverKind }
   // A newest first page reached posts read before: since is when the newest of them was posted, if the page said.
@@ -85,7 +87,9 @@ function day_of(moment: number): string {
 export class ReaderPool {
   private readonly tabs = new Map<string, ReaderTab>()
   // Records each source already handed over, kept when its tab closes so a reopened tab skips them quickly.
-  private readonly known = new Map<string, Set<string>>()
+  private readonly known = new Map<string, Map<string, string>>()
+  private readonly active = new Map<string, { site: string; done: Promise<void> }>()
+  private readonly failures = new Map<string, { count: number; retry_at: number }>()
   private readonly steps = new Map<string, { day: string; used: number }>()
   private readonly resting = new Map<string, number>()
   private readonly feeds_told = new Set<string>()
@@ -103,6 +107,31 @@ export class ReaderPool {
   // Scrolling bypasses the normal interval. Only an explicit refresh or a new Chrome session retries a sign in.
   // from_top starts the source over (a refresh wants what is new); otherwise its tab continues where it stopped.
   async fill(source: PageSource, wanted: number, on_batch: BatchHandler, force: boolean, from_top = false): Promise<FillOutcome> {
+    const site = site_domain(source.start_url)
+    const id = source.source_id
+    // Reserve a slot before opening the tab. Never overlap two scrolls on a site or evict a busy tab.
+    while (this.active.size) {
+      const jobs = [...this.active.values()]
+      const same = this.active.get(id) ?? jobs.find(job => job.site === site)
+      if (!same && jobs.length < MAX_TABS) break
+      await (same?.done ?? Promise.race(jobs.map(job => job.done)))
+    }
+    const job = this.fill_one(source, wanted, on_batch, force, from_top)
+    this.active.set(id, { site, done: job.then(ignore, ignore) })
+    try {
+      const result = await job
+      if (result.status === "failed") {
+        const count = Math.min(4, (this.failures.get(id)?.count ?? 0) + 1)
+        this.failures.set(id, { count, retry_at: this.clock() + AUTO_INTERVAL_MS * 2 ** (count - 1) })
+      } else if (result.status !== "skipped") this.failures.delete(id)
+      return result
+    } finally {
+      this.active.delete(id)
+    }
+  }
+
+  private async fill_one(source: PageSource, wanted: number, on_batch: BatchHandler, force: boolean, from_top: boolean): Promise<FillOutcome> {
+    if (!(force && from_top) && (this.failures.get(source.source_id)?.retry_at ?? 0) > this.clock()) return { status: "skipped", failed: true }
     if (this.rests(source, force && from_top)) return { status: "skipped", resting: true }
     if (!this.throttle.allow(source.source_id, force)) return { status: "skipped" }
     if (from_top) await this.close(source.source_id)
@@ -167,6 +196,7 @@ export class ReaderPool {
   async reset(): Promise<void> {
     await this.close_all()
     this.known.clear()
+    this.failures.clear()
     this.steps.clear()
     this.resting.clear()
     this.feeds_told.clear()
@@ -246,7 +276,7 @@ export class ReaderPool {
       return { challenge }
     }
     await this.offer_feeds(driver, handle, source)
-    const read_before = new Set(this.known.get(source.source_id) ?? [])
+    const read_before = new Set(this.known.get(source.source_id)?.keys() ?? [])
     const tab: ReaderTab = { source_id: source.source_id, driver, handle, spec: first.spec, last_used: this.clock(), idle_timer: null, read_before }
     this.tabs.set(source.source_id, tab)
     return { tab, first: [...first.records, ...(driver.captured?.(handle) ?? [])] }
@@ -297,13 +327,20 @@ export class ReaderPool {
 
   // New records go to the brain; those it says it had stored before count as read before this tab opened.
   private async deliver(tab: ReaderTab, records: RawRecord[], on_batch: BatchHandler): Promise<number> {
-    const known = this.known.get(tab.source_id) ?? new Set<string>()
+    const known = this.known.get(tab.source_id) ?? new Map<string, string>()
     this.known.set(tab.source_id, known)
-    const fresh = records.filter((record) => !known.has(record_key(record)))
+    const versions = new Map<string, string>()
+    const fresh = records.filter(record => {
+      const key = record_key(record)
+      const version = createHash("sha256").update(JSON.stringify([record.title, record.text, record.image_url, record["extra.price_text"]])).digest("base64")
+      if (known.get(key) === version || versions.has(key)) return false
+      versions.set(key, version)
+      return true
+    })
     if (!fresh.length) return 0
     const stored = await on_batch(fresh)
     // Only records the brain took count as handed over: a batch that failed is offered again on the next look.
-    for (const record of fresh) known.add(record_key(record))
+    for (const [key, version] of versions) known.set(key, version)
     for (const index of stored ?? []) if (fresh[index]) tab.read_before.add(record_key(fresh[index]))
     return fresh.length
   }
@@ -354,8 +391,9 @@ export class ReaderPool {
   }
 
   private async make_room(): Promise<void> {
-    if (this.tabs.size < MAX_TABS) return
-    const [oldest] = [...this.tabs.values()].sort((first, second) => first.last_used - second.last_used)
+    const idle = [...this.tabs.values()].filter(tab => !this.active.has(tab.source_id))
+    if (idle.length + this.active.size <= MAX_TABS) return
+    const [oldest] = idle.sort((first, second) => first.last_used - second.last_used)
     await this.close(oldest.source_id)
   }
 

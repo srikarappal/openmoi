@@ -210,6 +210,7 @@ export class Shell implements ViewHost {
       track: (label, work) => this.activity.track(label, work),
     })
     this.views = new ViewController(brain, this.lenses, this.readers, {
+      ready_for_sources: () => this.scheduler.ready_for_sources(),
       open_original: (url) => this.open_original(url),
       play: (item) => this.player.play(item),
       saved: (info, saved) => this.on_saved(info, saved),
@@ -234,6 +235,7 @@ export class Shell implements ViewHost {
       brain,
       {
         read: (view_id, edition) => this.views.read_for_edition(view_id, edition),
+        refresh_active_feeds: () => this.refresh_active_feeds(),
         // Not forced: a page that keeps failing is tried at most every 10 minutes, not every minute.
         watch: (source) => this.views.check_watch(source, false),
         summarize: (wanted) => this.views.summarize(wanted),
@@ -296,8 +298,7 @@ export class Shell implements ViewHost {
     this.views.name_views(this.view_infos)
     this.background = app.getLoginItemSettings().openAtLogin
     this.relay.start()
-    await this.scheduler.packs_first()
-    await this.scheduler.tick()
+    await this.scheduler.prepare()
     this.scheduler.start()
     // Standing tasks you approved (watch) run again when due.
     setInterval(() => this.agents.run_due().catch((error) => this.notify(`A standing task could not run: ${explain(error)}`)), MINUTE_MS)
@@ -754,6 +755,13 @@ export class Shell implements ViewHost {
       await Promise.all([this.views.after_edit(proposal.view_id), this.mine.after_edit(proposal.view_id)])
     }
     this.push_state()
+  }
+
+  // Only the foreground view checks feeds automatically. This never opens or scrolls a browser tab.
+  private async refresh_active_feeds(): Promise<void> {
+    if (!this.window.isFocused() || this.active.kind !== "view" || this.setup.state || this.gate || this.stop) return
+    const context = this.lenses.get(view_lens_key(this.active.view_id))
+    if (context) await this.views.refresh_feeds(context)
   }
 
   private on_lens_ready(context: LensContext): void {

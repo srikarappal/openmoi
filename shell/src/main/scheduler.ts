@@ -15,6 +15,7 @@ const SUMMARIES = "\0summaries"
 export interface SchedulerHooks {
   // Reads for the edition of a view that comes out (or came out) at the given time.
   read(view_id: string, edition: string): Promise<void>
+  refresh_active_feeds?(): Promise<void>
   // A watched page is due for another look.
   watch(source: PageSource): Promise<void>
   // An item a summarize rule wants read in full.
@@ -38,12 +39,27 @@ export class Scheduler {
   private readonly editions = new Map<string, string>()
   private looking: Promise<void> | null = null
   private packs_checked_at = -Infinity
+  private initial_packs: Promise<void> = Promise.resolve()
+  private feeds_checked_at = Date.now()
 
   constructor(
     private readonly brain: BrainClient,
     private readonly hooks: SchedulerHooks,
     private readonly tick_ms = TICK_MS,
   ) {}
+
+  // Visit gates need only the local schedule. Cache display can proceed while the site policy is checked.
+  async prepare(): Promise<void> {
+    this.initial_packs = this.packs_first()
+    if (await this.load_schedule()) {
+      this.looking = this.initial_packs.then(() => this.run_due()).finally(() => { this.looking = null })
+      this.looking.catch(ignore)
+    }
+  }
+
+  ready_for_sources(): Promise<void> {
+    return this.initial_packs
+  }
 
   start(): void {
     this.stop()
@@ -64,17 +80,28 @@ export class Scheduler {
   }
 
   // Reads still running, for tests and for a clean quit.
-  idle(): Promise<void> {
-    return Promise.all(this.running.values()).then(ignore)
+  async idle(): Promise<void> {
+    await this.looking
+    await Promise.all(this.running.values())
+  }
+
+  private async load_schedule(): Promise<boolean> {
+    try {
+      this.schedules = await this.brain.schedule()
+      return true
+    } catch (error) {
+      this.hooks.failed(`The schedule could not be read: ${error instanceof Error ? error.message : String(error)}`)
+      return false
+    }
   }
 
   private async look(): Promise<void> {
-    try {
-      this.schedules = await this.brain.schedule()
-    } catch (error) {
-      this.hooks.failed(`The schedule could not be read: ${error instanceof Error ? error.message : String(error)}`)
-      return
-    }
+    if (!await this.load_schedule()) return
+    await this.initial_packs
+    await this.run_due()
+  }
+
+  private async run_due(): Promise<void> {
     for (const schedule of this.schedules) {
       if (schedule.read_for && !this.running.has(schedule.view_id)) this.read(schedule.view_id, schedule.read_for)
       // An edition whose own read is still due (the Mac slept through it) is announced once that read is done.
@@ -83,9 +110,20 @@ export class Scheduler {
       if (schedule.edition && previous !== undefined && previous !== schedule.edition) this.hooks.edition_out(schedule)
       if (schedule.edition) this.editions.set(schedule.view_id, schedule.edition)
     }
+    this.check_active_feeds()
     await this.look_at_watches()
     this.summarize_wanted()
     this.check_packs()
+  }
+
+  private check_active_feeds(): void {
+    const key = "\0active_feeds"
+    if (!this.hooks.refresh_active_feeds || this.running.has(key) || Date.now() - this.feeds_checked_at < 5 * this.tick_ms) return
+    this.feeds_checked_at = Date.now()
+    const run = this.hooks.refresh_active_feeds()
+      .catch(error => this.hooks.failed(`Feed refresh failed: ${error}`))
+      .finally(() => this.running.delete(key))
+    this.running.set(key, run)
   }
 
   // The look at the pack channel that comes before any read when openMoi starts, so a site the kill switch turned

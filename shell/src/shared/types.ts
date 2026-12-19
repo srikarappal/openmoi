@@ -71,6 +71,7 @@ export interface Mention {
 
 export interface ViewItem {
   pending_actions?: string[]
+  feedback?: "pending" | "recorded"
   item: Item
   reasons: string[]
   related?: Related[]

@@ -234,7 +234,8 @@
       })
       actions.push(play)
     }
-    const less = element("button", "less", "less like this")
+    const less = element("button", "less")
+    show_feedback(less, view_item.feedback)
     less.addEventListener("click", (event) => {
       event.stopPropagation()
       moi.less_like_this(item.item_id)
@@ -356,6 +357,11 @@
       else moi.save(item.item_id, collection)
     })
     return button
+  }
+
+  function show_feedback(button, feedback) {
+    button.disabled = feedback === "pending"
+    button.textContent = feedback === "pending" ? "Saving feedback…" : feedback === "recorded" ? "Feedback saved" : "less like this"
   }
 
   function show_saved(button, saved) {
@@ -518,6 +524,7 @@
         const body = node && node.querySelector(".body")
         if (!body) continue
         if (Array.isArray(view_item.collections)) for (const button of body.querySelectorAll(".save")) show_saved(button, view_item.collections.includes(button.dataset.collection))
+        show_feedback(body.querySelector(".less"), view_item.feedback)
         const acts = body.querySelector(".acts")
         if (acts && (view_item.item.available_actions || []).length) {
           const next = action_bar(view_item.item, view_item.pending_actions)

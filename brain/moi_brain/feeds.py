@@ -4,6 +4,7 @@ import csv
 import html
 import json
 import re
+import threading
 from calendar import timegm
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -174,6 +175,7 @@ class FeedFetcher:
         self.validators: dict[str, dict[str, str]] = {}
         # The entries of each feed's last good read: a 304 means the feed still lists exactly those.
         self.entries: dict[str, list[dict[str, Any]]] = {}
+        self.channel_lock = threading.Lock()
         self.channels: dict[str, str] = read_json(channel_cache, {})
 
     def fetch_rss(self, feed_url: str) -> list[dict[str, Any]]:
@@ -212,8 +214,9 @@ class FeedFetcher:
         match = CHANNEL_FEED_LINK.search(text) or CHANNEL_JSON.search(text)
         if not match:
             raise FeedError(f"YouTube channel @{key} has no channel id on its page")
-        self.channels[key] = match.group(1)
-        write_atomic(self.channel_cache, json.dumps(self.channels, indent=2))
+        with self.channel_lock:
+            self.channels[key] = match.group(1)
+            write_atomic(self.channel_cache, json.dumps(self.channels, indent=2))
         return match.group(1)
 
     def read_entries(self, feed_url: str, kind: str) -> list[dict[str, Any]]:

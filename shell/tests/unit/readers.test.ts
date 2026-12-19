@@ -140,6 +140,30 @@ describe("ReaderPool tabs", () => {
     expect(feed.closes).toBe(5)
   })
 
+  it("reserves space for concurrent tabs without evicting readers mid batch", async () => {
+    const feed = new FakeFeed()
+    const pool = make_pool(feed)
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    const reads = ["a", "b", "c", "d", "e"].map(name => pool.fill(source(`page:${name}.example.com`), 5, () => held, true))
+    await vi.waitFor(() => expect(feed.opens).toBe(4))
+    expect(feed.closes).toBe(0)
+    release()
+    await Promise.all(reads)
+    expect(feed.opens).toBe(5)
+    expect(pool.open_tabs()).toHaveLength(4)
+  })
+
+  it("forwards a revised record even if its native id is unchanged", async () => {
+    const feed = new FakeFeed()
+    const pool = make_pool(feed)
+    const delivered = new Delivered()
+    await pool.fill(source(), 5, delivered.take, true)
+    vi.spyOn(feed, "run").mockResolvedValueOnce([{ native_id: "post0", title: "Edited" }])
+    await pool.fill(source(), 1, delivered.take, true)
+    expect(delivered.ids).toEqual(["post0", "post1", "post2", "post3", "post4", "post0"])
+  })
+
   it("closes every tab on request", async () => {
     const feed = new FakeFeed()
     const pool = make_pool(feed)
@@ -715,10 +739,11 @@ describe("ReaderPool after the L1 review", () => {
     }
     const pool = make_pool(page, brain as unknown as Partial<BrainClient>)
     for (let fill = 0; fill < 3; fill++) {
-      const filling = pool.fill(source(undefined, { spec: drifted }), 5, new Delivered().take, true)
+      const filling = pool.fill(source(undefined, { spec: drifted }), 5, new Delivered().take, true, true)
       await pass_time(12_000)
       expect((await filling).status).toBe("failed")
     }
+    expect(await pool.fill(source(), 5, new Delivered().take, true, false)).toEqual({ status: "skipped", failed: true })
     expect(page.opens).toBe(3)
     expect(page.closes).toBe(3)
     expect(pool.open_tabs()).toEqual([])

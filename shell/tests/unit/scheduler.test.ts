@@ -25,6 +25,7 @@ function make_scheduler(answers: Array<ViewSchedule[] | Error>, read: (view_id: 
   const hooks = {
     read: vi.fn(read),
     watch: vi.fn(async (_source: PageSource) => {}),
+    refresh_active_feeds: vi.fn(async () => {}),
     summarize: vi.fn(async (_wanted: ContentWanted) => {}),
     edition_out: vi.fn(),
     read_done: vi.fn(),
@@ -55,6 +56,25 @@ afterEach(() => {
 })
 
 describe("Scheduler", () => {
+  it("checks foreground feeds every five ticks without overlapping a slow refresh", async () => {
+    vi.useFakeTimers()
+    const held = new HeldRead()
+    const { scheduler, hooks } = make_scheduler([[]])
+    hooks.refresh_active_feeds.mockReturnValueOnce(held.run())
+    scheduler.start()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(hooks.refresh_active_feeds).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(7_000)
+    expect(hooks.refresh_active_feeds).toHaveBeenCalledTimes(1)
+    held.release()
+    await scheduler.idle()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(hooks.refresh_active_feeds).toHaveBeenCalledTimes(2)
+    scheduler.stop()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(hooks.refresh_active_feeds).toHaveBeenCalledTimes(2)
+  })
+
   it("runs a due read once and marks the edition read when it ends", async () => {
     const { scheduler, brain, hooks } = make_scheduler([[schedule({ read_for: SEVEN })], [schedule()]])
     await scheduler.tick()

@@ -187,6 +187,43 @@ function posts_in(text: string): number {
   return (text.match(/Endless post \d+/g) ?? []).length
 }
 
+test("a cached feed prefetches before the bottom and keeps the visible card stationary on refresh", async () => {
+  const feed = `# Feed\n\n## Sources\n* RSS: ${world.base_url}/rss/tech.xml\n`
+  const first = await Harness.launch(world, { views: { feed } })
+  try {
+    await loaded(first, "New laptop chip")
+    const records = Array.from({ length: 180 }, (entry, id) => ({
+      url: `https://example.org/story/${id}`, title: `Saved story ${id}`, published_at: new Date(Date.now() - (id + 1) * 60_000).toISOString(),
+    }))
+    await first.brain("/ingest", { source_id: "rss:tech", records })
+    await expect.poll(() => first.brain<{ refreshing: boolean }>("/view/feed", {}), { timeout: 30_000 }).toMatchObject({ refreshing: false })
+  } finally {
+    await first.close(true)
+  }
+  const harness = await Harness.launch(world, { root: first.root })
+  try {
+    await loaded(harness, "Saved story")
+    await expect(harness.chrome.locator(".status.idle")).toBeVisible()
+    const count = 'document.querySelectorAll("[data-item-id]").length'
+    const [initial] = await harness.in_lenses<number>(count)
+    expect(initial).toBeLessThan(180)
+    await harness.in_lenses("window.scrollTo(0, document.documentElement.scrollHeight - innerHeight * 2.5)")
+    await expect.poll(() => harness.in_lenses<number>(count)).not.toEqual([initial])
+    const [position] = await harness.in_lenses<{ id: string; top: number }>(`(() => {
+      const card = Array.from(document.querySelectorAll("[data-item-id]")).find(node => node.getBoundingClientRect().bottom > 0)
+      return { id: card.dataset.itemId, top: card.getBoundingClientRect().top }
+    })()`)
+    await harness.brain("/ingest", { source_id: "rss:tech", records: [{ title: "Fresh arrival", url: "https://example.org/new" }] })
+    await harness.chrome.locator(".refresh").click()
+    await loaded(harness, "Fresh arrival")
+    await expect(harness.chrome.locator(".status.idle")).toBeVisible()
+    const [top] = await harness.in_lenses<number>(`document.querySelector('[data-item-id="${position.id}"]').getBoundingClientRect().top`)
+    expect(Math.abs(position.top - top)).toBeLessThanOrEqual(1)
+  } finally {
+    await harness.close()
+  }
+})
+
 test("a page you add as a source keeps reading as you scroll, filtered by your rules, in one reader tab", async () => {
   const feed = `# Feed\n\n## Sources\n* Page: ${world.base_url}/pages/endless.html\n\n## Rules\n* Hide crypto\n`
   const harness = await Harness.launch(world, { views: { feed } })
@@ -368,6 +405,8 @@ test("Read later: save with a click, make its tab, read the offline copy there, 
     await expect(harness.chrome.locator(".notice", { hasText: "Saved to Read later (1)." })).toBeVisible()
     const [feedback_ms] = await harness.in_lenses<number>('performance.getEntriesByName("save_feedback")[0].duration')
     test.info().annotations.push({ type: "Save feedback", description: `${feedback_ms} ms` })
+    console.log(`Save feedback took ${feedback_ms} ms`)
+    expect(feedback_ms).toBeLessThan(100)
     await harness.chrome.locator(".notice button", { hasText: "Make a Read later tab" }).click()
     await expect(harness.chrome.locator("button.tab.view.active")).toHaveText("Read later")
     expect(harness.file("views/read_later.md")).toContain("* Collection: read later")

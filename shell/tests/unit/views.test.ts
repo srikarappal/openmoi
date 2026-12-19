@@ -133,6 +133,33 @@ describe("ViewController reading ahead", () => {
     expect(fills(sources).at(-1)).toEqual(["x", 30, true, false])
   })
 
+  it("starts the next independent page while the first is pending", async () => {
+    const { views, context, sources } = make_views([read(10)], [], [X_SOURCE, FEED_SOURCE])
+    let release!: (outcome: FillOutcome) => void
+    sources.fill.mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+    const pending = views.refresh(context, false)
+    await vi.waitFor(() => expect(sources.fill).toHaveBeenCalledTimes(2))
+    release(read(4))
+    await pending
+    await views.refresh_feeds(context)
+    expect(sources.fill).toHaveBeenCalledTimes(2)
+  })
+
+  it("reverts pending feedback if the local write fails", async () => {
+    const { views, context, brain } = make_views([])
+    Object.assign(context, { collections: new Map() })
+    show_items(context, 1)
+    const entry = { item: context.rendered.get("item0")!, reasons: [] }
+    let reject_write!: (error: Error) => void
+    const write = new Promise((resolve, reject) => { reject_write = reject })
+    Object.assign(brain, { events: vi.fn().mockReturnValue(write) })
+    const pending = views.on_event(context, { type: "less_like_this", item_id: "item0" })
+    await vi.waitFor(() => expect(views.with_pending(entry, []).feedback).toBe("pending"))
+    reject_write(new Error("disk full"))
+    await expect(pending).rejects.toThrow("disk full")
+    expect(views.with_pending(entry, []).feedback).toBeUndefined()
+  })
+
   it("splits the need between sources by how much of each the rules keep, within limits", async () => {
     const rated = { ...PAGE, keep_rate: { x: 1, "page:feed.example.com": 0 } } as ViewPage
     const { views, context, sources } = make_views([read(5), read(5), read(5), read(5)], [rated, rated, rated, rated], [X_SOURCE, FEED_SOURCE])

@@ -74,6 +74,7 @@ export class LensContext {
   // The collections each rendered item is in, as last sent.
   readonly collections = new Map<string, string[]>()
   ready = false
+  cached_pages = false
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(
@@ -85,6 +86,7 @@ export class LensContext {
 
   send(message: HostToLens): void {
     const contents_id = this.view.webContents.id
+    if (message.type !== "update") this.cached_pages = message.cursor === "more"
     if (message.type === "render") {
       this.rendered.clear()
       this.related.clear()

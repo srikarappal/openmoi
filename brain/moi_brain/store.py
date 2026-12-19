@@ -109,6 +109,7 @@ INDEXES = (
     "CREATE INDEX IF NOT EXISTS items_by_url ON items (url)",
     "CREATE INDEX IF NOT EXISTS items_by_source ON items (source_id, published_at)",
     "CREATE INDEX IF NOT EXISTS events_by_item ON events (item_id)",
+    "CREATE INDEX IF NOT EXISTS events_by_time ON events (ts, event_kind, item_id)",
     "CREATE INDEX IF NOT EXISTS prices_by_product ON prices (product_key, seen_at)",
 )
 
@@ -195,8 +196,8 @@ class Store:
             rows = self.connection.execute("SELECT item_json FROM items").fetchall()
             self.connection.executemany("INSERT INTO items_search (item_id, title, text, author) VALUES (?, ?, ?, ?)", [search_row(Item.model_validate_json(row[0])) for row in rows])
 
-    def upsert_items(self, items: list[Item], listed_at: datetime | None = None) -> list[Item]:
-        """Insert items new to their source; returns only those. Every item given counts as listed at listed_at
+    def upsert_items(self, items: list[Item], listed_at: datetime | None = None, edited: set[str] | None = None) -> list[Item]:
+        """Return new items and explicitly edited bodies. Every item given counts as listed at listed_at
         (by default its own fetch time), new or not, so one a feed keeps listing never expires.
         A new copy of a URL you already saw is seen too."""
         new_items = []
@@ -211,8 +212,10 @@ class Store:
                 if cursor.rowcount:
                     new_items.append(item)
                     self.connection.execute("INSERT INTO items_search (item_id, title, text, author) VALUES (?, ?, ?, ?)", search_row(item))
-                elif rewritten(item.source_id):
-                    self.rewrite(item, listed)
+                elif rewritten(item.source_id) or (edited and item.item_id in edited):
+                    changed = self.rewrite(item, listed)
+                    if changed:
+                        new_items.append(changed)
                 else:
                     self.connection.execute(
                         "UPDATE items SET listed_at = ? WHERE item_id = ? OR (source_id = ? AND url = ?)",
@@ -220,22 +223,32 @@ class Store:
                     )
         return new_items
 
-    def rewrite(self, item: Item, listed: str | None) -> None:
-        """An app item read again takes what the app says now (a renamed event, an edited note), keeping the answers
-        tagging gave it while its words are the same. Called with the lock held."""
+    def rewrite(self, item: Item, listed: str | None) -> Item | None:
+        """Keep local actions and reading history across edits. Return only bodies needing new analysis."""
         row = self.connection.execute("SELECT item_json FROM items WHERE item_id = ?", (item.item_id,)).fetchone()
         if not row:
             return
         old = Item.model_validate_json(row[0])
+        if (old.source_id, old.native_id) != (item.source_id, item.native_id):
+            return None
         same = (old.title, old.text) == (item.title, item.text)
-        kept = {key: value for key, value in old.extra.items() if same and key.startswith(JUDGED_PREFIX)}
-        fresh = item.model_copy(update={"topics": old.topics if same else [], "tagged": old.tagged and same, "extra": {**item.extra, **kept}, "available_actions": old.available_actions})
+        if not same:
+            self.connection.execute("DELETE FROM entity_links WHERE item_id = ?", (item.item_id,))
+            self.connection.execute("DELETE FROM mention_checks WHERE item_id = ?", (item.item_id,))
+        kept = {key: value for key, value in old.extra.items() if key.startswith("acted:") or (same and key.startswith(JUDGED_PREFIX))}
+        fresh = item.model_copy(update={
+            "topics": old.topics if same else item.topics, "tagged": old.tagged if same else item.tagged,
+            "extra": {**item.extra, **kept}, "available_actions": old.available_actions,
+            "fetched_at": old.fetched_at, "url": old.url,
+            "image_url": item.image_url or old.image_url, "media_kind": item.media_kind or old.media_kind,
+        })
         self.connection.execute(
             "UPDATE items SET published_at = ?, listed_at = ?, item_json = ? WHERE item_id = ?",
             (iso(fresh.published_at), listed, fresh.model_dump_json(), fresh.item_id),
         )
         self.connection.execute("DELETE FROM items_search WHERE item_id = ?", (fresh.item_id,))
         self.connection.execute("INSERT INTO items_search (item_id, title, text, author) VALUES (?, ?, ?, ?)", search_row(fresh))
+        return None if same else fresh
 
     def items_by_url(self, source_id: str, urls: list[str]) -> dict[str, Item]:
         """Stored items of one source by URL, for records whose id changed but whose URL is known."""
@@ -407,9 +420,21 @@ class Store:
                 row = self.connection.execute("SELECT item_json FROM items WHERE item_id = ?", (fresh.item_id,)).fetchone()
                 if row:
                     stored = Item.model_validate_json(row[0])
+                    if (stored.title, stored.text) != (fresh.title, fresh.text):
+                        continue
                     judged = {key: value for key, value in fresh.extra.items() if key.startswith(JUDGED_PREFIX)}
                     item = stored.model_copy(update={"topics": fresh.topics, "tagged": True, "extra": with_judged_rage({**stored.extra, **judged})})
                     self.connection.execute("UPDATE items SET item_json = ? WHERE item_id = ?", (item.model_dump_json(), fresh.item_id))
+
+    def source_interest(self, since: datetime) -> dict[str, int]:
+        """Use local reading history to prioritize sources without sending activity to them."""
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT items.source_id, SUM(CASE events.event_kind WHEN 'open' THEN 5 ELSE 1 END) "
+                "FROM events JOIN items USING (item_id) WHERE events.ts >= ? AND events.event_kind IN ('open', 'seen') "
+                "GROUP BY items.source_id", (iso(since),)
+            ).fetchall()
+        return dict(rows)
 
     def add_events(self, events: list[Event], now: datetime) -> None:
         """Record events; a seen event marks its item and the same URL from other sources, as seen everywhere."""

@@ -6,6 +6,56 @@ type Listener = (items: ViewItem[], cursor: string | null, note: string | null, 
 
 const listeners: Record<HostToLens["type"], Listener[]> = { render: [], append: [], update: [] }
 
+// The same viewport logic serves both the default layout and saved user layouts.
+let available_cursor: string | null = null
+let requested_cursor: string | null = null
+let frame_pending = false
+
+function request_more(cursor: string): void {
+  if (requested_cursor === cursor) return
+  requested_cursor = cursor
+  send({ type: "more", cursor })
+}
+
+function check_buffer(): void {
+  frame_pending = false
+  const root = document.scrollingElement
+  if (!root || !available_cursor || document.hidden || !window.innerHeight) return
+  // Keep two screens ahead. Only request a remote continuation after the user scrolls.
+  if (available_cursor === "deeper" && !root.scrollTop) return
+  const remaining = root.scrollHeight - root.scrollTop - window.innerHeight
+  if (remaining <= 2 * window.innerHeight) request_more(available_cursor)
+}
+
+function schedule_buffer(): void {
+  if (frame_pending || !available_cursor || requested_cursor) return
+  frame_pending = true
+  requestAnimationFrame(check_buffer)
+}
+
+window.addEventListener("scroll", schedule_buffer, { passive: true })
+window.addEventListener("resize", schedule_buffer)
+document.addEventListener("visibilitychange", schedule_buffer)
+
+interface Anchor {
+  id: string
+  top: number
+}
+
+function visible_anchor(): Anchor | null {
+  if (!window.scrollY) return null
+  for (const card of document.querySelectorAll<HTMLElement>("[data-item-id]")) {
+    const rect = card.getBoundingClientRect()
+    if (rect.bottom > 0 && rect.top < window.innerHeight && card.dataset.itemId) return { id: card.dataset.itemId, top: rect.top }
+  }
+  return null
+}
+
+function restore_anchor(anchor: Anchor): void {
+  const card = document.querySelector(`[data-item-id="${CSS.escape(anchor.id)}"]`)
+  if (card) window.scrollBy({ top: card.getBoundingClientRect().top - anchor.top, behavior: "instant" })
+}
+
 // A render is timed until its items are in the page and laid out, however the lens spreads its work over frames.
 const SETTLE_LIMIT_MS = 2_000
 
@@ -25,10 +75,17 @@ function report_when_shown(type: string, count: number, started: number): void {
 // How long the lens took to handle each message, for the test gate's speed check.
 ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   const started = performance.now()
+  const anchor = message.type === "render" ? visible_anchor() : null
+  if (message.type === "render" || message.type === "append") {
+    requested_cursor = null
+    available_cursor = message.cursor === "more" || message.cursor === "deeper" ? message.cursor : null
+  }
   const count = Array.isArray(message.items) ? message.items.length : 0
   try {
     for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title)
   } finally {
+    if (anchor) restore_anchor(anchor)
+    schedule_buffer()
     if (message.type === "render" && count > 0) report_when_shown(message.type, count, started)
     else report_timing(message.type, count, started)
   }
@@ -52,7 +109,7 @@ contextBridge.exposeInMainWorld("moi", {
   open: (item_id: string) => {
     if (by_you()) send({ type: "open", item_id: String(item_id) })
   },
-  more: (cursor: string) => send({ type: "more", cursor: String(cursor) }),
+  more: (cursor: string) => request_more(String(cursor)),
   seen: (item_ids: string[]) => send({ type: "seen", item_ids: Array.from(item_ids, String) }),
   less_like_this: (item_id: string) => {
     if (by_you()) send({ type: "less_like_this", item_id: String(item_id) })

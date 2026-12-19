@@ -179,7 +179,8 @@ class Tagger:
 
     def enqueue(self, items: list[Item]) -> None:
         with self.condition:
-            self.pending.extend(item.item_id for item in items)
+            queued = set(self.pending)
+            self.pending.extend(item.item_id for item in items if item.item_id not in queued)
             self.condition.notify()
 
     def work(self) -> None:

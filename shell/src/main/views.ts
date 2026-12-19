@@ -44,6 +44,7 @@ export interface ViewHooks {
   // A watched page changed in a way a view keeps.
   alert(alert: WatchAlert): void
   track: Track
+  ready_for_sources?(): Promise<void>
 }
 
 export function view_lens_key(view_id: string): string {
@@ -106,6 +107,7 @@ export class ViewController {
   // Each stopped source can explain why the view has no more items.
   private readonly finished = new Map<string, Map<string, string>>()
   private readonly stalled = new Set<string>()
+  private readonly feedback = new Map<string, "pending" | "recorded">()
   // Per lens, the position of the furthest item you have seen, in the order the lens shows them.
   private readonly furthest = new Map<string, number>()
   private readonly reading = new Map<string, Promise<void>>()
@@ -338,7 +340,8 @@ export class ViewController {
       collections = (collections ?? []).filter((name) => name !== change.name)
       if (change.saved) collections.push(change.name)
     }
-    return { ...entry, collections, pending_actions }
+    const feedback = this.feedback.get(entry.item.item_id)
+    return feedback ? { ...entry, collections, pending_actions, feedback } : { ...entry, collections, pending_actions }
   }
 
   // Show each click immediately. Persist toggles in order so a failed last click restores the last successful one.
@@ -433,10 +436,18 @@ export class ViewController {
     }
   }
 
+  async refresh_feeds(context: LensContext): Promise<void> {
+    const view_id = context.view_id
+    if (this.editioned.has(view_id)) return
+    await this.brain.refresh(view_id, false)
+    await this.settle(context)
+  }
+
   // The brain's feeds show as they arrive while page sources load in your session, which may wait for Chrome.
   // An edition opened by itself reads nothing: what it shows was read for it on schedule.
   async refresh(context: LensContext, force: boolean): Promise<void> {
     await this.hooks.track(`Updating ${this.title(context.view_id)}`, async () => {
+      if (this.hooks.ready_for_sources) await this.hooks.ready_for_sources()
       const { page_sources } = await this.brain.refresh(context.view_id, force)
       this.page_sources.set(context.view_id, page_sources)
       this.finished.delete(context.view_id)
@@ -447,9 +458,13 @@ export class ViewController {
       const wanted = this.wanted_first(reads, FIRST_FILL_RECORDS)
       const shown = context.rendered.size
       await Promise.all([this.settle(context), this.read_and_settle(context, reads, force, wanted, true)])
-      // You pressed Refresh and something new came: the view starts over from the top, newest first, so what is new
-      // is the first thing you see and not under everything you had already scrolled past.
-      if (force && shown > 0 && context.rendered.size > shown) await context.serial(() => this.render(context))
+      // Keep enough of the ranked page for the preload to restore the current card. Very deep lists stay appended.
+      if (force && shown > 0 && context.rendered.size <= MAX_UPDATE) {
+        await context.serial(async () => {
+          const page = await this.brain.view_page(context.view_id, [], Math.max(1, context.rendered.size))
+          this.paint(context, page)
+        })
+      }
     })
   }
 
@@ -499,7 +514,7 @@ export class ViewController {
   private async read_ahead(context: LensContext, at_end: boolean): Promise<void> {
     const view_id = context.view_id
     const sources = this.open_sources(view_id)
-    if (!sources.length || this.stalled.has(view_id) || this.editioned.has(view_id)) return
+    if (context.cached_pages || !sources.length || this.stalled.has(view_id) || this.editioned.has(view_id)) return
     if (at_end) context.send({ type: "append", items: [], cursor: null, note: this.reading_note(sources) })
     if (this.reading.has(view_id)) return
     const below = at_end ? 0 : context.rendered.size - 1 - (this.furthest.get(context.key) ?? -1)
@@ -556,50 +571,55 @@ export class ViewController {
 
   // A notice about a source is replaced by its latest read, so one that worked leaves nothing behind.
   private async read_sources(view_id: string, sources: PageSource[], force: boolean, wanted: Map<string, number>, from_top: boolean): Promise<void> {
-    for (const source of sources) {
-      if (source.purpose === "watch") {
-        await this.check_watch(source, force)
-        continue
-      }
-      if (source.mode === "assist") {
-        this.assist(view_id, source)
-        continue
-      }
-      const tag = source_tag(source.source_id)
-      const outcome = await this.hooks.track(`Reading ${source_name(source.source_id)}`, () =>
-        this.readers.fill(
-          source,
-          wanted.get(source.source_id) ?? FIRST_FILL_RECORDS,
-          (records) => {
-            this.hooks.retract(tag)
-            return source.purpose === "follows" ? this.store_follows(view_id, source, records) : this.ingest_batch(view_id, source, records)
-          },
-          force,
-          from_top,
-        ),
-      )
-      const name = source_name(source.source_id)
-      const sign_in = `Sign in to ${name}, then refresh to continue.`
-      if (outcome.status === "skipped") {
-        if (outcome.resting) this.finish_source(view_id, source, sign_in)
-        continue
-      }
-      this.waiting_for_chrome.delete(`${view_id}\0${source.source_id}`)
-      if (outcome.status !== "challenge" && outcome.status !== "failed") {
-        this.hooks.retract(tag)
-        this.finished.get(view_id)?.delete(source.source_id)
-      }
-      if (outcome.status === "ended" || outcome.status === "exhausted" || outcome.status === "complete") {
-        this.finish_source(view_id, source, outcome.status === "exhausted" ? `Daily reading limit reached for ${name}.` : "")
-        if (outcome.status === "complete") this.complete.set(view_id, (this.complete.get(view_id) ?? new Map<string, string | null>()).set(source.source_id, outcome.since))
-      } else if (outcome.status === "challenge") {
-        this.finish_source(view_id, source, sign_in)
-        if (outcome.driver === "openmoi") this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
-        this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
-      } else if (outcome.status === "failed") {
-        this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
-        this.hooks.notify(`${name} could not be read: ${outcome.error}`, undefined, tag)
-      }
+    const results = await Promise.allSettled(sources.map(source => this.read_source(view_id, source, force, wanted, from_top)))
+    const failed = results.find(result => result.status === "rejected")
+    if (failed) throw failed.reason
+  }
+
+  private async read_source(view_id: string, source: PageSource, force: boolean, wanted: Map<string, number>, from_top: boolean): Promise<void> {
+    if (source.purpose === "watch") {
+      await this.check_watch(source, force)
+      return
+    }
+    if (source.mode === "assist") {
+      this.assist(view_id, source)
+      return
+    }
+    const tag = source_tag(source.source_id)
+    const outcome = await this.hooks.track(`Reading ${source_name(source.source_id)}`, () =>
+      this.readers.fill(
+        source,
+        wanted.get(source.source_id) ?? FIRST_FILL_RECORDS,
+        (records) => {
+          this.hooks.retract(tag)
+          return source.purpose === "follows" ? this.store_follows(view_id, source, records) : this.ingest_batch(view_id, source, records)
+        },
+        force,
+        from_top,
+      ),
+    )
+    const name = source_name(source.source_id)
+    const sign_in = `Sign in to ${name}, then refresh to continue.`
+    if (outcome.status === "skipped") {
+      if (outcome.failed) this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
+      if (outcome.resting) this.finish_source(view_id, source, sign_in)
+      return
+    }
+    this.waiting_for_chrome.delete(`${view_id}\0${source.source_id}`)
+    if (outcome.status !== "challenge" && outcome.status !== "failed") {
+      this.hooks.retract(tag)
+      this.finished.get(view_id)?.delete(source.source_id)
+    }
+    if (outcome.status === "ended" || outcome.status === "exhausted" || outcome.status === "complete") {
+      this.finish_source(view_id, source, outcome.status === "exhausted" ? `Daily reading limit reached for ${name}.` : "")
+      if (outcome.status === "complete") this.complete.set(view_id, (this.complete.get(view_id) ?? new Map<string, string | null>()).set(source.source_id, outcome.since))
+    } else if (outcome.status === "challenge") {
+      this.finish_source(view_id, source, sign_in)
+      if (outcome.driver === "openmoi") this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
+      this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
+    } else if (outcome.status === "failed") {
+      this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
+      this.hooks.notify(`${name} could not be read: ${outcome.error}`, undefined, tag)
     }
   }
 
@@ -684,8 +704,19 @@ export class ViewController {
     } else if (item && (await this.item_event(item, message))) {
       return
     } else if (message.type === "less_like_this" && item) {
-      this.hooks.less_like_this(context.view_id, item)
-      await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "less_like_this" }])
+      if (this.feedback.get(item.item_id) === "pending") return
+      this.feedback.set(item.item_id, "pending")
+      this.pending_changed(item.item_id)
+      try {
+        this.hooks.less_like_this(context.view_id, item)
+        await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "less_like_this" }])
+        this.feedback.set(item.item_id, "recorded")
+      } catch (error) {
+        this.feedback.delete(item.item_id)
+        throw error
+      } finally {
+        this.pending_changed(item.item_id)
+      }
     } else if (message.type === "more" && message.cursor === DEEPER_CURSOR) {
       await this.read_ahead(context, true)
     } else if (message.type === "more") {
@@ -696,10 +727,12 @@ export class ViewController {
       const log = this.seen_log.get(context.view_id) ?? []
       for (const item_id of known) log.push({ at: Date.now(), label: label_of(context.rendered.get(item_id) as Item) })
       this.seen_log.set(context.view_id, log)
-      await this.brain.events(known.map((item_id) => ({ view_id: context.view_id, item_id, event_kind: "seen" })))
       const order = [...context.rendered.keys()]
       this.furthest.set(context.key, Math.max(this.furthest.get(context.key) ?? -1, ...known.map((item_id) => order.indexOf(item_id))))
-      await this.read_ahead(context, false)
+      await Promise.all([
+        this.read_ahead(context, false),
+        this.brain.events(known.map(item_id => ({ view_id: context.view_id, item_id, event_kind: "seen" }))),
+      ])
     }
   }
 }
