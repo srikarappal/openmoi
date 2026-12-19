@@ -144,6 +144,7 @@ export interface Proposal {
   proposal_id: string
   view_id: string
   changes: Array<Change>
+  stock_layout: "list" | "grid" | null
   lens_action: "rollback" | null
   reply: string
 }

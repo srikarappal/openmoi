@@ -142,7 +142,7 @@ describe("Shell window", () => {
     shell.open_tab("https://a.example")
     window.size = [1000, 700]
     window.emit("resize")
-    for (const child of window.contentView.children) expect(child.bounds).toEqual({ x: 0, y: 48, width: 660, height: 652 })
+    for (const child of window.contentView.children) expect(child.bounds).toEqual({ x: 0, y: 64, width: 660, height: 636 })
   })
 
   it("pushes its state to the UI as it changes", async () => {

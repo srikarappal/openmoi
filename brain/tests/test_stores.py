@@ -123,3 +123,15 @@ def test_mine_lenses_from_before_move_to_their_new_folder(tmp_path):
     assert (tmp_path / "x_listing").exists()
     assert (tmp_path / "site_both.example_article").exists()
 
+
+
+def test_stock_versions_follow_the_template_but_custom_versions_do_not(tmp_path):
+    default = tmp_path / "default.html"
+    default.write_text("<body>Old</body>")
+    lenses = LensStore(default, tmp_path / "lenses")
+    lenses.save_default("feed", "grid", "one", weight=True)
+    custom = '<body data-layout="list">My custom view</body>'
+    lenses.save("another", custom, "two")
+    default.write_text("<body>Updated</body>")
+    assert lenses.html("feed") == '<body data-layout="grid" data-weight>Updated</body>'
+    assert lenses.html("another") == custom

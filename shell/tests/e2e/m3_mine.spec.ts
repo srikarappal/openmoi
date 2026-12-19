@@ -228,3 +228,33 @@ test("every lens gate runs in the real app: colors, accessibility, speed and the
     await harness.close()
   }
 })
+
+test("stock layouts follow the selected view and survive restart without a model", async () => {
+  const views = { feed: "# Feed\n", reading: "# Reading room\n\n## Sources\n* RSS: " + world.base_url + "/rss/tech.xml\n" }
+  let app = await Harness.launch(world, { views })
+  try {
+    const previous_calls = (await world.model_calls("edit")).length
+    await app.chrome.locator(".tab.view", { hasText: "Reading room" }).click()
+    await expect.poll(() => app.lens_text()).toContain("New laptop chip")
+    await app.chrome.getByRole("button", { name: "Grid", exact: true }).click()
+    await expect(app.chrome.locator(".composer input")).toHaveValue("/layout grid")
+    await app.chrome.getByRole("button", { name: "Send message" }).click()
+    await expect(app.chrome.locator(".proposal .diff")).toContainText("+Grid")
+    expect(app.file("views/reading.md")).toBe(views.reading)
+    await app.chrome.locator(".proposal_actions .confirm").click()
+    await expect.poll(() => app.in_lenses("document.body.dataset.layout")).toContain("grid")
+    expect(app.file("views/feed.md")).toBe(views.feed)
+    expect((await world.model_calls("edit")).length).toBe(previous_calls)
+    await app.close(true)
+    app = await Harness.launch(world, { root: app.root })
+    await app.chrome.locator(".tab.view", { hasText: "Reading room" }).click()
+    await expect.poll(() => app.in_lenses("document.body.dataset.layout")).toContain("grid")
+    await app.chrome.getByText("Restore default").click()
+    await app.chrome.locator(".composer input").press("Enter")
+    await app.chrome.locator(".proposal_actions .confirm").click()
+    await expect.poll(() => app.in_lenses("document.body.dataset.layout")).toContain("list")
+    await expect.poll(() => app.lens_text()).toContain("New laptop chip")
+  } finally {
+    await app.close()
+  }
+})

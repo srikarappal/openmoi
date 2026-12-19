@@ -76,7 +76,7 @@ from moi_brain.mashups import (
     person_groups,
     search_words,
 )
-from moi_brain.md import parse_sections, section_text
+from moi_brain.md import parse_sections, replace_section, section_text
 from moi_brain.memory import JOURNAL_DAYS, TOPIC_FILES, Memory
 from moi_brain.mirror import MAX_DAYS, Mirror, build_mirror
 from moi_brain.packs import PackError, install, installed_pack, merged_policy, public_key, verified_pack
@@ -1590,7 +1590,10 @@ class Brain:
     def accept_lens(self, view_id: str, kind: str, html: str, layout_hash: str | None = None) -> int:
         """Makes a lens live, marked with the Layout it was made for: a Layout edited meanwhile still shows as stale."""
         compiled = self.compiler.compiled(check_view_id(view_id))
-        return self.lenses.save(lens_key(view_id, kind), html, layout_hash or compiled.layout_hash)
+        key = lens_key(view_id, kind)
+        if layout_hash and layout_hash != compiled.layout_hash and self.lenses.pointer(key).layout_hash == compiled.layout_hash:
+            raise BadInput("A newer layout is already in use.")
+        return self.lenses.save(key, html, layout_hash or compiled.layout_hash)
 
     def generate_extractor(self, url: str, skeleton: str, last_error: str | None) -> ExtractorSpec:
         return generate_spec(self.gateway, url, skeleton, last_error)
@@ -1778,8 +1781,26 @@ class Brain:
     def propose_edit(self, view_id: str, request: str, item_id: str | None, scope: EditScope = "any") -> Proposal:
         """Chat: the editor sees the last two weeks of the journal and older lines that share words with the request."""
         item = self.store.get_item(item_id) if item_id else None
+        if scope == "layout" and not view_id.startswith(SITE_PREFIX):
+            return self.propose_layout(check_view_id(view_id), request)
         older = matching_lines(self.paths.journal, request)
         return self.editor.propose(check_view_id(view_id), request, item, self.memory.journal_lines(self.clock()), scope, older)
+
+    def propose_layout(self, view_id: str, request: str) -> Proposal:
+        """An explicit layout description needs no journal, item text or personal preferences."""
+        old = self.compiler.view_text(view_id)
+        description = " ".join(request.splitlines()).strip()
+        if not old or not description or description.startswith("## ") or "<!--" in description:
+            raise BadInput("Describe the layout for an existing view in plain text.")
+        stock: Literal["grid", "list"] | None = None
+        if description.lower() in ("list", "grid", "default"):
+            stock = "grid" if description.lower() == "grid" else "list"
+            description = stock.title()
+            reply = f"Use the {stock} layout for this view. Your sources and rules stay the same."
+        else:
+            reply = "Build this layout for this view? Your model will receive the design request and layout code."
+        updated = replace_section(old, "Layout", description)
+        return self.editor.propose_text(f"views/{view_id}.md", updated, reply, view_id, old, stock_layout=stock)
 
     def import_view(self, name: str, text: str | None, url: str | None) -> Proposal:
         """A view someone shared, from a dropped file or a link: cleaned to a view's own sections and proposed as a new
@@ -1974,7 +1995,10 @@ class Brain:
     def apply_edit(self, proposal_id: str) -> Proposal:
         """Acknowledge the file write before model work. Rollback needs only the layout hash."""
         proposal = self.editor.apply(proposal_id)
-        if proposal.lens_action == "rollback":
+        if proposal.stock_layout:
+            compiled = self.compiler.compiled(proposal.view_id, use_model=False)
+            self.lenses.save_default(proposal.view_id, proposal.stock_layout, compiled.layout_hash)
+        elif proposal.lens_action == "rollback":
             compiled = self.compiler.compiled(proposal.view_id, use_model=False)
             for kind in LENS_KINDS:
                 key = lens_key(proposal.view_id, kind)

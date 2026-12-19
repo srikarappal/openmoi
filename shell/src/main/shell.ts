@@ -51,7 +51,7 @@ import { ViewController, clock_time, view_lens_key } from "./views"
 
 function ignore(): void {}
 
-const TOP_BAR_HEIGHT = 48
+const TOP_BAR_HEIGHT = 64
 const SIDE_PANEL_WIDTH = 340
 const MAX_NOTICES = 6
 // How long a fresh start waits for the new brain.
@@ -79,7 +79,11 @@ interface Visit {
 // The shared design tokens; a build without them still runs, with lenses on their own styles.
 function read_tokens(file: string): string {
   try {
-    return readFileSync(file, "utf-8")
+    const tokens = readFileSync(file, "utf-8")
+    const art = nativeImage.createFromPath(path.join(path.dirname(file), "ui", "morning.png"))
+    if (art.isEmpty()) return tokens
+    const landscape = art.resize({ width: 840 }).toJPEG(85).toString("base64")
+    return tokens + `\n:root { --morning: url("data:image/jpeg;base64,${landscape}"); }`
   } catch {
     return ""
   }
@@ -448,7 +452,8 @@ export class Shell implements ViewHost {
 
   private content_bounds(): Electron.Rectangle {
     const [width, height] = this.window.getContentSize()
-    return { x: 0, y: TOP_BAR_HEIGHT, width: Math.max(width - SIDE_PANEL_WIDTH, 320), height: Math.max(height - TOP_BAR_HEIGHT, 240) }
+    const sidebar = Math.min(SIDE_PANEL_WIDTH, Math.max(268, Math.ceil(width * 0.34)))
+    return { x: 0, y: TOP_BAR_HEIGHT, width: Math.max(width - sidebar, 1), height: Math.max(height - TOP_BAR_HEIGHT, 1) }
   }
 
   private layout(): void {
@@ -565,7 +570,7 @@ export class Shell implements ViewHost {
     }
     if (status.connected && !previous.connected) {
       this.notices = this.notices.filter((notice) => notice.action?.command.type !== "relay_trust")
-      this.chat.say("Chrome is connected: openMoi now reads through your own Chrome sessions.")
+      this.chat.say("Chrome is connected: openMoi now reads through your own Chrome sessions.", true)
       this.views.chrome_connected().catch((error) => this.notify(String(error)))
     } else if (!status.connected && previous.connected) {
       this.chat.say("Chrome disconnected: openMoi falls back to its own session until it is back.")
@@ -741,7 +746,9 @@ export class Shell implements ViewHost {
       await this.open_view(proposal.view_id)
       return
     }
-    if (proposal.lens_action === "rollback") {
+    if (proposal.stock_layout) {
+      await this.views.reload_lens(proposal.view_id)
+    } else if (proposal.lens_action === "rollback") {
       await Promise.all([this.views.reload_lens(proposal.view_id), this.mine.reload_lens(proposal.view_id)])
     } else {
       await Promise.all([this.views.after_edit(proposal.view_id), this.mine.after_edit(proposal.view_id)])

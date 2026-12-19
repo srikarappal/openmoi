@@ -6,17 +6,50 @@
 <style>
   /* Colors, fonts and radii come from the shared tokens the host puts before this style. */
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
-  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 8px; display: grid; gap: 12px; }
-  main.grid { max-width: 1100px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
-  .card:hover { border-color: var(--accent); }
-  .thumb { width: 100%; max-height: 320px; object-fit: cover; background: var(--line); }
-  .body { padding: 12px 14px 10px; display: grid; gap: 6px; }
-  .meta { color: var(--muted); font-size: 12.5px; }
-  .title { font-weight: 650; font-size: 16.5px; line-height: 1.3; }
-  .text { color: var(--text); opacity: 0.88; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-  .details { font-weight: 600; font-size: 14px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  button { font-family: inherit; }
+  button:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .masthead { position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(148px, 21vw, 208px); overflow: hidden; background: var(--chip); }
+  .masthead[hidden] { display: none; }
+  .masthead::before {
+    content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: min(55%, 570px);
+    background: var(--morning) right 31% / cover no-repeat;
+    mask-image: linear-gradient(to right, transparent, var(--text) 55%);
+  }
+  :root[data-theme="night"] .masthead::before { opacity: .68; }
+  .masthead section, main { width: min(100%, 1320px); margin: 0 auto; padding-inline: clamp(22px, 5.2vw, 74px); }
+  .masthead section { padding-block: 24px; animation: arrive .32s ease-out; }
+  .masthead time { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .13em; color: var(--muted); }
+  .masthead h1 { font: 400 clamp(36px, 6vw, 78px)/1.08 var(--font-reader); letter-spacing: -.06em; margin: 10px 0 0; max-width: 58%; overflow-wrap: anywhere; text-wrap: balance; }
+  .masthead h1.long { font-size: clamp(27px, 4vw, 48px); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); }
+  main.grid { grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); column-gap: 28px; }
+  .card { position: relative; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; gap: clamp(18px, 3vw, 40px); align-items: center; padding-block: 24px; min-width: 0; }
+  .card .title { transition: color .18s; }
+  .card:hover .title { color: var(--accent); }
+  .thumb { width: clamp(124px, 19vw, 224px); height: clamp(94px, 13vw, 156px); object-fit: cover; border-radius: 5px; background: var(--chip); flex: none; }
+  .product .thumb { object-fit: contain; background: transparent; mix-blend-mode: multiply; }
+  .grid .card { flex-direction: column; align-items: stretch; gap: 16px; }
+  .grid .thumb { width: 100%; height: 155px; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .title { font: 400 clamp(21px, 2.75vw, 32px)/1.19 var(--font-reader); letter-spacing: -.035em; text-wrap: pretty; }
+  .grid .title { font-size: 21px; }
+  .text { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .details { font-size: 13px; color: var(--muted); }
+  .price { font-size: 17px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .product .title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card:has(.inline_reader) { display: block; }
+  .card:has(.inline_reader) > img { display: none; }
+  @media (max-width: 550px) {
+    .masthead::before { width: 60%; background-position: 75% center; }
+    .masthead time { font-size: 10px; }
+    .card { align-items: start; gap: 12px; }
+    .thumb { width: 25vw; height: 22vw; }
+    .row { flex-wrap: wrap; }
+  }
+  @keyframes arrive { from { transform: translateY(5px); opacity: .3; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .masthead section, .card .title { transition: none; animation: none; } }
   .price_note { font-size: 12.5px; color: var(--accent); }
   .related { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
   .related_item { border: none; background: none; color: var(--text); text-align: left; padding: 2px 0; font-size: 12.5px; cursor: pointer; }
@@ -27,7 +60,10 @@
   .watching { font-size: 13px; opacity: 0.8; margin-top: 4px; }
   .summary.pending { color: var(--muted); font-style: italic; }
   .group { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; margin: 14px 2px 0; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 13px; margin-top: 5px; flex-wrap: wrap; }
+  .row button { padding: 3px 0; }
+  .row button:hover { color: var(--accent); }
+  .row .chips:empty { display: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
   .chip { background: var(--chip); color: var(--muted); border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
   .less { border: none; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
@@ -54,6 +90,7 @@
 </style>
 </head>
 <body>
+<header class="masthead" hidden><section><time></time><h1 dir="auto"></h1></section></header>
 <main id="items"></main>
 <footer id="footer"></footer>
 <script>
@@ -144,6 +181,12 @@
   function card(view_item) {
     const item = view_item.item
     const node = element("article", "card")
+    const product = item.kind === "product" || Boolean(item.extra.price_text)
+    node.classList.toggle("product", product)
+    node.tabIndex = 0
+    node.addEventListener("keydown", (event) => {
+      if (event.target === node && event.key === "Enter") moi.open(item.item_id)
+    })
     node.dataset.itemId = item.item_id
     if (view_item.summary_only) node.dataset.summaryOnly = "1"
     if (item.image_url) {
@@ -151,6 +194,7 @@
       image.alt = ""
       image.src = item.image_url
       image.loading = "lazy"
+      image.addEventListener("error", () => image.remove(), { once: true })
       image.referrerPolicy = "no-referrer"
       node.append(image)
     }
@@ -161,8 +205,13 @@
     if (item.text && item.text !== item.title && !(view_item.summary_only && item.extra.summary)) body.append(element("div", "text", item.text))
     body.append(...summary_parts(item, view_item.summary_only))
     const weight = document.body.hasAttribute("data-weight") ? item.extra.weight_text : ""
-    const details = [item.extra.when, item.extra.location, item.extra.price_text, weight, item.extra.rating_text, item.extra.site].filter(Boolean).join(" · ")
-    if (details) body.append(element("div", "details", details))
+    const details = [weight, item.extra.rating_text, item.extra.when, item.extra.location, item.extra.site].filter(Boolean)
+    if (item.extra.price_text || details.length) {
+      const line = element("div", "details")
+      if (item.extra.price_text) line.append(element("span", "price", item.extra.price_text))
+      if (details.length) line.append(document.createTextNode((item.extra.price_text ? " · " : "") + details.join(" · ")))
+      body.append(line)
+    }
     if (item.extra.price_note) body.append(element("div", "price_note", item.extra.price_note))
     if ((view_item.mentions || []).length) body.append(mention_row(item, view_item.mentions))
     if ((view_item.related || []).length) body.append(related_list(view_item.related))
@@ -436,7 +485,17 @@
     more_observer.observe(footer)
   }
 
-  moi.on_render((items, cursor, note) => {
+  moi.on_render((items, cursor, note, title) => {
+    const masthead = document.querySelector(".masthead")
+    masthead.hidden = !title
+    if (title) {
+      const heading = masthead.querySelector("h1")
+      heading.textContent = title
+      heading.classList.toggle("long", title.length > 16)
+      masthead.querySelector("time").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
+    }
+    seen_observer.disconnect()
+    visible_since.clear()
     items_root.replaceChildren()
     rendered.clear()
     last_group = null

@@ -135,6 +135,9 @@ def edit(client, text: str, scope: str, view_id: str = "feed") -> dict:
 def test_scopes_limit_what_an_edit_may_touch(client, services, text, scope, files):
     proposal = edit(client, text, scope)
     assert [change["file"] for change in proposal["changes"]] == files
+    if scope == "layout":
+        assert not services.model_calls("edit")
+        return
     request = json.loads(services.model_calls("edit")[-1]["payload"]["messages"][1]["content"])
     assert ("views/feed.md" in request["files"]) is (scope != "memory")
     assert ("memory/about_me.md" in request["files"]) is (scope in ("memory", "any"))

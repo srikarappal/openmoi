@@ -1,12 +1,17 @@
 """Lens files: the default lens plus numbered generated versions per view."""
 
+import hashlib
 import json
+import re
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from moi_brain.files import write_atomic
 
+# The first onboarding release froze a complete copy of the stock lens. Only exact copies follow updates.
+ORIGINAL_TEMPLATE = "c3f934c355fa983535f8c121d798bc525de5f7b3cb09512940fb1c84720377a3"
+STOCK_BODY = re.compile(r'<body data-layout="(list|grid)"( data-weight)?>')
 SITE_PREFIX = "site_"
 LENS_KINDS = ("feed", "article", "listing")
 
@@ -46,7 +51,22 @@ class LensStore:
     def html(self, key: str) -> str:
         version = self.pointer(key).version
         path = self.lenses_dir / key / f"v{version}.html"
-        return path.read_text() if version and path.exists() else self.default_path.read_text()
+        if not version or not path.exists():
+            return self.default_path.read_text()
+        html = path.read_text()
+        body = STOCK_BODY.search(html)
+        if not body:
+            return html
+        # A stock version needs only its display options. Never rebase a user designed lens.
+        if html == body.group() or hashlib.sha256(STOCK_BODY.sub("<body>", html, count=1).encode()).hexdigest() == ORIGINAL_TEMPLATE:
+            return self.default_path.read_text().replace("<body>", body.group(), 1)
+        return html
+
+    def save_default(self, key: str, layout: str, layout_hash: str, weight: bool = False) -> int:
+        if layout not in ("list", "grid"):
+            raise ValueError("Unknown default layout")
+        attribute = " data-weight" if weight else ""
+        return self.save(key, f'<body data-layout="{layout}"{attribute}>', layout_hash)
 
     def versions(self, key: str) -> list[int]:
         return sorted(int(path.stem[1:]) for path in (self.lenses_dir / key).glob("v*.html") if path.stem[1:].isdigit())

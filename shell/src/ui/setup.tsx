@@ -23,7 +23,7 @@ function Arrow({ back = false }) {
   </svg>
 }
 
-function Brand() {
+export function Brand() {
   return <div className="setup_brand">
     <svg aria-hidden="true" viewBox="0 0 40 40" width="35" height="35" fill="currentColor">
       <circle cx="20" cy="20" r="12" />

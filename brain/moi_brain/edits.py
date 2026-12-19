@@ -95,6 +95,7 @@ class Proposal(BaseModel):
     proposal_id: str
     view_id: str
     changes: list[Change]
+    stock_layout: Literal["list", "grid"] | None = None
     lens_action: LensAction | None = None
     reply: str
 
@@ -157,12 +158,12 @@ class Editor:
                 self.proposals.popitem(last=False)
         return proposal
 
-    def propose_text(self, file: str, new_text: str, reply: str, view_id: str, old: str | None = None) -> Proposal:
+    def propose_text(self, file: str, new_text: str, reply: str, view_id: str, old: str | None = None, stock_layout: Literal["list", "grid"] | None = None) -> Proposal:
         """A change to one file to confirm, made without the model (a link between accounts in people.md). old is the
         text the change was made from, so a file changed since is refused on apply instead of silently reverted."""
         old = read_text(self.paths.home / file) if old is None else old
         change = Change(file=file, old_text=old, new_text=new_text, diff=unified_diff(file, old, new_text))
-        proposal = Proposal(proposal_id=uuid.uuid4().hex, view_id=view_id, changes=[change], reply=reply)
+        proposal = Proposal(proposal_id=uuid.uuid4().hex, view_id=view_id, changes=[change], reply=reply, stock_layout=stock_layout)
         with self.lock:
             self.proposals[proposal.proposal_id] = proposal
             while len(self.proposals) > MAX_PROPOSALS:

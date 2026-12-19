@@ -236,6 +236,7 @@ export type LensKind = "feed" | "article" | "listing"
 
 // update: items already shown, with new fields (a summary); a lens refreshes them in place and keeps your place.
 export interface HostToLens {
+  title?: string
   type: "render" | "append" | "update"
   items: ViewItem[]
   cursor: string | null
@@ -456,6 +457,7 @@ export interface Change {
 }
 
 export interface Proposal {
+  stock_layout?: "list" | "grid" | null
   proposal_id: string
   view_id: string
   changes: Change[]
@@ -504,6 +506,7 @@ export interface Overview {
 }
 
 export interface ChatEntry {
+  announcement?: boolean
   entry_id: number
   role: "you" | "moi"
   text: string

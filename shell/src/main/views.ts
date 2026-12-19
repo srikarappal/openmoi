@@ -54,7 +54,7 @@ export function view_lens_key(view_id: string): string {
 function challenge_text(source_id: string, driver: DriverKind): string {
   const name = source_name(source_id)
   if (driver === "chrome") return `${name} needs you in Chrome: sign in or finish the check there, then refresh.`
-  return `${name} needs you to sign in once: press Open, sign in there, then refresh. openMoi stays signed in after that.`
+  return `${name} needs you to sign in once. Open the site, then refresh.`
 }
 
 function ignore(): void {}
@@ -154,7 +154,7 @@ export class ViewController {
 
   private paint(context: LensContext, page: ViewPage): void {
     this.furthest.delete(context.key)
-    context.send({ type: "render", items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
+    context.send({ type: "render", title: this.title(context.view_id), items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
     this.versions.set(context.view_id, render_version(page))
     const previous = this.summaries.get(context.view_id)
     if (previous !== undefined && previous !== page.summary) this.hooks.echo(`I understood: ${page.summary}`)

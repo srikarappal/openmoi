@@ -71,8 +71,8 @@ export class ChatController {
     return this.working_count > 0
   }
 
-  say(text: string): void {
-    this.add({ role: "moi", text })
+  say(text: string, announcement = false): void {
+    this.add({ role: "moi", text, ...(announcement ? { announcement } : {}) })
   }
 
   // A reaction to an item ("less like this") is always free form, for the view it came from.

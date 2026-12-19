@@ -19,7 +19,7 @@ from moi_brain.lenses import LENS_KINDS
 DEFAULT_LAYOUT = "Clean and readable."
 TOKEN_NAME = re.compile(r"(--[\w-]+)\s*:")
 MAX_EDITS = 40
-HELPER_API = """moi.on_render((items, cursor) => {})   replace everything with these items
+HELPER_API = """moi.on_render((items, cursor, note, title) => {})   replace everything with these items. Optional note and view title are plain text.
 moi.on_append((items, cursor) => {})   add these items below, skipping item ids already shown
 moi.ready()                            call once after registering both listeners; the host then sends the first render
 moi.open(item_id)                      open the original
@@ -57,7 +57,7 @@ Rules:
   A summary made later arrives through moi.on_update(items => ...): refresh those items' cards in place, never re-render.
 * Colors, fonts, radii and shadows come only from the shared design tokens the host defines before your styles (listed
   in design_tokens), used as var(--name). Never write a color: no #hex, rgb(), hsl() or color names, not even as a
-  var() fallback or in a variable of your own. Light and dark mode come with the tokens.
+  var() fallback or in a variable of your own. The default is warm paper. When requested, use data-theme="night" on the html element for dark colors.
 * No forms, frames, link tags, script files, @import or addresses of other sites in markup or CSS.
 Start from the example lens and change it to match the layout request. If last_error is set, your previous lens failed that check; fix it."""
 RULES = SYSTEM_PROMPT.split("Rules:\n", 1)[1].rsplit("\nStart from", 1)[0]

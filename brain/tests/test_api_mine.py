@@ -130,3 +130,22 @@ def test_a_lens_keeps_the_layout_it_was_made_for_when_the_layout_changed_before_
     client.post("/lens/accept", json={"view_id": "feed", "html": again["html"], "layout_hash": again["layout_hash"]})
     assert client.post("/view/feed", json={}).json()["lens_stale"] is False
     assert client.post("/lens/accept", json={"view_id": "feed", "html": "<p>x</p>", "layout_hash": "not a hash!"}).status_code == 422
+
+
+def test_explicit_layout_only_sends_design_to_the_model_after_confirmation(client, brain, paths, services):
+    brain.memory.append_journal(brain.clock(), "private journal entry")
+    original = (paths.views / "feed.md").read_text()
+    body = {"view_id": "feed", "scope": "layout", "text": "make it a two column magazine"}
+    proposed = client.post("/edit", json=body).json()
+    assert not services.model_calls()
+    assert (paths.views / "feed.md").read_text() == original
+    assert client.post("/edit/apply", json={"proposal_id": proposed["proposal_id"]}).is_success
+    made = client.post("/lens/generate", json={"view_id": "feed"}).json()
+    assert "two column magazine" in made["html"]
+    assert "private journal entry" not in str(services.model_calls())
+    assert not services.model_calls("edit")
+    grid = client.post("/edit", json={**body, "text": "grid"}).json()
+    assert client.post("/edit/apply", json={"proposal_id": grid["proposal_id"]}).is_success
+    assert client.post("/lens/accept", json={"view_id": "feed", **made}).status_code == 400
+    assert '<body data-layout="grid">' in client.get("/lens/feed").text
+    assert not client.post("/view/feed", json={}).json()["lens_stale"]

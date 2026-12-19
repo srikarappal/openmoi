@@ -202,9 +202,7 @@ class Onboarding:
             text = draft.markdown(title, layout, draft.rule)
             compiled = draft.compiled.model_copy(update={"view_id": view_id, "title": title, "layout": layout, "file_hash": self.brain.compiler.input_hash(text)})
             self.brain.store_records(draft.items[0].source_id, draft.source.records, draft.source.url)
-            weight = " data-weight" if body.weight else ""
-            html = paths.default_lens.read_text().replace("<body>", f'<body data-layout="{body.layout}"{weight}>', 1)
-            self.brain.lenses.save(view_id, html, compiled.layout_hash)
+            self.brain.lenses.save_default(view_id, body.layout, compiled.layout_hash, body.weight)
             write_atomic(paths.compiled / f"{view_id}.json", compiled.model_dump_json(indent=2))
             write_atomic(paths.views / f"{view_id}.md", text)
             self.marker.unlink(missing_ok=True)

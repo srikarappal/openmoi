@@ -1,7 +1,7 @@
 // The chrome UI: view and web tabs, the address bar and the side panel.
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from "react"
 import type { SetupReply, SetupRequest } from "../shared/onboarding"
-import { Setup } from "./setup"
+import { Brand, Setup } from "./setup"
 import { createRoot } from "react-dom/client"
 import { linked_parts, matching_commands } from "../shared/commands"
 import type { ActionDecision, Activity, AgentRun, ChatEntry, GateChoice, OmniHit, ShellCommand, ShellState, StopScreen } from "../shared/types"
@@ -47,7 +47,8 @@ function TopBar({ state }: { state: ShellState }) {
   }
   return (
     <header className="top">
-      <nav className="tabs">
+      <Brand />
+      <nav className="tabs" aria-label="Views and tabs">
         {state.views.map((view) => (
           <button
             key={view.view_id}
@@ -84,9 +85,13 @@ function TopBar({ state }: { state: ShellState }) {
         {state.relay.connected ? "Chrome connected" : state.relay.waiting_for_approval ? "Chrome waiting" : state.relay.unrecognized ? "Chrome: pair again" : "Chrome not connected"}
       </span>
       <form className="address" onSubmit={submit}>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" /><path d="m12.5 12.5 5 5"/>
+        </svg>
         <input
           value={address}
-          placeholder="Type a URL or search"
+          aria-label="Search or open a website"
+          placeholder="Search or open a website"
           onChange={(event) => {
             set_typed(true)
             set_address(event.target.value)
@@ -98,8 +103,9 @@ function TopBar({ state }: { state: ShellState }) {
           Mine
         </button>
       )}
-      <button className="action" onClick={() => send({ type: "refresh" })}>
-        Refresh
+      <button className="action refresh" title="Refresh" onClick={() => send({ type: "refresh" })}>
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true"><path d="M17 8A7 7 0 1 0 16.6 13M17 2v6h-6"/></svg>
+        <span>Refresh</span>
       </button>
     </header>
   )
@@ -247,7 +253,7 @@ function open_link(event: MouseEvent, url: string): void {
 function ChatMessage({ entry }: { entry: ChatEntry }) {
   const proposal = entry.proposal
   return (
-    <div className={`message ${entry.role}`}>
+    <div role={entry.announcement ? "status" : undefined} className={`message ${entry.role}${entry.announcement ? " connection_note" : ""}`}>
       <div className="message_text">
         {linked_parts(entry.text).map((part, index) =>
           part.url ? (
@@ -313,6 +319,16 @@ function Chat({ state }: { state: ShellState }) {
   const [text, set_text] = useState(state.draft_command ?? "")
   const [dragging, set_dragging] = useState(false)
   const messages = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [customizing, set_customizing] = useState(false)
+  const conversation = state.chat.some(entry => entry.role === "you" || entry.proposal || entry.plan)
+  const show_choices = !conversation || customizing
+  const feed = state.active.kind === "view"
+  const draft = (value: string) => {
+    set_text(value)
+    set_customizing(false)
+    input.current?.focus()
+  }
   useEffect(() => {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight
   }, [state.chat.at(-1)?.entry_id, state.thinking])
@@ -320,6 +336,7 @@ function Chat({ state }: { state: ShellState }) {
     event.preventDefault()
     if (!text.trim()) return
     send({ type: "chat_send", text: text.trim() })
+    set_customizing(false)
     set_text("")
   }
   const drag_over = (event: DragEvent) => {
@@ -335,6 +352,21 @@ function Chat({ state }: { state: ShellState }) {
   return (
     <section className={dragging ? "chat dragging" : "chat"} onDragOver={drag_over} onDragLeave={() => set_dragging(false)} onDrop={drop}>
       {dragging && <div className="drop_hint">Drop a view file, or a data export from Facebook or Amazon</div>}
+      <div className="chat_heading">
+        <span>Chat</span>
+        {conversation && <button aria-expanded={customizing} onClick={() => set_customizing(!customizing)}>{customizing ? "Close" : "Customize"}</button>}
+      </div>
+      {show_choices && <div className="customize">
+        <h2>What would you<br /><em>change?</em></h2>
+        <button onClick={() => draft("/layout ")}>Design this view <span aria-hidden="true">↗</span></button>
+        <button onClick={() => draft("/feed ")}>Filter what I see <span aria-hidden="true">↗</span></button>
+        <button onClick={() => draft("/sources ")}>Change sources <span aria-hidden="true">↗</span></button>
+        {feed && <div className="layout_presets" aria-label="Quick layouts">
+          <button onClick={() => draft("/layout list")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h16M1 9h16M1 15h16"/></svg>List</button>
+          <button onClick={() => draft("/layout grid")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h6v6H1zM11 1h6v6h-6zM1 11h6v6H1zM11 11h6v6h-6z"/></svg>Grid</button>
+          <button onClick={() => draft("/layout default")}>Restore default</button>
+        </div>}
+      </div>}
       <div className="messages" ref={messages}>
         {state.chat.map((entry) => (
           <ChatMessage key={entry.entry_id} entry={entry} />
@@ -342,9 +374,17 @@ function Chat({ state }: { state: ShellState }) {
         {state.thinking && <div className="message moi thinking">Thinking</div>}
       </div>
       <form className="composer" onSubmit={submit}>
-        <CommandHints text={text} pick={(name) => set_text(`${name} `)} />
-        <div className="chat_view">Changes apply to {state.chat_view}</div>
-        <input value={text} placeholder="Tell openMoi what you want, or type / for commands" onChange={(event) => set_text(event.target.value)} />
+        <CommandHints text={text} pick={(name) => draft(`${name} `)} />
+        <div className="chat_view">{text.startsWith("/memory ") ? "Shared across all views" : "Changes apply to " + state.chat_view}</div>
+        <div className="compose_box">
+          <input ref={input} aria-label="Message openMoi" value={text} placeholder="Ask or change anything" onChange={(event) => set_text(event.target.value)} />
+          <div className="compose_tools">
+            <button type="button" onClick={() => draft("/")} aria-label="Show commands">/ <span>Commands</span></button>
+            <button type="submit" aria-label="Send message" disabled={!text.trim()}>
+              <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.7" fill="none" aria-hidden="true"><path d="M9 16V2m-6 6 6-6 6 6"/></svg>
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   )
