@@ -33,7 +33,7 @@ const JITTER = 0.5
 
 export type FillOutcome =
   | { status: "read"; delivered: number; driver: DriverKind }
-  | { status: "skipped" }
+  | { status: "skipped"; resting?: true }
   | { status: "ended"; delivered: number; driver: DriverKind }
   | { status: "exhausted"; delivered: number; driver: DriverKind }
   // A newest first page reached posts read before: since is when the newest of them was posted, if the page said.
@@ -100,17 +100,18 @@ export class ReaderPool {
   ) {}
 
   // Reads until `wanted` new records arrived, the feed ends or today's budget for the source is used.
-  // Automatic fills of a source happen at most every 10 minutes; forced ones (you refreshing or scrolling) always.
+  // Scrolling bypasses the normal interval. Only an explicit refresh or a new Chrome session retries a sign in.
   // from_top starts the source over (a refresh wants what is new); otherwise its tab continues where it stopped.
   async fill(source: PageSource, wanted: number, on_batch: BatchHandler, force: boolean, from_top = false): Promise<FillOutcome> {
-    if (this.rests(source, force) || !this.throttle.allow(source.source_id, force)) return { status: "skipped" }
+    if (this.rests(source, force && from_top)) return { status: "skipped", resting: true }
+    if (!this.throttle.allow(source.source_id, force)) return { status: "skipped" }
     if (from_top) await this.close(source.source_id)
     const outcome = this.note_challenge(source, await this.attempt(source, wanted, on_batch, from_top))
     if (outcome.status !== "failed" || outcome.driver !== "chrome" || outcome.final) return outcome
     // Chrome may have restarted the extension mid read: try once more through the connection it has now.
     await this.close(source.source_id)
     await sleep(RETRY_PAUSE_MS)
-    return this.attempt(source, wanted, on_batch, from_top)
+    return this.note_challenge(source, await this.attempt(source, wanted, on_batch, from_top))
   }
 
   // One look at a watched page: opened in its own quiet tab, given a moment to load, its text read, the tab closed.
@@ -191,12 +192,19 @@ export class ReaderPool {
       let delivered = await this.deliver(tab, first, on_batch)
       let reached = this.reached(source, tab, first)
       let empty = 0
+      let records = first
       while (reached === undefined && delivered < goal) {
+        // A session can expire between scrolls while the reader tab stays open.
+        if (!records.length && await driver.run<boolean>(tab.handle, "challenge")) {
+          const url = await driver.url(tab.handle)
+          await this.close(source.source_id)
+          return { status: "challenge", url, driver: driver.kind }
+        }
         if (tab.spec.pagination.kind !== "scroll") return { status: "ended", delivered, driver: driver.kind }
         if (!this.spend_step(source)) return { status: "exhausted", delivered, driver: driver.kind }
         await driver.run(tab.handle, "scroll", { step_px: tab.spec.pagination.step_px || DEFAULT_STEP_PX })
         await sleep(source.budget.min_step_interval_ms * (1 + this.random() * JITTER))
-        const records = [...(await driver.run<RawRecord[]>(tab.handle, "extract", { spec: tab.spec })), ...(driver.captured?.(tab.handle) ?? [])]
+        records = [...(await driver.run<RawRecord[]>(tab.handle, "extract", { spec: tab.spec })), ...(driver.captured?.(tab.handle) ?? [])]
         const fresh = await this.deliver(tab, records, on_batch)
         delivered += fresh
         reached = this.reached(source, tab, records)

@@ -103,8 +103,9 @@ export class ViewController {
   private readonly waiting_for_chrome = new Map<string, { view_id: string; source: PageSource }>()
   private readonly page_sources = new Map<string, PageSource[]>()
   private readonly keep_rates = new Map<string, Record<string, number>>()
-  // Sources that ended or used today's budget: no more reading ahead from them until a refresh.
-  private readonly finished = new Map<string, Set<string>>()
+  // Each stopped source can explain why the view has no more items.
+  private readonly finished = new Map<string, Map<string, string>>()
+  private readonly stalled = new Set<string>()
   // Per lens, the position of the furthest item you have seen, in the order the lens shows them.
   private readonly furthest = new Map<string, number>()
   private readonly reading = new Map<string, Promise<void>>()
@@ -154,7 +155,7 @@ export class ViewController {
 
   private paint(context: LensContext, page: ViewPage): void {
     this.furthest.delete(context.key)
-    context.send({ type: "render", title: this.title(context.view_id), items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
+    context.send({ type: "render", title: this.title(context.view_id), items: page.items, ...this.footer(page) })
     this.versions.set(context.view_id, render_version(page))
     const previous = this.summaries.get(context.view_id)
     if (previous !== undefined && previous !== page.summary) this.hooks.echo(`I understood: ${page.summary}`)
@@ -164,12 +165,27 @@ export class ViewController {
     if (page.lens_stale) this.hooks.lens_stale(context.view_id, page.layout_hash)
   }
 
-  // The next page of stored items, else reading the page sources further, else caught up. An edition never reads further.
-  private cursor_for(page: ViewPage): string | null {
-    if (page.edition) this.editioned.add(page.view_id)
-    else this.editioned.delete(page.view_id)
-    if (page.has_more) return MORE_CURSOR
-    return !page.edition && this.open_sources(page.view_id).length ? DEEPER_CURSOR : null
+  // A visible footer immediately requests any cursor it receives, including in saved custom lenses.
+  private footer(page: ViewPage): { cursor: string | null; note: string | null } {
+    const { view_id } = page
+    if (page.title) this.titles.set(view_id, page.title)
+    if (page.edition) this.editioned.add(view_id)
+    else this.editioned.delete(view_id)
+    if (page.has_more) return { cursor: MORE_CURSOR, note: null }
+    if (page.edition) return { cursor: null, note: this.edition_note(page) }
+    const sources = this.open_sources(view_id)
+    if (this.reading.has(view_id) && sources.length) return { cursor: null, note: this.reading_note(sources) }
+    if (!sources.length) {
+      const notes = this.finished.get(view_id)?.values() ?? []
+      return { cursor: null, note: [...notes].find(Boolean) ?? null }
+    }
+    if (this.stalled.has(view_id)) return { cursor: null, note: "No more matching items right now. Refresh to check again." }
+    return { cursor: DEEPER_CURSOR, note: null }
+  }
+
+  private reading_note(sources: PageSource[]): string {
+    const target = sources.length === 1 ? source_name(sources[0].source_id) : `${sources.length} sources`
+    return `Checking ${target} for more items…`
   }
 
   // The names of your views, as the shell lists them, so the first thing openMoi says about a view uses its name.
@@ -182,11 +198,8 @@ export class ViewController {
     return this.titles.get(view_id) ?? view_id
   }
 
-  // What the end of an edition view's list says: the edition ended and when the next comes, or that the next one is
-  // being read now. Other views leave the lens its own words.
-  private note_for(page: ViewPage): string | null {
-    if (page.title) this.titles.set(page.view_id, page.title)
-    if (!page.edition || !page.next_edition || page.has_more) return null
+  private edition_note(page: ViewPage): string | null {
+    if (!page.edition || !page.next_edition) return null
     const reading = this.reading_edition.get(page.view_id)
     if (reading) {
       const when = clock_time(reading)
@@ -235,8 +248,15 @@ export class ViewController {
 
   // Feed sources that may still give more; following lists and watched pages are looked at, never read ahead.
   private open_sources(view_id: string): PageSource[] {
-    const finished = this.finished.get(view_id) ?? new Set<string>()
-    return (this.page_sources.get(view_id) ?? []).filter((source) => (source.purpose ?? "items") === "items" && !finished.has(source.source_id))
+    const finished = this.finished.get(view_id)
+    return (this.page_sources.get(view_id) ?? []).filter((source) => (source.purpose ?? "items") === "items" && !finished?.has(source.source_id))
+  }
+
+  private finish_source(view_id: string, source: PageSource, note = ""): void {
+    if (source.purpose && source.purpose !== "items") return
+    const finished = this.finished.get(view_id) ?? new Map<string, string>()
+    finished.set(source.source_id, note)
+    this.finished.set(view_id, finished)
   }
 
   // One look at a watched page: its text goes to the brain, which says whether it changed and whether a view keeps the
@@ -420,6 +440,7 @@ export class ViewController {
       const { page_sources } = await this.brain.refresh(context.view_id, force)
       this.page_sources.set(context.view_id, page_sources)
       this.finished.delete(context.view_id)
+      this.stalled.delete(context.view_id)
       this.complete.delete(context.view_id)
       if (this.complete_told.delete(context.view_id)) this.hooks.retract(`complete:${context.view_id}`)
       const reads = this.editioned.has(context.view_id) && !force ? page_sources.filter((source) => source.purpose === "follows") : page_sources
@@ -478,7 +499,9 @@ export class ViewController {
   private async read_ahead(context: LensContext, at_end: boolean): Promise<void> {
     const view_id = context.view_id
     const sources = this.open_sources(view_id)
-    if (!sources.length || this.reading.has(view_id) || this.editioned.has(view_id)) return
+    if (!sources.length || this.stalled.has(view_id) || this.editioned.has(view_id)) return
+    if (at_end) context.send({ type: "append", items: [], cursor: null, note: this.reading_note(sources) })
+    if (this.reading.has(view_id)) return
     const below = at_end ? 0 : context.rendered.size - 1 - (this.furthest.get(context.key) ?? -1)
     if (below >= READ_AHEAD_ITEMS) return
     const per_source = Math.ceil((BUFFER_ITEMS - below) / sources.length)
@@ -487,12 +510,23 @@ export class ViewController {
     await this.hooks.track(`Reading ahead for ${this.title(view_id)}`, () => this.read_and_settle(context, sources, true, wanted, false))
   }
 
-  private read_and_settle(context: LensContext, sources: PageSource[], force: boolean, wanted: Map<string, number>, from_top: boolean): Promise<void> {
-    if (!sources.length) return Promise.resolve()
-    return this.queued(context.view_id, async () => {
-      await this.read_sources(context.view_id, sources, force, wanted, from_top)
+  private async read_and_settle(context: LensContext, sources: PageSource[], force: boolean, wanted: Map<string, number>, from_top: boolean): Promise<void> {
+    if (!sources.length) return
+    const view_id = context.view_id
+    try {
+      await this.queued(view_id, async () => {
+        const before = context.rendered.size
+        await this.read_sources(view_id, sources, force, wanted, from_top)
+        // A whole read can consist of duplicates or filtered items. Wait for new results before asking again.
+        if (!from_top && context.rendered.size === before) this.stalled.add(view_id)
+        else this.stalled.delete(view_id)
+      })
+      // Publish the next cursor only after the reader is free to service it.
       await this.settle(context)
-    })
+    } catch (error) {
+      context.send({ type: "append", items: [], cursor: null, note: "Could not load more items. Refresh to retry." })
+      throw error
+    }
   }
 
   // One read of a view's page sources at a time: a refresh during a read ahead or a scheduled read waits for it,
@@ -507,7 +541,7 @@ export class ViewController {
 
   // A page read only while you browse it yourself: nothing to scroll; it needs a spec, which Mine in Chrome makes once.
   private assist(view_id: string, source: PageSource): void {
-    this.finished.set(view_id, (this.finished.get(view_id) ?? new Set<string>()).add(source.source_id))
+    this.finish_source(view_id, source)
     const tag = source_tag(source.source_id)
     if (source.spec) {
       this.hooks.retract(tag)
@@ -544,16 +578,27 @@ export class ViewController {
           from_top,
         ),
       )
-      if (outcome.status === "skipped") continue
-      this.hooks.retract(tag)
+      const name = source_name(source.source_id)
+      const sign_in = `Sign in to ${name}, then refresh to continue.`
+      if (outcome.status === "skipped") {
+        if (outcome.resting) this.finish_source(view_id, source, sign_in)
+        continue
+      }
+      this.waiting_for_chrome.delete(`${view_id}\0${source.source_id}`)
+      if (outcome.status !== "challenge" && outcome.status !== "failed") {
+        this.hooks.retract(tag)
+        this.finished.get(view_id)?.delete(source.source_id)
+      }
       if (outcome.status === "ended" || outcome.status === "exhausted" || outcome.status === "complete") {
-        this.finished.set(view_id, (this.finished.get(view_id) ?? new Set<string>()).add(source.source_id))
+        this.finish_source(view_id, source, outcome.status === "exhausted" ? `Daily reading limit reached for ${name}.` : "")
         if (outcome.status === "complete") this.complete.set(view_id, (this.complete.get(view_id) ?? new Map<string, string | null>()).set(source.source_id, outcome.since))
       } else if (outcome.status === "challenge") {
+        this.finish_source(view_id, source, sign_in)
         if (outcome.driver === "openmoi") this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
         this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
       } else if (outcome.status === "failed") {
-        this.hooks.notify(`${source_name(source.source_id)} could not be read: ${outcome.error}`, undefined, tag)
+        this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
+        this.hooks.notify(`${name} could not be read: ${outcome.error}`, undefined, tag)
       }
     }
   }
@@ -612,7 +657,8 @@ export class ViewController {
     return context.serial(async () => {
       const page = await this.brain.view_page(context.view_id, [...context.rendered.keys()])
       if (page.keep_rate) this.keep_rates.set(context.view_id, page.keep_rate)
-      if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, cursor: this.cursor_for(page), note: this.note_for(page) })
+      if (page.items.length) this.stalled.delete(context.view_id)
+      if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, ...this.footer(page) })
       this.report(page)
       this.edition_end(page)
       this.completeness(page)

@@ -173,6 +173,16 @@ describe("the openMoi window", () => {
     expect(texts(".activity_label")).toEqual(["Designing a new look for feed"])
     expect(query(".elapsed")?.textContent).toBe("12 s")
   })
+
+  it("keeps two activity rows visible and lists every running task in the popover", async () => {
+    const labels = ["Reading ahead for Feed", "Reading X", "Checking saved items"]
+    await show({ activities: labels.map((label, activity_id) => ({ activity_id, label, started_at: Date.now() })) })
+    expect(texts(".status > .activity .activity_label")).toEqual(labels.slice(0, 2))
+    expect(query(".more_activity")?.textContent).toBe("+1")
+    expect(texts("#all_activity .activity_label")).toEqual(labels)
+    await show({})
+    expect(query(".more_activity")).toBeNull()
+  })
 })
 
 describe("the chat", () => {

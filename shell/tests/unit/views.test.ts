@@ -34,10 +34,14 @@ describe("ViewController page sources", () => {
     ])
     await views.refresh(context, false)
     expect(hooks.labels).toEqual(["Updating feed", "Reading X"])
+    expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: expect.stringContaining("Sign in to X") }))
+    await views.on_event(context, { type: "more", cursor: "deeper" })
+    expect(sources.fill).toHaveBeenCalledTimes(1)
     expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs you to sign in once"), "https://x.com/login", "source:x")
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenLastCalledWith(X_SOURCE, 30, expect.any(Function), true, true)
     expect(hooks.retract).toHaveBeenLastCalledWith("source:x")
+    expect(cursors(context).at(-1)).toBe("deeper")
     expect(hooks.notify).toHaveBeenCalledTimes(1)
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenCalledTimes(2)
@@ -51,12 +55,17 @@ describe("ViewController page sources", () => {
     expect(sources.fill).toHaveBeenCalledTimes(1)
   })
 
-  it("replaces a failure notice with the next read and leaves skipped reads alone", async () => {
-    const { views, context, hooks } = make_views([{ status: "failed", error: "tab closed", driver: "chrome" }, { status: "skipped" }])
+  it("pauses a failed source without flickering its notice and retries on refresh", async () => {
+    const { views, context, hooks, sources } = make_views([{ status: "failed", error: "tab closed", driver: "chrome" }, read(3)])
     await views.refresh(context, false)
     expect(hooks.notify).toHaveBeenCalledWith("X could not be read: tab closed", undefined, "source:x")
-    await views.refresh(context, false)
-    expect(hooks.retract).toHaveBeenCalledTimes(1)
+    expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: expect.stringContaining("Refresh") }))
+    await views.on_event(context, { type: "more", cursor: "deeper" })
+    expect(sources.fill).toHaveBeenCalledTimes(1)
+    expect(hooks.retract).not.toHaveBeenCalled()
+    await views.refresh(context, true)
+    expect(hooks.retract).toHaveBeenCalledWith("source:x")
+    expect(cursors(context).at(-1)).toBe("deeper")
   })
 })
 
@@ -144,6 +153,45 @@ describe("ViewController reading ahead", () => {
     expect(sources.fill).toHaveBeenCalledTimes(2)
     await views.refresh(context, true)
     expect(cursors(context).at(-1)).toBe("deeper")
+  })
+
+  it("skips a resting source while continuing to read other sources", async () => {
+    const { views, context, sources } = make_views(
+      [{ status: "skipped", resting: true }, read(10), { status: "ended", delivered: 0, driver: "chrome" }],
+      [], [X_SOURCE, FEED_SOURCE],
+    )
+    await views.refresh(context, false)
+    expect(cursors(context).at(-1)).toBe("deeper")
+    await views.on_event(context, { type: "more", cursor: "deeper" })
+    expect(fills(sources).map(call => call[0])).toEqual(["x", "page:feed.example.com", "page:feed.example.com"])
+    expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: expect.stringContaining("Sign in to X") }))
+  })
+
+  it("stops asking after a full read adds no visible results and resumes on refresh", async () => {
+    const { views, context, sources } = make_views([read(20), read(30), read(10)])
+    await views.refresh(context, false)
+    await views.on_event(context, { type: "more", cursor: "deeper" })
+    expect(context.send).toHaveBeenCalledWith({ type: "append", items: [], cursor: null, note: "Checking X for more items…" })
+    expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: expect.stringContaining("No more matching") }))
+    await views.on_event(context, { type: "more", cursor: "deeper" })
+    expect(sources.fill).toHaveBeenCalledTimes(2)
+    await views.refresh(context, true)
+    expect(cursors(context).at(-1)).toBe("deeper")
+  })
+
+  it("keeps local paging available while a source is pending without issuing another external cursor", async () => {
+    const { views, context, sources, brain } = make_views([read(10)])
+    await views.refresh(context, false)
+    let finish_read!: (outcome: FillOutcome) => void
+    sources.fill.mockReturnValueOnce(new Promise(resolve => { finish_read = resolve }))
+    const ahead = views.on_event(context, { type: "more", cursor: "deeper" })
+    brain.view_page.mockResolvedValueOnce({ ...PAGE, items: [{ item: { item_id: "new" } }] as ViewPage["items"], has_more: true })
+    await views.on_event(context, { type: "more", cursor: "more" })
+    expect(cursors(context).at(-1)).toBe("more")
+    await views.on_event(context, { type: "more", cursor: "more" })
+    expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: "Checking X for more items…" }))
+    finish_read(read(30))
+    await ahead
   })
 
   it("never reads ahead for a view without page sources", async () => {

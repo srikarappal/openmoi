@@ -402,19 +402,33 @@ function use_now(ticking: boolean): number {
   return now
 }
 
-// What openMoi is doing right now: the model thinking, a new look being designed, sources being read.
+function ActivityRow({ activity, now }: { activity: Activity; now: number }) {
+  const elapsed = Math.max(0, Math.round((now - activity.started_at) / 1000))
+  return (
+    <div className="activity">
+      <span className="pulse" />
+      <span className="activity_label" title={activity.label}>{activity.label}</span>
+      <span className="elapsed" aria-live="off">{elapsed} s</span>
+    </div>
+  )
+}
+
+// Keep the chat stationary as tasks come and go. Extra tasks open over the panel.
 function StatusLine({ activities }: { activities: Activity[] }) {
   const now = use_now(activities.length > 0)
-  if (!activities.length) return <section className="status idle">Idle</section>
+  const overflow = activities.length > 2
   return (
-    <section className="status" aria-live="polite">
-      {activities.map((activity) => (
-        <div key={activity.activity_id} className="activity">
-          <span className="pulse" />
-          <span className="activity_label">{activity.label}</span>
-          <span className="elapsed">{Math.max(0, Math.round((now - activity.started_at) / 1000))} s</span>
-        </div>
-      ))}
+    <section className={activities.length ? "status" : "status idle"} aria-label="Activity" aria-live="polite">
+      {!activities.length && "Idle"}
+      {activities.slice(0, 2).map(activity => <ActivityRow key={activity.activity_id} activity={activity} now={now} />)}
+      {overflow && (
+        <>
+          <button className="more_activity" popoverTarget="all_activity" aria-label="Show all activity">+{activities.length - 2}</button>
+          <div id="all_activity" popover="auto">
+            {activities.map(activity => <ActivityRow key={activity.activity_id} activity={activity} now={now} />)}
+          </div>
+        </>
+      )}
     </section>
   )
 }

@@ -560,10 +560,22 @@ describe("ReaderPool resting after a check", () => {
     expect((await first).status).toBe("challenge")
     feed.wall = false
     vi.setSystemTime(Date.now() + 11 * 60 * 1000)
-    expect(await pool.fill(source(), 10, new Delivered().take, false)).toEqual({ status: "skipped" })
+    expect(await pool.fill(source(), 10, new Delivered().take, false)).toEqual({ status: "skipped", resting: true })
     expect(feed.opens).toBe(1)
     vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)
     expect((await pool.fill(source(), 5, new Delivered().take, false)).status).toBe("read")
+  })
+
+  it("pauses immediately if a session expires between scrolls", async () => {
+    const feed = new FakeFeed()
+    const pool = make_pool(feed)
+    await pool.fill(source(), 5, new Delivered().take, false, true)
+    feed.wall = true
+    const result = await pool.fill(source(), 5, new Delivered().take, true, false)
+    expect(result.status).toBe("challenge")
+    expect(feed.scrolls).toBe(0)
+    expect(pool.open_tabs()).toEqual([])
+    expect(await pool.fill(source(), 5, new Delivered().take, true, false)).toEqual({ status: "skipped", resting: true })
   })
 
   it("ends the rest when you read the source yourself", async () => {
@@ -575,7 +587,9 @@ describe("ReaderPool resting after a check", () => {
     await pass_time(11_000)
     await walled
     feed.wall = false
-    expect((await pool.fill(source(), 5, new Delivered().take, true)).status).toBe("read")
+    expect(await pool.fill(source(), 5, new Delivered().take, true, false)).toEqual({ status: "skipped", resting: true })
+    expect(feed.opens).toBe(1)
+    expect((await pool.fill(source(), 5, new Delivered().take, true, true)).status).toBe("read")
   })
 
   it("rests a watched page that hit a check too", async () => {
