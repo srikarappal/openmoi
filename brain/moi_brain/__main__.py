@@ -47,6 +47,9 @@ def main() -> None:
         threading.Thread(target=end_with_parent, args=(int(parent),), daemon=True).start()
     for env_file in (paths.assets / ".env", paths.home / ".env"):
         load_env_file(env_file)
+    for name in ("OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        if key := os.environ.pop(f"MOI_SETUP_{name}", ""):
+            os.environ[name] = key
     try:
         settings, problems = load_settings(paths), []
     except SettingsFileError as error:

@@ -20,6 +20,6 @@ await build({ ...common, entryPoints: ["src/extension/background.ts"], outfile: 
 await build({ ...common, entryPoints: { content: "src/extension/content.ts", popup: "src/extension/popup.ts" }, outdir: "dist/extension", platform: "browser", format: "iife" })
 for (const file of ["manifest.json", "popup.html"]) cpSync(`extension/${file}`, `dist/extension/${file}`)
 cpSync("src/ui/index.html", "dist/ui/index.html")
-cpSync("src/ui/styles.css", "dist/ui/styles.css")
+for (const file of ["styles.css", "setup.css", "morning.png"]) cpSync(`src/ui/${file}`, `dist/ui/${file}`)
 cpSync("../lenses/tokens.css", "dist/lens_tokens.css")
 cpSync("node_modules/axe-core/axe.min.js", "dist/axe.min.js")

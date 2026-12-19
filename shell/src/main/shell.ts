@@ -1,6 +1,8 @@
 // The window: chrome UI on top and on the right, one content area showing a lens or a web tab.
 import { readFileSync } from "node:fs"
 import path from "node:path"
+import type { SetupRequest } from "../shared/onboarding"
+import { Onboarding } from "./onboarding"
 import { pathToFileURL } from "node:url"
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell as desktop, Tray, type WebContentsView } from "electron"
 import { is_search, is_web_url, site_domain } from "../shared/address"
@@ -119,6 +121,8 @@ export class Shell implements ViewHost {
   private active: ActiveTarget = { kind: "view", view_id: "feed" }
   private activations = 0
   private chat_view_id = "feed"
+  private readonly setup: Onboarding
+  private draft_command?: string
   private view_infos: ViewInfo[] = []
   private notices: Notice[] = []
   private next_notice_id = 1
@@ -145,6 +149,8 @@ export class Shell implements ViewHost {
       navigated: (tab) => this.on_navigated(tab),
     })
     this.electron = new ElectronDriver(this)
+    this.setup = new Onboarding(this.window, brain, this.electron, this.page_preload, () => this.push_state(),
+      (first, view, expand) => this.finish_setup(first, view, expand))
     this.relay = new RelayLink(brain, this.electron, {
       changed: (status, previous) => this.on_relay_changed(status, previous),
       approval_needed: (extension_id) => this.ask_approval(extension_id),
@@ -253,6 +259,7 @@ export class Shell implements ViewHost {
     ipcMain.on("moi:command", (event, command: ShellCommand) => {
       if (this.from_ui(event)) this.run(command).catch((error) => this.notify(String(error)))
     })
+    ipcMain.handle("moi:setup", (event, request: SetupRequest) => this.from_ui(event) ? this.setup.run(request) : { error: "Unavailable" })
     ipcMain.handle("moi:get_state", (event) => (this.from_ui(event) ? this.state() : null))
   }
 
@@ -266,8 +273,21 @@ export class Shell implements ViewHost {
   }
 
   // With a view that has a visit length, openMoi first asks why you are here instead of opening a feed.
-  async start(): Promise<void> {
+  async start(first = false): Promise<void> {
+    if (first) await this.setup.start(true)
     await this.window.loadFile(path.join(this.dist_dir, "ui", "index.html"))
+    if (!first) await this.start_workspace()
+  }
+
+  private async finish_setup(first: boolean, view?: ViewInfo, expand?: "sources" | "watch"): Promise<void> {
+    this.draft_command = expand === "watch" ? "/agent watch " : expand === "sources" ? "/sources " : undefined
+    if (first) await this.start_workspace(view?.view_id)
+    else if (view) await this.on_view_created(view.view_id)
+    else this.activate(this.active)
+    this.draft_command = undefined
+  }
+
+  private async start_workspace(saved_view?: string): Promise<void> {
     this.view_infos = await this.brain.views()
     this.views.name_views(this.view_infos)
     this.background = app.getLoginItemSettings().openAtLogin
@@ -285,12 +305,12 @@ export class Shell implements ViewHost {
       .weekly_mirror()
       .then((mirror) => mirror && this.chat.say(`Your week in openMoi.\n${format_mirror(mirror)}`))
       .catch(ignore)
-    if (this.view_infos.length > 1 && this.scheduler.schedules.some((schedule) => schedule.visit_minutes)) {
+    if (!saved_view && this.view_infos.length > 1 && this.scheduler.schedules.some((schedule) => schedule.visit_minutes)) {
       this.gate = this.choices()
       this.push_state()
       return
     }
-    await this.open_view(this.view_infos[0]?.view_id ?? "feed")
+    await this.open_view(saved_view ?? this.view_infos[0]?.view_id ?? "feed")
   }
 
   show(): void {
@@ -435,6 +455,7 @@ export class Shell implements ViewHost {
     const bounds = this.content_bounds()
     for (const child of this.window.contentView.children) child.setBounds(bounds)
     this.place_readers()
+    this.setup.layout()
   }
 
   private active_tab(): Tab | undefined {
@@ -444,7 +465,7 @@ export class Shell implements ViewHost {
   // A tab in Mine shows its Mine lens; a Chrome page always does; otherwise the page itself. The gate and the stop
   // screen are drawn by the chrome UI, so nothing covers them.
   private active_view(): WebContentsView | undefined {
-    if (this.gate || this.stop) return undefined
+    if (this.setup?.state || this.gate || this.stop) return undefined
     if (this.active.kind === "view") return this.lenses.get(view_lens_key(this.active.view_id))?.view
     if (this.active.kind === "chrome") return this.lenses.get(chrome_mine_key(this.active.page_id))?.view
     const tab = this.active_tab()
@@ -739,7 +760,12 @@ export class Shell implements ViewHost {
   }
 
   private async run(command: ShellCommand): Promise<void> {
+    if (this.setup.state) return
     switch (command.type) {
+      case "setup":
+        await this.setup.start(false)
+        this.activate(this.active)
+        return
       case "open_view":
       case "choose_view":
         this.gate = null
@@ -881,6 +907,8 @@ export class Shell implements ViewHost {
   state(): ShellState {
     const tab = this.active_tab()
     return {
+      setup: this.setup?.state,
+      draft_command: this.draft_command,
       views: this.view_infos,
       tabs: this.tabs.infos(),
       active: this.active,

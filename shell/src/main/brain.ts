@@ -416,16 +416,17 @@ export class BrainProcess {
     private readonly token: string,
     private readonly owns_folder: boolean,
     private readonly python: string | undefined,
+    private readonly credentials: () => Record<string, string>,
   ) {
     this.client = new BrainClient(socket, token)
     this.spawn_failed.catch(ignore)
   }
 
   // With a bundled Python (the packaged app) the brain runs on it from repo_dir/brain; otherwise uv runs it.
-  static async start(repo_dir: string, python?: string): Promise<BrainProcess> {
+  static async start(repo_dir: string, python?: string, credentials: () => Record<string, string> = () => ({})): Promise<BrainProcess> {
     const given = process.env.MOI_BRAIN_SOCKET
     const token = process.env.MOI_TOKEN || randomBytes(16).toString("hex")
-    const brain = new BrainProcess(repo_dir, given || private_socket(), token, !given, python)
+    const brain = new BrainProcess(repo_dir, given || private_socket(), token, !given, python, credentials)
     brain.spawn()
     try {
       await Promise.race([wait_for(() => brain.client.health(), START_TIMEOUT_MS, 200), brain.spawn_failed])
@@ -466,7 +467,7 @@ export class BrainProcess {
       cwd: project,
       detached: true,
       // The brain ends by itself when this app is gone, however it went.
-      env: { ...process.env, ...extra, MOI_TOKEN: this.token, MOI_PARENT_PID: String(process.pid) },
+      env: { ...process.env, ...extra, ...this.credentials(), MOI_TOKEN: this.token, MOI_PARENT_PID: String(process.pid) },
       stdio: ["ignore", "inherit", "inherit"],
     })
     this.child.on("error", (error) => {

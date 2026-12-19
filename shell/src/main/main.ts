@@ -2,6 +2,7 @@
 import path from "node:path"
 import { app, dialog, protocol } from "electron"
 import { BrainProcess } from "./brain"
+import { model_keys } from "./model_keys"
 import { MEDIA_SCHEME } from "./media"
 import { configure_sessions } from "./sessions"
 import { Shell } from "./shell"
@@ -22,9 +23,9 @@ let window_shell: Shell | null = null
 // Started at login, openMoi reads on schedule without putting a window in front of you.
 async function launch(): Promise<void> {
   configure_sessions()
-  brain_process = await BrainProcess.start(REPO_DIR, BUNDLED_PYTHON)
+  brain_process = await BrainProcess.start(REPO_DIR, BUNDLED_PYTHON, model_keys)
   window_shell = new Shell(brain_process.client, DIST_DIR, process.env.MOI_HEADLESS === "1", app.getLoginItemSettings().wasOpenedAtLogin === true)
-  await window_shell.start()
+  await window_shell.start(await brain_process.client.request<boolean>("GET", "/setup"))
 }
 
 function quitting(): void {

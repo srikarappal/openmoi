@@ -56,7 +56,7 @@ GROUP_FIELDS = ("source_id", "author_handle", "topic", "media_kind", "lang")
 RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note"]
 # Rules that only make sense for some items: without a when they are dropped.
 NEEDS_WHEN = ("hide", "boost", "demote", "limit", "pin")
-FIXED_FIELDS = ("source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
+FIXED_FIELDS = ("price_usd", "source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
 JUDGMENT_NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_QUESTION = 200
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\s*([ap])\.?m\b\.?|\b(\d{1,2}):(\d{2})\b|\b(\d{1,2})\s*([ap])\.?m\b\.?|\b(noon|midnight)\b")
@@ -384,6 +384,15 @@ class MatchSpec(BaseModel):
     lead: str | None = Field(default=None, max_length=200)
     target: str | None = Field(default=None, max_length=200)
     summary: str = Field(default="", max_length=300)
+
+
+def quick_filter(text: str) -> Rule | None:
+    """Simple filters offered during setup work without sending content to a model."""
+    if found := re.fullmatch(r'Hide items containing "(.+)"', text):
+        return Rule(do="hide", when=Condition(field="text", op="contains", value=found.group(1)))
+    if found := re.fullmatch(r'Hide USD prices above \$([0-9]+(?:\.[0-9]+)?)', text):
+        return Rule(do="hide", when=Condition(field="price_usd", op="gt", value=found.group(1)))
+    return None
 
 
 class CompiledView(BaseModel):
@@ -784,8 +793,14 @@ class Compiler:
 
     def compile_rules(self, rules_text: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
         likes, dislikes = self.memory.likes(), self.memory.dislikes()
-        if not (bullets(rules_text) or bullets(likes) or bullets(dislikes)):
-            return [], [], ""
+        if not (bullets(likes) or bullets(dislikes)):
+            lines = bullets(rules_text)
+            if not lines:
+                return [], [], ""
+            if len(lines) == 1:
+                rule = quick_filter(lines[0])
+                if rule:
+                    return [rule], [], lines[0]
         prompt = rules_prompt(rules_text, likes, dislikes, source_ids(sources))
         draft = self.gateway.complete_json("fast", "compile_rules", prompt, True, RulesDraft)
         rules, judgments = usable_rules(draft.rules, draft.judgments)

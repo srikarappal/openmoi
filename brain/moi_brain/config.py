@@ -43,6 +43,7 @@ class Provider(BaseModel):
 
 # The fast slot answers short JSON tasks, so reasoning stays off there; the smart slot writes code and reasons.
 PROVIDERS = {
+    "openai": Provider(base_url="https://api.openai.com/v1", api_key_env="OPENAI_API_KEY"),
     "ollama": Provider(base_url="http://127.0.0.1:11434/v1"),
     "openrouter": Provider(
         base_url="https://openrouter.ai/api/v1",
@@ -93,7 +94,7 @@ class ModelChange(BaseModel):
     """What /model asks for: a provider and model for one or both slots, or the privacy switch."""
 
     slot: Literal["fast", "smart", "both"] = "both"
-    provider: Literal["openrouter", "ollama"] | None = None
+    provider: Literal["openrouter", "ollama", "openai"] | None = None
     model: str | None = Field(default=None, min_length=1, max_length=200)
     allow_content_to_hosted: bool | None = None
     # local, hybrid (with the cloud features named) or cloud.
@@ -322,6 +323,7 @@ def ensure_home(paths: Paths) -> None:
         directory.mkdir(parents=True, exist_ok=True)
     os.chmod(paths.home, 0o700)
     if not any(paths.views.glob("*.md")):
+        write_atomic(paths.state / "welcome", "pending")
         copy_missing(paths.templates / "views", paths.views)
     copy_missing(paths.templates / "memory", paths.memory)
 

@@ -9,6 +9,7 @@ from moi_brain.compile import AllOf, AnyOf, Condition, NotOf, Rule, When
 from moi_brain.items import JUDGED_PREFIX, Item, ViewItem, site_host, source_matches
 from moi_brain.mashups import MAX_RELATED, as_related, site_of
 from moi_brain.ranker import Ranker, features, recency
+from moi_brain.shop import parse_price
 from moi_brain.stories import UPDATE_KEY, story_key
 
 PAGE_SIZE = 30
@@ -105,6 +106,10 @@ def condition_holds(condition: Condition, item: Item, now: datetime, circles: Ci
     wanted = wanted_values(condition)
     if condition.field == "author_in":
         return bool(circles.groups(item) & set(wanted))
+    if condition.field == "price_usd":
+        written = item.extra.get("price_text", "").strip()
+        price = parse_price("$" + written[3:].strip() if written.startswith("USD") else written)
+        return bool(wanted and price and price.symbol == "$" and compare_number(price.amount, condition.op, wanted[0]))
     if condition.field == "age_hours":
         return bool(wanted) and compare_number(age_hours(item, now), condition.op, wanted[0])
     if (condition.field.startswith(JUDGED_PREFIX) or condition.field in EXTRA_FIELDS) and condition.op in ("gt", "lt"):

@@ -76,7 +76,7 @@ def test_slot_extras_go_into_the_request(tmp_path, monkeypatch):
 
 
 def test_providers_are_known():
-    assert set(PROVIDERS) == {"ollama", "openrouter"}
+    assert set(PROVIDERS) == {"ollama", "openrouter", "openai"}
 
 
 def test_model_endpoint_changes_and_saves_settings(client, paths, brain):

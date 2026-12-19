@@ -20,7 +20,8 @@ from moi_brain.config import Paths
 
 CONFIRM = "delete everything"
 KEPT = "exports"
-SECRETS = (".env", ".moi/relay_trusted.json", ".moi/google_tokens.json")
+SECRETS = (".env", ".moi/relay_trusted.json", ".moi/google_tokens.json", ".moi/openai.key", ".moi/openrouter.key",
+           ".moi/openai.key.tmp", ".moi/openrouter.key.tmp")
 # Left in the openMoi folder by a brain asked to delete everything; the next brain to start does it.
 WIPE_MARK = ".delete_everything"
 

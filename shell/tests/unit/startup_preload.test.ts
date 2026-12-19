@@ -11,6 +11,7 @@ const started = { sessions: 0, shells: [] as FakeShell[], stops: 0, fail: null a
 class FakeShell {
   quitting = false
   shows = 0
+  first = false
 
   constructor(
     _brain: unknown,
@@ -21,14 +22,16 @@ class FakeShell {
     started.shells.push(this)
   }
 
-  async start(): Promise<void> {}
+  async start(first: boolean): Promise<void> {
+    this.first = first
+  }
 
   show(): void {
     this.shows += 1
   }
 }
 
-const brain_process = { client: { base_url: "http://127.0.0.1:1" }, stop: () => (started.stops += 1) }
+const brain_process = { client: { request: async (method: string, route: string) => method === "GET" && route === "/setup" }, stop: () => (started.stops += 1) }
 
 vi.mock("../../src/main/sessions", () => ({ configure_sessions: () => (started.sessions += 1) }))
 vi.mock("../../src/main/shell", () => ({ Shell: FakeShell }))
@@ -71,6 +74,7 @@ describe("main", () => {
     expect(privileged_schemes).toEqual([{ scheme: "moi-media", privileges: { standard: true, secure: true, stream: true } }])
     expect(started.shells).toHaveLength(1)
     expect(started.shells[0].headless).toBe(true)
+    expect(started.shells[0].first).toBe(true)
     expect(started.shells[0].start_hidden).toBe(false)
     app.emit("activate")
     expect(started.shells[0].shows).toBe(1)

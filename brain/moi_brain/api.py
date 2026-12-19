@@ -28,6 +28,7 @@ from moi_brain.lens_gen import LensVerdict
 from moi_brain.items import Event, Item, ViewItem
 from moi_brain.llm import LlmError, PrivacyBlocked
 from moi_brain.rank import PAGE_SIZE
+from moi_brain.onboarding import Connection, Filter, Onboarding, Preview, SaveView, Source, connect, reading_mode
 from moi_brain.relay import CALL_TIMEOUT_SECONDS, RelayError
 
 router = APIRouter()
@@ -210,6 +211,44 @@ BOOT = uuid.uuid4().hex
 @router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "boot": BOOT}
+
+
+@router.get("/setup")
+def setup_status(request: Request) -> bool:
+    return request.app.state.setup.marker.exists()
+
+
+@router.post("/setup/model")
+def setup_model(body: Connection, brain: BrainDep) -> ModelInfo:
+    return connect(brain, body)
+
+
+@router.post("/setup/mode")
+def setup_mode(body: Source, brain: BrainDep) -> str:
+    return reading_mode(brain, body.url)
+
+
+@router.post("/setup/source")
+def setup_source(body: Source, request: Request) -> Preview:
+    return request.app.state.setup.read(body)
+
+
+@router.post("/setup/filter")
+def setup_filter(body: Filter, request: Request) -> Preview:
+    return request.app.state.setup.filter(body)
+
+
+@router.post("/setup/save")
+def setup_save(body: SaveView, request: Request) -> ViewInfo:
+    return request.app.state.setup.save(body)
+
+
+@router.post("/setup/close")
+def setup_close(request: Request) -> None:
+    setup = request.app.state.setup
+    with setup.lock:
+        setup.draft = None
+        setup.marker.unlink(missing_ok=True)
 
 
 @router.get("/views")
@@ -678,6 +717,7 @@ def create_app(brain: Brain, token: str, allowed_hosts: set[str] | None = None) 
         raise ValueError("the brain needs a token; the shell sets MOI_TOKEN")
     app = FastAPI(title="moi_brain", dependencies=[Depends(check_token)])
     app.state.brain = brain
+    app.state.setup = Onboarding(brain)
     app.state.token = token
     app.state.allowed_hosts = allowed_hosts
     app.include_router(router)

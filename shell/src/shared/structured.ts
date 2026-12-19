@@ -101,6 +101,7 @@ function record_of(node: Node, page_url: string, top_level: boolean): RawRecord 
   if (!url || !title) return null
   const offers = (Array.isArray(inner.offers) ? inner.offers[0] : inner.offers) as Node | undefined
   const rating = inner.aggregateRating as Node | undefined
+  const weight = inner.weight
   const record: RawRecord = { native_id: url, url, title }
   const fields: Array<[string, string]> = [
     ["text", text_of(inner.description)],
@@ -108,6 +109,7 @@ function record_of(node: Node, page_url: string, top_level: boolean): RawRecord 
     ["author_name", text_of(inner.author)],
     ["published_at", text_of(inner.datePublished ?? inner.uploadDate ?? inner.startDate)],
     ["extra.price_text", offers ? `${text_of(offers.priceCurrency)} ${text_of(offers.price)}`.trim() : ""],
+    ["extra.weight_text", is_node(weight) ? [text_of(weight.value), text_of(weight.unitText ?? weight.unitCode)].join(" ").trim() : text_of(weight)],
     ["extra.rating_text", rating ? `${text_of(rating.ratingValue)} out of ${text_of(rating.bestRating) || "5"}` : ""],
   ]
   for (const [key, value] of fields) if (value) record[key] = value

@@ -1,10 +1,13 @@
 // The chrome UI: view and web tabs, the address bar and the side panel.
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from "react"
+import type { SetupReply, SetupRequest } from "../shared/onboarding"
+import { Setup } from "./setup"
 import { createRoot } from "react-dom/client"
 import { linked_parts, matching_commands } from "../shared/commands"
 import type { ActionDecision, Activity, AgentRun, ChatEntry, GateChoice, OmniHit, ShellCommand, ShellState, StopScreen } from "../shared/types"
 
 interface ShellBridge {
+  setup(request: SetupRequest): Promise<SetupReply>
   command(command: ShellCommand): void
   get_state(): Promise<ShellState>
   on_state(listener: (state: ShellState) => void): void
@@ -54,6 +57,7 @@ function TopBar({ state }: { state: ShellState }) {
             {view.title}
           </button>
         ))}
+        <button className="tab add_view" title="Set up a view" aria-label="Set up a view" onClick={() => send({ type: "setup" })}>+</button>
         {state.tabs.length + state.chrome_pages.length > 0 && <span className="divider" />}
         {state.tabs.map((tab) => (
           <span key={tab.tab_id} className={state.active.kind === "tab" && state.active.tab_id === tab.tab_id ? "tab web active" : "tab web"}>
@@ -306,7 +310,7 @@ function dropped(event: DragEvent): { file: File; type: "import_view" | "import_
 }
 
 function Chat({ state }: { state: ShellState }) {
-  const [text, set_text] = useState("")
+  const [text, set_text] = useState(state.draft_command ?? "")
   const [dragging, set_dragging] = useState(false)
   const messages = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -536,6 +540,7 @@ function App() {
     window.shell.get_state().then(set_state)
   }, [])
   if (!state) return <div className="loading">Starting openMoi</div>
+  if (state.setup) return <Setup state={state.setup} />
   return (
     <>
       <TopBar state={state} />

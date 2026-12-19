@@ -1,5 +1,7 @@
 // Shapes shared by the main process, preloads and the chrome UI. They mirror the brain's pydantic models.
 
+import type { SetupState } from "./onboarding"
+
 export type ItemKind = "post" | "article" | "video" | "product" | "link"
 
 export interface Item {
@@ -468,7 +470,7 @@ export type CloudFeature = "summaries" | "agents" | "answers" | "tagging" | "edi
 
 export interface ModelChange {
   slot?: "fast" | "smart" | "both"
-  provider?: "openrouter" | "ollama"
+  provider?: "openrouter" | "ollama" | "openai"
   model?: string
   allow_content_to_hosted?: boolean
   privacy_mode?: PrivacyMode
@@ -565,6 +567,8 @@ export interface Activity {
 }
 
 export interface ShellState {
+  setup?: SetupState
+  draft_command?: string
   views: ViewInfo[]
   tabs: TabInfo[]
   active: ActiveTarget
@@ -585,6 +589,7 @@ export interface ShellState {
 }
 
 export type ShellCommand =
+  | { type: "setup" }
   | { type: "open_view"; view_id: string }
   | { type: "open_tab"; url: string }
   | { type: "open_link"; url: string }

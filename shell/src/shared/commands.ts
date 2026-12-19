@@ -15,7 +15,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/time", usage: "/time <when this view comes out>", summary: "editions and how long a visit lasts" },
   { name: "/memory", usage: "/memory <what to remember or forget>", summary: "facts, likes, dislikes and people, for every view" },
   { name: "/newview", usage: "/newview <name> [what it should be]", summary: "create views/<name>.md as a new tab" },
-  { name: "/model", usage: "/model [fast|smart|both] [ollama|openrouter] <model>  or  /model privacy local|hybrid|cloud [summaries agents answers tagging edits]", summary: "show or change models and what hosted models may see" },
+  { name: "/model", usage: "/model [fast|smart|both] [ollama|openrouter|openai] <model>  or  /model privacy local|hybrid|cloud [summaries agents answers tagging edits]", summary: "show or change models and what hosted models may see" },
   { name: "/settings", usage: "/settings [open]", summary: "show this view's settings, memory and models; open the folder" },
   { name: "/background", usage: "/background on|off", summary: "keep reading on schedule with the window closed, and start at login" },
   { name: "/mirror", usage: "/mirror [days]", summary: "what each source showed you and how much passed your rules" },
@@ -38,7 +38,7 @@ export const COMMANDS: CommandHelp[] = [
 const SCOPES: Record<string, EditScope> = { "/memory": "memory", "/feed": "rules", "/sources": "sources", "/layout": "layout", "/time": "time" }
 const VIEW_NAME = /^[a-z0-9_]{1,40}$/i
 const SLOTS = new Set(["fast", "smart", "both"])
-const PROVIDERS = new Set(["ollama", "openrouter"])
+const PROVIDERS = new Set(["ollama", "openrouter", "openai"])
 
 export type ChatCommand =
   | { kind: "edit"; scope: EditScope; text: string }

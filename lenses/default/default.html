@@ -160,7 +160,8 @@
     if (item.title) body.append(element("div", "title", item.title))
     if (item.text && item.text !== item.title && !(view_item.summary_only && item.extra.summary)) body.append(element("div", "text", item.text))
     body.append(...summary_parts(item, view_item.summary_only))
-    const details = [item.extra.when, item.extra.location, item.extra.price_text, item.extra.rating_text, item.extra.site].filter(Boolean).join(" · ")
+    const weight = document.body.hasAttribute("data-weight") ? item.extra.weight_text : ""
+    const details = [item.extra.when, item.extra.location, item.extra.price_text, weight, item.extra.rating_text, item.extra.site].filter(Boolean).join(" · ")
     if (details) body.append(element("div", "details", details))
     if (item.extra.price_note) body.append(element("div", "price_note", item.extra.price_note))
     if ((view_item.mentions || []).length) body.append(mention_row(item, view_item.mentions))
@@ -405,6 +406,7 @@
   }
 
   function is_grid(items) {
+    if (document.body.dataset.layout) return document.body.dataset.layout === "grid"
     return items.length > 0 && items.every((view_item) => ["product", "link"].includes(view_item.item.kind))
   }
 
