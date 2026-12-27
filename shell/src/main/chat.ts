@@ -17,6 +17,8 @@ export interface ChatHooks {
   model_changed(): void
   // macOS let openMoi read an app: the view you are on reads again.
   app_allowed(): Promise<void>
+  // The view in another form ("a two minute video"): made in the background, shown when it is ready.
+  make_as(view_id: string, words: string): void
   // Everything was deleted: forget openMoi's web sessions, and start again once a new brain (not the one that
   // deleted, given by its boot) answers.
   everything_deleted(boot: string): Promise<void>
@@ -159,7 +161,7 @@ export class ChatController {
         if (!command.capability) {
           const access = await this.brain.apps()
           const lines = Object.entries(access.status).map(([app, status]) => `${app}: ${status.replaceAll("_", " ")}`)
-          this.say(lines.length ? `What openMoi may read on this Mac: ${lines.join(", ")}. Say /allow calendar, mail, notes or files to ask for one.` : `Apps on this Mac are out of reach: ${access.message}`)
+          this.say(lines.length ? `What openMoi may read on this Mac: ${lines.join(", ")}. Say /allow calendar, mail, inbox, notes or files to ask for one.` : `Apps on this Mac are out of reach: ${access.message}`)
           return
         }
         const capability = command.capability
@@ -168,6 +170,9 @@ export class ChatController {
         if (access.status[capability] === "allowed") await this.hooks.app_allowed()
         return
       }
+      case "as":
+        this.hooks.make_as(view_id, command.words)
+        return
       case "backup": {
         const { path } = await this.hooks.track("Saving everything", () => this.brain.export_everything())
         this.hooks.show_file(path)

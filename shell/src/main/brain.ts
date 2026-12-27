@@ -7,42 +7,46 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { wait_for } from "../shared/timing"
 import type {
-  BrainEvent,
-  EditScope,
-  ExtractorSpec,
-  IngestResult,
-  Item,
-  LensKind,
-  ModelChange,
-  ModelInfo,
-  Overview,
-  PageSource,
-  Proposal,
-  RawRecord,
-  RelayPoll,
-  ViewInfo,
-  ViewPage,
-  ViewSchedule,
-  Mirror,
-  MomentKind,
-  WatchReport,
-  ContentWanted,
-  HealthVerdict,
-  RunReport,
-  SearchHit,
-  CollectionInfo,
-  Answer,
-  AppAccess,
-  LookupStart,
-  PeopleReply,
-  ShopStart,
   ActionDecision,
   AgentKind,
   AgentRun,
+  Answer,
+  AppAccess,
+  BrainEvent,
+  CollectionInfo,
+  ContentWanted,
+  EditScope,
+  ExtractorSpec,
+  HealthVerdict,
+  IngestResult,
+  Item,
+  LensKind,
   LensVerdict,
+  LookupStart,
+  Mirror,
+  ModelChange,
+  ModelInfo,
+  MomentKind,
+  Overview,
+  PageSource,
+  PeopleReply,
+  Proposal,
+  RawRecord,
+  RelayPoll,
+  Rendition,
+  RunReport,
+  SearchHit,
+  ShopStart,
+  ViewInfo,
+  ViewPage,
+  ViewSchedule,
+  WatchReport,
 } from "../shared/types"
 
 const START_TIMEOUT_MS = 60_000
+// One step of making a form can be a slow model call or a film being put together; an install can take a while.
+const RENDITION_STEP_MS = 12 * 60_000
+const TOOL_INSTALL_MS = 35 * 60_000
 // The host every request names: the brain turns away any other, as it does on a port.
 const SOCKET_HOST = "moi.brain"
 // A brain that stops answering its health check this many times in a row is stopped, and restarts.
@@ -139,6 +143,25 @@ export class BrainClient {
       .finally(() => this.changes.delete(key))
     this.changes.set(key, waiting)
     return waiting
+  }
+
+  // A view asked for in another form ("a two minute video"): the answer names the first step, or the missing tool.
+  start_rendition(view_id: string, words: string, item_ids: string[] = []): Promise<Rendition> {
+    return this.request("POST", "/rendition", { view_id, words, item_ids })
+  }
+
+  // The next step: the brain's own (a model call, the voice, the film), or what the lens engine drew for its step.
+  rendition_step(rendition_id: string, drawn: string[] = []): Promise<Rendition> {
+    return this.request("POST", `/rendition/${encodeURIComponent(rendition_id)}/step`, { drawn }, RENDITION_STEP_MS)
+  }
+
+  renditions(view_id: string): Promise<Rendition[]> {
+    return this.request("GET", `/renditions?view_id=${encodeURIComponent(view_id)}`)
+  }
+
+  // Installs one tool the brain declares, after you said yes to the prompt that named it.
+  install_tool(name: string): Promise<{ installed: boolean; message: string }> {
+    return this.request("POST", "/tools/install", { name }, TOOL_INSTALL_MS)
   }
 
   // notes: items just opened that a note rule covers.
@@ -270,7 +293,7 @@ export class BrainClient {
     return this.request("GET", "/apps")
   }
 
-  allow_app(capability: "calendar" | "mail" | "notes" | "files"): Promise<AppAccess> {
+  allow_app(capability: "calendar" | "mail" | "notes" | "files" | "inbox"): Promise<AppAccess> {
     return this.request("POST", "/apps/allow", { capability })
   }
 

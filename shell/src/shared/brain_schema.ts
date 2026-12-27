@@ -90,6 +90,13 @@ export interface CollectionInfo {
   views: Array<string>
 }
 
+export interface Drawing {
+  lens: string
+  width: number
+  height: number
+  scenes: Array<SceneCard>
+}
+
 export interface Item {
   item_id: string
   source_id: string
@@ -158,6 +165,52 @@ export interface Related {
   label: string
 }
 
+export interface Rendition {
+  rendition_id: string
+  view_id: string
+  title: string
+  form: string
+  label: string
+  words: string
+  status: "working" | "ready" | "failed"
+  step: string | null
+  where: "brain" | "shell" | null
+  doing: string
+  script: Script | null
+  drawing: Drawing | null
+  file: string
+  media_type: string
+  seconds: number
+  made_at: string
+  made_from: string
+  reused: boolean
+  problem: string
+  missing: ToolNeed | null
+}
+
+export interface Scene {
+  heading: string
+  narration: string
+  points: Array<string>
+  items: Array<number>
+  item_ids: Array<string>
+}
+
+export interface SceneCard {
+  index: number
+  total: number
+  view: string
+  heading: string
+  points: Array<string>
+  items: Array<ViewItem>
+  file: string
+}
+
+export interface Script {
+  title: string
+  scenes: Array<Scene>
+}
+
 export interface SearchHit {
   item: Item
   score: number
@@ -174,6 +227,13 @@ export interface ShortlistEntry {
   title: string
   url: string
   why: string
+}
+
+export interface ToolNeed {
+  name: string
+  what_for: string
+  install: string
+  can_install: boolean
 }
 
 export interface TraceEntry {
@@ -208,6 +268,7 @@ export interface ViewPage {
   version: string
   layout_hash: string
   lens_stale: boolean
+  form: string
   keep_rate: Record<string, number>
   reading: boolean
   edition: string | null

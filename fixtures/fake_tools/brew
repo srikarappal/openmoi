@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""A stand in for Homebrew in tests: "install ffmpeg" puts the fake ffmpeg where MOI_FAKE_BREW_TARGET says."""
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+
+def main() -> None:
+    if sys.argv[1:] != ["install", "ffmpeg"]:
+        sys.exit(f"unknown: {' '.join(sys.argv[1:])}")
+    target = Path(os.environ["MOI_FAKE_BREW_TARGET"])
+    shutil.copy(Path(__file__).with_name("ffmpeg"), target)
+    target.chmod(0o755)
+
+
+if __name__ == "__main__":
+    main()

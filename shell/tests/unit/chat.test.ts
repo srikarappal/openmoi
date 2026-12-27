@@ -34,6 +34,7 @@ function make_chat(brain: Partial<BrainClient>) {
     view_created: vi.fn(async () => {}),
     shopping: vi.fn(async () => {}),
     app_allowed: vi.fn(async () => {}),
+    make_as: vi.fn(),
     everything_deleted: vi.fn(async () => {}),
     model_changed: vi.fn(),
     open_folder: vi.fn(),
@@ -415,7 +416,7 @@ describe("ChatController apps", () => {
     const allow_app = vi.fn(async () => ({ status: { calendar: "allowed" }, message: "openMoi can read calendar now, to show today's meetings." }))
     const { chat, labels, hooks } = make_chat({ apps, allow_app } as unknown as Partial<BrainClient>)
     await chat.send("/allow")
-    expect(last_reply(chat)).toBe("What openMoi may read on this Mac: calendar: not asked, mail: allowed. Say /allow calendar, mail, notes or files to ask for one.")
+    expect(last_reply(chat)).toBe("What openMoi may read on this Mac: calendar: not asked, mail: allowed. Say /allow calendar, mail, inbox, notes or files to ask for one.")
     await chat.send("/allow calendar")
     expect(allow_app).toHaveBeenCalledWith("calendar")
     expect(labels).toContain("Asking macOS about calendar")

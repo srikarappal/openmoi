@@ -17,4 +17,5 @@ export const replies_fit: Array<true> = [
   true as Fits<Sent.ShopStart, Read.ShopStart>,
   true as Fits<Sent.CollectionInfo, Read.CollectionInfo>,
   true as Fits<Sent.SearchHit, Read.SearchHit>,
+  true as Fits<Sent.Rendition, Read.Rendition>,
 ]

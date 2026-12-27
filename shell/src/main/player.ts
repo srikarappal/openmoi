@@ -3,8 +3,10 @@
 // and anything the embed tries to open goes where originals open.
 import { WebContentsView } from "electron"
 import { youtube_video_id } from "../shared/address"
-import type { Item, PlayerInfo } from "../shared/types"
+import { rendition_title } from "../shared/stage_doc"
+import type { Item, PlayerInfo, Rendition } from "../shared/types"
 import { ignore_navigation_error, type ViewHost } from "./host"
+import { stage } from "./stage"
 
 import { PLAYER_PARTITION } from "./sessions"
 
@@ -35,12 +37,27 @@ export class Player {
   play(item: Item): boolean {
     const video_id = youtube_video_id(item.url)
     if (!video_id) return false
+    const origin = new URL(this.embed_base).origin
+    const contents = this.open({ item_id: item.item_id, title: item.title || item.text || "Video", url: item.url }, (url) => new URL(url).origin === origin)
+    contents.loadURL(embed_url(video_id, this.embed_base), { httpReferrer: EMBED_REFERRER }).catch(ignore_navigation_error)
+    return true
+  }
+
+  // The stage: something openMoi made from a view (a digest, audio, a video, a poster), shown from its own file. The
+  // page is the host's; it goes nowhere and opens nothing.
+  show(rendition: Rendition): void {
+    const address = stage(rendition)
+    const contents = this.open({ item_id: rendition.rendition_id, title: rendition_title(rendition), url: "", file: rendition.file }, (url) => url === address)
+    contents.loadURL(address).catch(ignore_navigation_error)
+  }
+
+  // A view the host owns, above the lens; it may go only where stays allows, anything else opens as an original.
+  private open(playing: PlayerInfo, stays: (url: string) => boolean): Electron.WebContents {
     this.close()
     const view = new WebContentsView({ webPreferences: { partition: PLAYER_PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true } })
     const contents = view.webContents
-    const origin = new URL(this.embed_base).origin
     contents.on("will-navigate", (event, url) => {
-      if (new URL(url).origin === origin) return
+      if (stays(url)) return
       event.preventDefault()
       this.hooks.open_original(url)
     })
@@ -57,10 +74,9 @@ export class Player {
     this.host.attach(view)
     view.setVisible(true)
     this.view = view
-    this.playing = { item_id: item.item_id, title: item.title || item.text || "Video", url: item.url }
-    contents.loadURL(embed_url(video_id, this.embed_base), { httpReferrer: EMBED_REFERRER }).catch(ignore_navigation_error)
+    this.playing = playing
     this.hooks.changed()
-    return true
+    return contents
   }
 
   // Brings the player back above whatever was just put in front of it.

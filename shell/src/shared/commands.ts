@@ -30,7 +30,8 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/people", usage: "/people", summary: "accounts on different sites that look like one person, to link in people.md" },
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
-  { name: "/allow", usage: "/allow [calendar|mail|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/as", usage: "/as <a digest | audio | a video | a poster> [how long, for whom]", summary: "this view in another form, made from what it shows now: to read, hear or watch" },
   { name: "/google", usage: "/google [connect]", summary: "sign in to Google in your browser so YouTube subscriptions come from your account" },
   { name: "/help", usage: "/help", summary: "list the commands" },
 ]
@@ -59,14 +60,15 @@ export type ChatCommand =
   | { kind: "backup" }
   | { kind: "delete_everything"; confirmed: boolean }
   | { kind: "allow"; capability: AppCapability | null }
+  | { kind: "as"; words: string }
   | { kind: "google"; connect: boolean }
   | { kind: "help" }
   | { kind: "error"; message: string }
 
-export type AppCapability = "calendar" | "mail" | "notes" | "files"
+export type AppCapability = "calendar" | "mail" | "notes" | "files" | "inbox"
 
 function is_capability(word: string): word is AppCapability {
-  return word === "calendar" || word === "mail" || word === "notes" || word === "files"
+  return word === "calendar" || word === "mail" || word === "notes" || word === "files" || word === "inbox"
 }
 
 function usage_error(name: string): ChatCommand {
@@ -151,6 +153,7 @@ export function parse_chat(input: string): ChatCommand {
     const capability = words[0].toLowerCase()
     return words.length === 1 && is_capability(capability) ? { kind: "allow", capability } : usage_error(command)
   }
+  if (command === "/as") return words.length ? { kind: "as", words: words.join(" ").slice(0, 300) } : usage_error(command)
   if (command === "/google") return words.length === 0 || (words.length === 1 && words[0] === "connect") ? { kind: "google", connect: words[0] === "connect" } : usage_error(command)
   if (command === "/help") return { kind: "help" }
   return { kind: "error", message: `Unknown command ${name}. Type /help for the list.` }

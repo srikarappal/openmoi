@@ -16,7 +16,7 @@ from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, Cont
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
-from moi_brain.compile import BadInput, ViewInfo
+from moi_brain.compile import BadInput, ViewInfo, check_view_id
 from moi_brain.config import ModelChange, ModelInfo
 from moi_brain.edits import EditScope, Proposal, StaleProposal
 from moi_brain.extractors import ExtractorSpec
@@ -29,7 +29,10 @@ from moi_brain.items import Event, Item, ViewItem
 from moi_brain.llm import LlmError, PrivacyBlocked
 from moi_brain.rank import PAGE_SIZE
 from moi_brain.onboarding import Connection, Filter, Onboarding, Preview, SaveView, Source, connect, reading_mode
+from moi_brain.forms import MAX_SCENES
 from moi_brain.relay import CALL_TIMEOUT_SECONDS, RelayError
+from moi_brain.renditions import Rendition
+from moi_brain.tools import TOOLS, ToolError, install
 
 router = APIRouter()
 LensKind = Literal["feed", "article", "listing"]
@@ -504,6 +507,27 @@ class AllowRequest(BaseModel):
     capability: Capability
 
 
+class RenditionRequest(BaseModel):
+    view_id: str
+    # The form in plain words: "a two minute video", "read it to me", "a digest".
+    words: str = Field(min_length=1, max_length=300)
+    item_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class RenditionStep(BaseModel):
+    # The pictures the lens engine drew for its step, by file name.
+    drawn: list[str] = Field(default_factory=list, max_length=MAX_SCENES)
+
+
+class ToolInstall(BaseModel):
+    name: Literal[tuple(TOOLS)]  # type: ignore[valid-type]
+
+
+class ToolInstalled(BaseModel):
+    installed: bool
+    message: str
+
+
 @router.get("/apps")
 def apps(brain: BrainDep) -> AppAccess:
     return brain.app_access()
@@ -512,6 +536,30 @@ def apps(brain: BrainDep) -> AppAccess:
 @router.post("/apps/allow")
 def allow_app(body: AllowRequest, brain: BrainDep) -> AppAccess:
     return brain.allow_app(body.capability)
+
+
+@router.post("/rendition")
+def start_rendition(body: RenditionRequest, brain: BrainDep) -> Rendition:
+    return brain.renditions.start(check_view_id(body.view_id), body.words, body.item_ids)
+
+
+@router.post("/rendition/{rendition_id}/step")
+def rendition_step(rendition_id: str, body: RenditionStep, brain: BrainDep) -> Rendition:
+    return brain.renditions.step(rendition_id, body.drawn)
+
+
+@router.get("/renditions")
+def renditions(brain: BrainDep, view_id: str | None = None) -> list[Rendition]:
+    return brain.renditions.listed(check_view_id(view_id) if view_id else None)
+
+
+@router.post("/tools/install")
+def install_tool(body: ToolInstall) -> ToolInstalled:
+    """Installs one declared tool with its own declared command: asked for by you, from the prompt that named it."""
+    try:
+        return ToolInstalled(installed=True, message=install(body.name))
+    except ToolError as error:
+        return ToolInstalled(installed=False, message=str(error))
 
 
 @router.post("/people/suggest")

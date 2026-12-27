@@ -127,6 +127,7 @@ function run(argv) {
     const received = message.dateReceived()
     if (received < since) continue
     const subject = message.subject() || ""
+    // inbox: every message; openMoi keeps those that are neither a newsletter nor an order.
     if (args.mode === "orders" && !orders.test(subject)) continue
     const headers = (message.allHeaders() || "").toLowerCase()
     if (args.mode === "newsletters" && headers.indexOf("list-unsubscribe:") < 0) continue
@@ -197,8 +198,8 @@ func mail_messages(_ args: [String: Any]) throws -> Any {
     let since = try parse_date(args["since"], "since")
     let limit = limit_of(args, 50)
     let mode = (args["mode"] as? String) ?? "newsletters"
-    guard mode == "newsletters" || mode == "orders" else {
-        throw HelperError(kind: "bad_input", message: "mode must be newsletters or orders")
+    guard mode == "newsletters" || mode == "orders" || mode == "inbox" else {
+        throw HelperError(kind: "bad_input", message: "mode must be newsletters, orders or inbox")
     }
     let orders = (args["orders"] as? String) ?? "order"
     return try run_jxa(MAIL_SCRIPT, ["since": iso(since), "limit": limit, "scan": 2000, "body": MAX_BODY, "mode": mode, "orders": orders])

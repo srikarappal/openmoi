@@ -37,10 +37,12 @@ from moi_brain.extractor_gen import generate_spec
 from moi_brain.exports import SOURCE_IDS, read_export
 from moi_brain.extractors import ExtractorSpec, ExtractorStore, page_domain, path_pattern_for
 from moi_brain.files import read_json, read_text, write_atomic
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, Script, script_messages
 from moi_brain.google import GoogleAccount, GoogleError
 from moi_brain.health import HealthBook, OracleReply, RunReport, Verdict, oracle_prompt
 from moi_brain.feeds import YOUTUBE_BASE, FeedError, FeedFetcher, read_takeout
 from moi_brain.journal import matching_lines, roll_up
+from moi_brain.renditions import Rendition, Renditions
 from moi_brain.items import (
     HANDLE,
     Event,
@@ -262,6 +264,8 @@ class ViewPage(BaseModel):
     version: str
     layout_hash: str
     lens_stale: bool = False
+    # The words of the view's Form section when it names a form openMoi makes ("A two minute video"); else empty.
+    form: str = ""
     # Per source, the share of its items your rules let through, so the shell reads enough ahead.
     keep_rate: dict[str, float] = Field(default_factory=dict)
     # Feeds still being fetched for this view, apart from tagging.
@@ -430,6 +434,7 @@ class Brain:
         self.close_waiting_plan_actions("openMoi restarted before you confirmed")
         self.ranker = Ranker(paths.ranker)
         self.lenses = LensStore(paths.default_lens, paths.lenses)
+        self.renditions = Renditions(paths, self.script_items, self.write_script, self.clock)
         self.relay_changes = Changes()
         self.relay = RelayHub(paths.relay_trust, self.queue_relay_event, self.relay_config, self.relay_changes.publish)
         self.relay_events: deque[MineRequest] = deque(maxlen=MAX_RELAY_EVENTS)
@@ -535,6 +540,8 @@ class Brain:
         moved or deleted one leaves the views reading it. Files are read only once you allowed them."""
         if ref.app == "files" and not self.files_allowed():
             raise AppError("permission", "Files are not allowed yet")
+        if ref.app == "mail" and ref.what == "inbox" and not self.inbox_allowed():
+            raise AppError("permission", "Your inbox is not allowed yet")
         records = read_app(self.mac, ref, self.clock())
         if ref.app == "calendar":
             with self.lock:
@@ -553,12 +560,18 @@ class Brain:
     def files_allowed(self) -> bool:
         return bool(read_json(self.paths.state / "apps.json", {}).get("files"))
 
+    def inbox_allowed(self) -> bool:
+        """The mail written to you is read only once you said /allow inbox, whatever macOS already lets Mail show."""
+        return bool(read_json(self.paths.state / "apps.json", {}).get("inbox"))
+
     def app_access(self) -> AppAccess:
         files = "allowed" if self.files_allowed() else "not_asked"
         try:
-            return AppAccess(status={**self.mac.status(), "files": files})
+            status = self.mac.status()
         except AppError as error:
             return AppAccess(message=str(error))
+        inbox = status.get("mail", "not_asked") if self.inbox_allowed() else "not_asked"
+        return AppAccess(status={**status, "files": files, "inbox": inbox})
 
     def allow_app(self, capability: Capability) -> AppAccess:
         """You said /allow for one app: macOS asks you, once, for read access to it alone. Files are openMoi's own
@@ -566,17 +579,49 @@ class Brain:
         if capability == "files":
             write_atomic(self.paths.state / "apps.json", json.dumps({**read_json(self.paths.state / "apps.json", {}), "files": True}))
             return AppAccess(status={"files": "allowed"}, message=f"openMoi can read files now, {WHY['files']} macOS may ask about a protected folder such as Documents.")
+        # Your inbox is Mail to macOS: it asks about Mail while openMoi keeps its own yes for the mail written to you.
+        app = "mail" if capability == "inbox" else capability
         try:
-            status = self.mac.allow(capability)
+            # Mail may be readable already (for newsletters): macOS is then not asked a second time.
+            status = "allowed" if capability == "inbox" and self.mac.status().get("mail") == "allowed" else self.mac.allow(app)
         except AppError as error:
             return AppAccess(message=str(error))
         if status == "allowed":
-            message = f"openMoi can read {capability} now, {WHY[capability]}"
+            if capability == "inbox":
+                write_atomic(self.paths.state / "apps.json", json.dumps({**read_json(self.paths.state / "apps.json", {}), "inbox": True}))
+            message = f"openMoi can read {'your inbox' if capability == 'inbox' else capability} now, {WHY[capability]}"
         elif status == "not_running":
-            message = f"Open {capability.title()} once, then say /allow {capability} again."
+            message = f"Open {app.title()} once, then say /allow {capability} again."
         else:
-            message = f"{capability.title()} access is {status.replace('_', ' ')}. Turn it on in System Settings, Privacy and Security, then refresh."
+            message = f"{app.title()} access is {status.replace('_', ' ')}. Turn it on in System Settings, Privacy and Security, then refresh."
         return AppAccess(status={capability: status}, message=message)
+
+    def script_items(self, view_id: str, item_ids: list[str]) -> tuple[str, list[ViewItem]]:
+        """What a form of a view is made from: the view's name and what it shows now, as your rules left it, or
+        only the items named."""
+        compiled = self.compiler.compiled(check_view_id(view_id))
+        page = self.view_page(view_id, [], MAX_SCRIPT_ITEMS * 4 if item_ids else MAX_SCRIPT_ITEMS)
+        return compiled.title, [entry for entry in page.items if not item_ids or entry.item.item_id in item_ids][:MAX_SCRIPT_ITEMS]
+
+    def write_script(self, title: str, spec: FormSpec, entries: list[ViewItem]) -> Script:
+        """The script every form is made from: one model call. The model is given numbers for the items and never
+        their addresses; what it says about them comes back as numbers too."""
+        given = [
+            {
+                "n": number,
+                "from": source_name(entry.item.source_id),
+                "author": entry.item.author_name or entry.item.author_handle or "",
+                "title": (entry.item.title or "")[:200],
+                "text": (entry.item.extra.get("summary") or entry.item.text or "")[:MAX_ITEM_TEXT],
+            }
+            for number, entry in enumerate(entries, start=1)
+        ]
+        draft = self.gateway.complete_json("fast", "script", script_messages(title, spec, given), True, Script)
+        scenes = [
+            scene.model_copy(update={"items": [], "item_ids": [entries[number - 1].item.item_id for number in scene.items if 1 <= number <= len(entries)]})
+            for scene in (draft.scenes[:1] if FORMS[spec.form].one_scene else draft.scenes)
+        ]
+        return Script(title=draft.title or title, scenes=scenes)
 
     def judgment_conflicts(self, compiled: CompiledView) -> list[str]:
         """A question this view names that another view already asks differently: one name, one set of answers."""
@@ -1749,6 +1794,7 @@ class Brain:
             version=compiled.file_hash,
             layout_hash=compiled.layout_hash,
             lens_stale=self.lenses.is_stale(lens_key(view_id, "feed"), compiled.layout, compiled.layout_hash),
+            form=compiled.form.words if compiled.form else "",
             keep_rate=kept_share(items, compiled.rules, now, circles),
             reading=reading,
             edition=edition.at if edition else None,

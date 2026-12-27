@@ -554,8 +554,12 @@ function PlayerBar({ state }: { state: ShellState }) {
   if (!state.player) return null
   return (
     <div className="player_bar">
-      <span className="player_title">Playing: {state.player.title}</span>
-      <button onClick={() => send({ type: "open_link", url: state.player?.url ?? "" })}>Open on YouTube</button>
+      <span className="player_title">{state.player.file ? state.player.title : `Playing: ${state.player.title}`}</span>
+      {state.player.file ? (
+        <button onClick={() => send({ type: "reveal_rendition" })}>Show the file</button>
+      ) : (
+        <button onClick={() => send({ type: "open_link", url: state.player?.url ?? "" })}>Open on YouTube</button>
+      )}
       <button className="close_player" onClick={() => send({ type: "close_player" })}>
         Close
       </button>

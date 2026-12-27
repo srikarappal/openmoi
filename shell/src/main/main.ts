@@ -3,6 +3,7 @@ import path from "node:path"
 import { app, dialog, protocol } from "electron"
 import { BrainProcess } from "./brain"
 import { model_keys } from "./model_keys"
+import { STAGE_SCHEME } from "../shared/stage_doc"
 import { MEDIA_SCHEME } from "./media"
 import { configure_sessions } from "./sessions"
 import { Shell } from "./shell"
@@ -15,7 +16,11 @@ const BUNDLED_PYTHON = app.isPackaged ? path.join(process.resourcesPath, "python
 
 // The media proxy's scheme is standard and secure, so lens images load from it like https ones; this must come before
 // the app is ready.
-protocol.registerSchemesAsPrivileged([{ scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
+// The stage's scheme the same, for the page and the file of something openMoi made.
+protocol.registerSchemesAsPrivileged([
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true } },
+  { scheme: STAGE_SCHEME, privileges: { standard: true, secure: true, stream: true } },
+])
 
 let brain_process: BrainProcess | null = null
 let window_shell: Shell | null = null

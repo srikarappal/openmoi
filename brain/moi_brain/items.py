@@ -234,7 +234,7 @@ def source_family(source_id: str) -> str:
     return source_id.split(":", 1)[0]
 
 
-APP_NAMES = {"calendar": "Calendar", "mail": "Mail", "notes": "Notes", "files": "your files"}
+APP_NAMES = {"calendar": "Calendar", "mail": "Mail", "notes": "Notes", "files": "your files", "inbox": "your inbox"}
 
 
 def source_name(source_id: str) -> str:

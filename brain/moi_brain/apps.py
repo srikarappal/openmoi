@@ -5,8 +5,9 @@ The helper answers one command per run with JSON. Calendar comes through EventKi
 at a time; a source whose permission is missing reads nothing and its view says how to allow it. Nothing here writes
 to an app.
 
-Mail gives two sources: newsletters (messages with a List-Unsubscribe header) to read, and order confirmations, which
-count as your own shopping history like an export.
+Mail gives three sources: newsletters (messages with a List-Unsubscribe header) to read, order confirmations, which
+count as your own shopping history like an export. The third is the inbox: everything else, the mail written to you, which
+needs a yes of its own (/allow inbox).
 """
 
 import json
@@ -24,7 +25,8 @@ from moi_brain.config import REPO_DIR
 from moi_brain.items import is_private_host
 from moi_brain.shop import parse_price
 
-Capability = Literal["calendar", "mail", "notes", "files"]
+Capability = Literal["calendar", "mail", "notes", "files", "inbox"]
+MailKind = Literal["newsletters", "orders", "inbox"]
 HELPER_TIMEOUT = 30
 # A macOS permission prompt waits for you; asking gets this long.
 REQUEST_TIMEOUT = 300
@@ -47,6 +49,8 @@ WHY = {
     "mail": "to read newsletters and order confirmations from your inbox. It reads messages only and never sends or moves one.",
     "notes": "to show your notes in a view. It reads them only and never changes them.",
     "files": "to show the files in the folders your views name. It reads them only and never changes them.",
+    "inbox": "to show the mail people wrote to you in the views that name it. It reads messages only and never sends, moves or deletes one. "
+    "What a hosted model may see of them follows /model privacy.",
 }
 
 
@@ -176,26 +180,35 @@ def is_order(subject: str, body: str) -> bool:
     return bool(ORDER_SUBJECT.search(subject)) and not NOT_ORDER.search(subject) and parse_price(body) is not None
 
 
-def mail_records(messages: list[dict[str, Any]], orders: bool) -> list[dict[str, Any]]:
-    """Newsletters (they carry a List-Unsubscribe header) as articles, or order confirmations as products."""
+def mail_kind(message: dict[str, Any]) -> MailKind:
+    """Every message is one of three: an order confirmation, a newsletter (it carries a List-Unsubscribe header) or,
+    failing both, mail written to you."""
+    if is_order(message.get("subject") or "", message.get("body") or ""):
+        return "orders"
+    return "newsletters" if message.get("unsubscribe") else "inbox"
+
+
+def mail_records(messages: list[dict[str, Any]], what: MailKind) -> list[dict[str, Any]]:
+    """The messages of one kind: newsletters as articles, order confirmations as products, the inbox as posts. A
+    newsletter or an order may have a page of its sender's to open; mail written to you stays in Mail."""
     records = []
     for message in messages:
-        subject, body = message.get("subject") or "", message.get("body") or ""
-        if not message.get("id") or orders != is_order(subject, body) or (not orders and not message.get("unsubscribe")):
+        if not message.get("id") or mail_kind(message) != what:
             continue
+        subject, body = message.get("subject") or "", message.get("body") or ""
         name, address = sender_parts(message.get("sender") or "")
         price = parse_price(body)
         records.append({
             "native_id": message["id"],
-            "url": web_copy(body, address.rpartition("@")[2]) or app_url("mail", message["id"]),
+            "url": (None if what == "inbox" else web_copy(body, address.rpartition("@")[2])) or app_url("mail", message["id"]),
             "title": subject,
             "text": body,
             "author_name": name or address,
             "author_handle": address,
             "published_at": message.get("date"),
-            "kind": "product" if orders else "article",
+            "kind": {"orders": "product", "newsletters": "article", "inbox": "post"}[what],
             "extra.site": address.rpartition("@")[2],
-            "extra.price_text": price.text() if orders and price else "",
+            "extra.price_text": price.text() if what == "orders" and price else "",
         })
     return records
 
@@ -244,10 +257,10 @@ def read_app(helper: MacHelper, ref: AppRef, now: datetime) -> list[dict[str, An
         end = start_of_day(today + timedelta(days=ref.days, hours=12))
         return calendar_records(helper.run("calendar", {"from": today.isoformat(timespec="seconds"), "to": end.isoformat(timespec="seconds")}))
     if ref.app == "mail":
-        orders = ref.what == "orders"
-        since = now - timedelta(days=ORDER_DAYS if orders else MAIL_DAYS)
-        found = helper.run("mail", {"since": since.isoformat(timespec="seconds"), "limit": 100, "mode": "orders" if orders else "newsletters", "orders": ORDER_PATTERN})
-        return mail_records(found, orders)
+        what: MailKind = "orders" if ref.what == "orders" else "inbox" if ref.what == "inbox" else "newsletters"
+        since = now - timedelta(days=ORDER_DAYS if what == "orders" else MAIL_DAYS)
+        found = helper.run("mail", {"since": since.isoformat(timespec="seconds"), "limit": 100, "mode": what, "orders": ORDER_PATTERN})
+        return mail_records(found, what)
     if ref.app == "notes":
         return notes_records(helper.run("notes", {"limit": 50}))
     return file_records(helper.run("files", {"folders": ref.folders, "limit": 100}), ref.folders)
@@ -255,6 +268,8 @@ def read_app(helper: MacHelper, ref: AppRef, now: datetime) -> list[dict[str, An
 
 def app_location(ref: AppRef) -> str:
     """Where an app source reads, for its status: each Calendar window and each set of folders on its own."""
+    if ref.app == "mail" and ref.what == "inbox":
+        return "inbox"
     return f"calendar:{ref.days}" if ref.app == "calendar" else ref.source_id.removeprefix("app:") if ref.app == "files" else ref.app
 
 
@@ -262,6 +277,6 @@ def permission_text(app: str, kind: str, message: str) -> str:
     """What a view says about an app it cannot read."""
     if kind == "permission":
         return f"needs your permission: say /allow {app}. openMoi would read it {WHY.get(app, '')}".strip()
-    if app in ("mail", "notes") and "not_running" in message:
-        return f"open {app.title()} once, then say /allow {app}"
+    if app in ("mail", "notes", "inbox") and "not_running" in message:
+        return f"open {'Mail' if app == 'inbox' else app.title()} once, then say /allow {app}"
     return message or "could not be read"

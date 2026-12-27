@@ -2,7 +2,9 @@
 // player's session; the media proxy fetches lens images outside all of them, with no cookies at all.
 import { session, type WebPreferences } from "electron"
 import { lens_request_allowed } from "../shared/lens_doc"
+import { STAGE_SCHEME } from "../shared/stage_doc"
 import { MEDIA_SCHEME, configure_media, forget_media, serve_media } from "./media"
+import { serve_stage } from "./stage"
 
 // Per lens web contents, what it tried to load besides its document, data URLs and its media tokens (the test gate
 // fails a lens on that).
@@ -55,6 +57,7 @@ export function configure_sessions(): void {
   player.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === "fullscreen"))
   player.setPermissionCheckHandler((_contents, permission) => permission === "fullscreen")
   player.on("will-download", (event) => event.preventDefault())
+  player.protocol.handle(STAGE_SCHEME, serve_stage)
 }
 
 export function web_preferences(preload: string, background: boolean): WebPreferences {

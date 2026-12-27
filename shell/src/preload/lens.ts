@@ -2,7 +2,7 @@
 import { contextBridge, ipcRenderer } from "electron"
 import type { HostToLens, LensToHost, ViewItem } from "../shared/types"
 
-type Listener = (items: ViewItem[], cursor: string | null, note: string | null, title?: string) => void
+type Listener = (items: ViewItem[], cursor: string | null, note: string | null, title?: string, scene?: HostToLens["scene"]) => void
 
 const listeners: Record<HostToLens["type"], Listener[]> = { render: [], append: [], update: [] }
 
@@ -82,7 +82,7 @@ ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   }
   const count = Array.isArray(message.items) ? message.items.length : 0
   try {
-    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title)
+    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title, message.scene)
   } finally {
     if (anchor) restore_anchor(anchor)
     schedule_buffer()

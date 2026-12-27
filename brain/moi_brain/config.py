@@ -62,7 +62,7 @@ PACK_URL_PATTERN = r"^(https://|http://(127\.0\.0\.1|localhost)(:\d+)?/)"
 PrivacyMode = Literal["local", "hybrid", "cloud"]
 # Features that may send item text to a hosted model in hybrid mode, if you name them, by the model tasks they make.
 CLOUD_FEATURES: dict[str, tuple[str, ...]] = {
-    "summaries": ("summarize", "update"),
+    "summaries": ("summarize", "update", "script"),
     "agents": ("agent_plan", "agent_read", "agent_compose"),
     "answers": ("ask",),
     "tagging": ("tag", "mentions"),
@@ -259,6 +259,20 @@ class Paths:
     @property
     def lens_tokens(self) -> Path:
         return self.assets / "lenses" / "tokens.css"
+
+    @property
+    def scene_lens(self) -> Path:
+        """The page that draws one scene of a video or a poster."""
+        return self.assets / "lenses" / "scene" / "scene.html"
+
+    @property
+    def renditions(self) -> Path:
+        """What your views were made into (digests, audio, videos, posters): plain files, one folder a view."""
+        return self.home / "renditions"
+
+    @property
+    def rendition_work(self) -> Path:
+        return self.state / "renditions"
 
     @property
     def builtin_extractors(self) -> Path:

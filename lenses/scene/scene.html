@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scene</title>
+<style>
+  /* One scene of a video or a poster, drawn as a 16:9 page and photographed. Sizes follow the page's height, so
+     the same page is right at any size. Colors and fonts come from the shared tokens, like every lens. */
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); }
+  main { box-sizing: border-box; width: 100vw; height: 100vh; padding: 7vh 6vw 12vh; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5vw; align-items: center; }
+  main.pictured { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+  .kicker { font-size: 2.6vh; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font: 400 8.4vh/1.08 var(--font-reader); letter-spacing: -0.02em; margin: 2.4vh 0 3.6vh; overflow-wrap: anywhere; }
+  main:not(.pictured) h1 { font-size: 10.4vh; max-width: 20ch; }
+  h1.long, main:not(.pictured) h1.long { font-size: 6.2vh; max-width: none; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.8vh; }
+  li { font-size: 3.7vh; line-height: 1.3; color: var(--muted); padding-left: 3.2vh; position: relative; }
+  li::before { content: ""; position: absolute; left: 0; top: 1.5vh; width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); }
+  .pictures { display: grid; gap: 2.4vh; height: 70vh; }
+  main:not(.pictured) .pictures { display: none; }
+  figure { margin: 0; min-height: 0; border-radius: 2.2vh; overflow: hidden; background: var(--chip); box-shadow: var(--shadow); }
+  figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  figure.unpictured { display: none; }
+  footer { position: fixed; left: 6vw; right: 6vw; bottom: 4.4vh; display: flex; align-items: center; gap: 2vw; font-size: 2.3vh; color: var(--muted); }
+  footer.alone { display: none; }
+  .track { flex: 1; height: 0.5vh; background: var(--line); border-radius: 1vh; overflow: hidden; }
+  .bar { height: 100%; background: var(--accent); }
+</style>
+</head>
+<body>
+<main id="scene">
+  <section>
+    <div class="kicker" id="kicker"></div>
+    <h1 id="heading"></h1>
+    <ul id="points"></ul>
+  </section>
+  <div class="pictures" id="pictures"></div>
+</main>
+<footer id="footer"><span id="count"></span><div class="track"><div class="bar" id="bar"></div></div></footer>
+<script>
+  const LONG_HEADING = 64
+
+  function element(tag, name, text) {
+    const node = document.createElement(tag)
+    if (name) node.className = name
+    if (text) node.textContent = text
+    return node
+  }
+
+  // Every item of the scene gets an element, so the host knows when the scene is drawn; only those with a picture show.
+  function picture(view_item) {
+    const item = view_item.item
+    const figure = element("figure", item.image_url ? "" : "unpictured")
+    figure.dataset.itemId = item.item_id
+    if (item.image_url) {
+      const image = element("img")
+      image.alt = ""
+      image.src = item.image_url
+      image.referrerPolicy = "no-referrer"
+      image.addEventListener("error", () => figure.classList.add("unpictured"), { once: true })
+      figure.append(image)
+    }
+    return figure
+  }
+
+  moi.on_render((items, cursor, note, title, scene) => {
+    const about = scene || { index: 0, total: 1, view: "", points: [] }
+    const heading = document.getElementById("heading")
+    heading.textContent = title || ""
+    heading.classList.toggle("long", (title || "").length > LONG_HEADING)
+    document.getElementById("kicker").textContent = about.view || ""
+    document.getElementById("points").replaceChildren(...(about.points || []).map((point) => element("li", "", point)))
+    document.getElementById("pictures").replaceChildren(...items.map(picture))
+    document.getElementById("scene").classList.toggle("pictured", items.some((view_item) => view_item.item.image_url))
+    document.getElementById("count").textContent = `${about.index + 1} / ${about.total}`
+    document.getElementById("bar").style.width = `${Math.round(((about.index + 1) / about.total) * 100)}%`
+    document.getElementById("footer").classList.toggle("alone", about.total < 2)
+  })
+  moi.on_append(() => {})
+  moi.ready()
+</script>
+</body>
+</html>

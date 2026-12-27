@@ -26,6 +26,7 @@ from moi_brain.brain import (
     ViewSchedule,
 )
 from moi_brain.edits import Proposal
+from moi_brain.renditions import Rendition
 
 # The replies the shell reads, by the name its own types use.
 REPLIES: dict[str, type[BaseModel]] = {
@@ -40,6 +41,7 @@ REPLIES: dict[str, type[BaseModel]] = {
     "ShopStart": ShopStart,
     "CollectionInfo": CollectionInfo,
     "SearchHit": SearchHit,
+    "Rendition": Rendition,
 }
 HEADER = "// Made by `uv run python -m moi_brain.schema_ts` from the brain's models; do not edit by hand.\n"
 

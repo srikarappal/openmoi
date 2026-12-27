@@ -41,7 +41,10 @@ import { RelayLink } from "./relay_link"
 import { ActionController, TabPage, loaded, type ActionPage } from "./actions"
 import { AgentWatcher } from "./agent_watch"
 import { Player } from "./player"
+import { RenditionMaker } from "./renditions"
+import { SceneStudio } from "./scenes"
 import { SmokeTester } from "./smoke"
+import { configure_stage } from "./stage"
 import { ReaderPool } from "./readers"
 import { Scheduler } from "./scheduler"
 import { LENS_PARTITION, PLAYER_PARTITION, WEB_PARTITION } from "./sessions"
@@ -102,6 +105,8 @@ export class Shell implements ViewHost {
   readonly chat: ChatController
   readonly lens_gen: LensGenerator
   readonly player: Player
+  // Makes a view into another form (a digest, audio, a video, a poster) and puts it on the stage.
+  readonly renditions: RenditionMaker
   readonly actions: ActionController
   readonly agents: AgentWatcher
   private omnibox: Omnibox | null = null
@@ -172,6 +177,7 @@ export class Shell implements ViewHost {
       view_created: (view_id) => this.on_view_created(view_id),
       shopping: (view_id, created) => this.on_shopping(view_id, created),
       app_allowed: () => this.run({ type: "refresh" }),
+      make_as: (view_id, words) => void this.renditions.make(view_id, words),
       everything_deleted: (boot) => this.start_over(boot),
       model_changed: () => {
         this.views.recheck(this.chat_view_id).catch((error) => this.notify(String(error)))
@@ -204,6 +210,15 @@ export class Shell implements ViewHost {
       offer_action: (decision) => this.actions.offer(decision),
       withdraw_actions: (request_ids) => this.actions.withdraw(request_ids),
     })
+    configure_stage(this.lens_tokens)
+    this.renditions = new RenditionMaker(brain, new SceneStudio(this.lens_preload, this.lens_tokens), {
+      track: (label, work) => this.activity.track(label, work),
+      title: (view_id) => this.views.title(view_id),
+      say: (text) => this.chat.say(text),
+      notify: (text, action, tag) => this.notify(text, undefined, action, tag),
+      retract: (tag) => this.retract(tag),
+      play: (rendition) => this.player.show(rendition),
+    })
     this.lens_gen = new LensGenerator(brain, new SmokeTester(this.lens_preload, this.lens_tokens, path.join(dist_dir, "axe.min.js")), {
       say: (text) => this.chat.say(text),
       on_new_lens: (view_id, kind) => this.reload_lens(view_id, kind),
@@ -220,6 +235,7 @@ export class Shell implements ViewHost {
       echo: (text) => this.chat.say(text),
       less_like_this: (view_id, item) => this.less_like_this(view_id, item),
       lens_stale: (view_id, layout_hash) => this.lens_gen.ensure(view_id, "feed", layout_hash),
+      form: (view_id, words) => void this.renditions.ensure(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be made into ${words}: ${explain(error)}`)),
       alert: (alert) => this.alert(alert),
       track: (label, work) => this.activity.track(label, work),
     })
@@ -816,6 +832,15 @@ export class Shell implements ViewHost {
         return
       case "open_link":
         this.open_original(command.url)
+        return
+      case "play_rendition":
+        this.renditions.play(command.rendition_id)
+        return
+      case "install_tool":
+        await this.renditions.install(command.tool, command.view_id, command.words)
+        return
+      case "reveal_rendition":
+        if (this.player.playing?.file) desktop.showItemInFolder(this.player.playing.file)
         return
       case "close_player":
         this.player.close()

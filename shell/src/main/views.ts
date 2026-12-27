@@ -41,6 +41,8 @@ export interface ViewHooks {
   echo(text: string): void
   less_like_this(view_id: string, item: Item): void
   lens_stale(view_id: string, layout_hash: string): void
+  // The view's Form section names a form (a digest, audio, a video): it comes that way besides its cards.
+  form?(view_id: string, words: string): void
   // A watched page changed in a way a view keeps.
   alert(alert: WatchAlert): void
   track: Track
@@ -165,6 +167,12 @@ export class ViewController {
     this.report(page)
     this.edition_end(page)
     if (page.lens_stale) this.hooks.lens_stale(context.view_id, page.layout_hash)
+    this.offer_form(context, page)
+  }
+
+  // A view whose Form section names a form comes that way too, once it has something to be made from.
+  private offer_form(context: LensContext, page: ViewPage): void {
+    if (page.form && context.rendered.size) this.hooks.form?.(context.view_id, page.form)
   }
 
   // A visible footer immediately requests any cursor it receives, including in saved custom lenses.
@@ -196,7 +204,7 @@ export class ViewController {
   }
 
   // The view's name as you wrote it, once a page of it was seen; its file name until then.
-  private title(view_id: string): string {
+  title(view_id: string): string {
     return this.titles.get(view_id) ?? view_id
   }
 
@@ -679,6 +687,7 @@ export class ViewController {
       if (page.keep_rate) this.keep_rates.set(context.view_id, page.keep_rate)
       if (page.items.length) this.stalled.delete(context.view_id)
       if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, ...this.footer(page) })
+      this.offer_form(context, page)
       this.report(page)
       this.edition_end(page)
       this.completeness(page)

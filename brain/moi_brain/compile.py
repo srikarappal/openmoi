@@ -20,6 +20,7 @@ from moi_brain.collections import COLLECTION_PREFIX, collection_name, is_collect
 from moi_brain.config import Paths
 from moi_brain.feeds import CHANNEL_ID, read_takeout
 from moi_brain.fields import FIELDS, WORD_SENTENCE, filter_of, rule_fields
+from moi_brain.forms import FORMS, FormSpec, known_forms, parse_form
 from moi_brain.files import read_text, write_atomic
 from moi_brain.items import (
     JUDGED_PREFIX,
@@ -303,11 +304,11 @@ CALENDAR_DAYS = re.compile(r"\b(?:next\s+(\d{1,2})\s+days?|(this\s+)?week)\b", r
 
 
 class AppRef(BaseModel):
-    """An app on this Mac a view reads: Calendar some days ahead, Mail newsletters or orders, Notes, or folders you
-    opted into."""
+    """An app on this Mac a view reads: Calendar some days ahead, Mail (newsletters, orders or the inbox), Notes, or
+    folders you opted into."""
 
     app: AppName
-    # Mail: "newsletters" or "orders".
+    # Mail: "newsletters", "orders" or "inbox" (the mail written to you).
     what: str = ""
     days: int = Field(default=1, ge=1, le=31)
     folders: list[str] = Field(default_factory=list)
@@ -317,7 +318,7 @@ class AppRef(BaseModel):
         """Mail newsletters and orders apart; each set of folders its own source, so a view sees only the folders
         it names."""
         if self.app == "mail":
-            return MAIL_ORDERS if self.what == "orders" else "app:mail"
+            return MAIL_ORDERS if self.what == "orders" else "app:inbox" if self.what == "inbox" else "app:mail"
         if self.app == "files":
             return f"app:files:{hashlib.sha256(chr(10).join(sorted(self.folders)).encode()).hexdigest()[:12]}"
         return f"app:{self.app}"
@@ -340,7 +341,7 @@ def app_refs(key: str, rest: str) -> tuple[list[AppRef], list[str]]:
         days = int(match.group(1)) if match and match.group(1) else 7 if match else 1
         return [AppRef(app="calendar", days=max(1, min(days, 31)))], []
     if key == "mail":
-        wanted = [what for what in ("newsletters", "orders") if what in rest.lower()] or ["newsletters"]
+        wanted = [what for what in ("newsletters", "orders", "inbox") if what in rest.lower()] or ["newsletters"]
         return [AppRef(app="mail", what=what) for what in wanted], []
     if key == "notes":
         return [AppRef(app="notes")], []
@@ -388,6 +389,18 @@ class MatchSpec(BaseModel):
     summary: str = Field(default="", max_length=300)
 
 
+def parse_form_section(text: str) -> tuple[FormSpec | None, list[str]]:
+    """A view's Form section: the form it comes in besides its cards. No model reads it; cards, or nothing written,
+    is no form at all."""
+    words = " ".join(line.lstrip("*- ").strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("<!--"))
+    if not words:
+        return None, []
+    spec = parse_form(words)
+    if spec is None:
+        return None, [f"No form openMoi knows in: {words[:80]} (it can make {known_forms()})"]
+    return (spec if FORMS[spec.form].steps else None), []
+
+
 def quick_filter(text: str) -> Rule | None:
     """Simple filters offered during setup work without sending content to a model."""
     if found := WORD_SENTENCE.fullmatch(text):
@@ -410,6 +423,8 @@ class CompiledView(BaseModel):
     # One item in ten from outside your top topics, once ranking has learned what you like.
     explore: bool = True
     layout: str = ""
+    # The form the view comes in besides its cards (a digest, audio, a video), when its Form section names one.
+    form: FormSpec | None = None
     summary: str = ""
     warnings: list[str] = Field(default_factory=list)
 
@@ -770,6 +785,8 @@ class Compiler:
         except LlmError as error:
             match, succeeded = (previous.match if previous else MatchSpec()), False
             warnings.append(f"Match not updated: {error}")
+        form, form_warnings = parse_form_section(section_text(sections, "form"))
+        warnings += form_warnings
         compiled = CompiledView(
             view_id=view_id,
             title=title or view_id,
@@ -781,6 +798,7 @@ class Compiler:
             time=time,
             explore=not any(NO_EXPLORE.search(line) for line in bullets(section_text(sections, "rules"))),
             layout=section_text(sections, "layout"),
+            form=form,
             summary=" ".join(part for part in (describe_sources(sources), match.summary, MATCH_COST.get(match.kind, ""), rules_summary) if part),
             warnings=warnings,
         )

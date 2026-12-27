@@ -125,6 +125,9 @@ export class Harness {
         MOI_TOKEN: TOKEN,
         MOI_RELAY_PORT: String(relay_port),
         MOI_READ_WITH: "chrome",
+        // The brain's tools are stand ins: a voice that writes silence and an ffmpeg that writes what it was asked.
+        MOI_SAY: path.join(REPO_DIR, "fixtures", "fake_tools", "say"),
+        MOI_FFMPEG: path.join(REPO_DIR, "fixtures", "fake_tools", "ffmpeg"),
         ...options.env,
       },
     })
@@ -206,6 +209,14 @@ export class Harness {
     return this.app.evaluate(async ({ webContents }, code) => {
       const tabs = webContents.getAllWebContents().filter((contents) => /^https?:/.test(contents.getURL()) && contents.getURL().includes("/articles/"))
       return Promise.all(tabs.map((contents) => contents.executeJavaScript(code)))
+    }, script)
+  }
+
+  // Runs script in the stage's page (what openMoi made from a view, shown above the lens); null when nothing is there.
+  async in_stage<T>(script: string): Promise<T | null> {
+    return this.app.evaluate(async ({ webContents }, code) => {
+      const stage = webContents.getAllWebContents().find((contents) => contents.getURL().startsWith("moi-stage://"))
+      return stage ? stage.executeJavaScript(code) : null
     }, script)
   }
 

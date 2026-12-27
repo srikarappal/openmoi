@@ -101,14 +101,14 @@ def test_app_records_keep_their_place_in_the_app_and_open_nowhere(tmp_path):
 
 
 def test_mail_gives_newsletters_to_read_and_orders_as_your_history():
-    [letter] = mail_records(MAIL, orders=False)
+    [letter] = mail_records(MAIL, "newsletters")
     assert (letter["title"], letter["url"], letter["author_handle"], letter["kind"]) == ("The Battery Weekly #12", "https://batteryweekly.example/12", "hello@batteryweekly.example", "article")
-    [order] = mail_records(MAIL, orders=True)
+    [order] = mail_records(MAIL, "orders")
     assert (order["url"], order["extra.price_text"], order["kind"], order["extra.site"]) == ("https://shop.example/orders/123", "$24.99", "product", "shop.example")
-    assert mail_records([{**MAIL[1], "unsubscribe": True}], orders=False)[0]["url"] == "moi-app://mail/%3Cp1%40friend%3E"
+    assert mail_records([{**MAIL[1], "unsubscribe": True}], "newsletters")[0]["url"] == "moi-app://mail/%3Cp1%40friend%3E"
     assert sender_parts('"Maya Kim" <Maya@Example.com>') == ("Maya Kim", "maya@example.com") and sender_parts("x@y.z") == ("", "x@y.z")
     assert web_copy("no links here", "a.example") is None
-    assert mail_records([{**MAIL[0], "id": None}, {**MAIL[0], "id": ""}], orders=False) == []
+    assert mail_records([{**MAIL[0], "id": None}, {**MAIL[0], "id": ""}], "newsletters") == []
 
 
 @pytest.mark.parametrize(
@@ -139,7 +139,7 @@ def test_a_mail_points_its_card_only_at_its_senders_own_site(body, sender, url):
 )
 def test_only_order_confirmations_with_a_price_count_as_orders(subject, body, order):
     message = {"id": "<x@shop>", "subject": subject, "sender": "Shop <orders@shop.example>", "date": "2026-11-01T09:00:00.000Z", "unsubscribe": True, "body": body}
-    assert len(mail_records([message], orders=True)) == int(order)
+    assert len(mail_records([message], "orders")) == int(order)
 
 
 def test_the_calendar_day_starts_at_local_midnight_even_when_clocks_change(pacific_clock):
@@ -213,6 +213,38 @@ def test_a_today_card_asks_for_calendar_once_you_allow_it_and_drops_moved_events
     denied = client.post("/apps/allow", json={"capability": "notes"}).json()
     assert denied["status"] == {"notes": "denied"} and "System Settings" in denied["message"]
     assert client.post("/apps/allow", json={"capability": "contacts"}).status_code == 422
+
+
+def test_the_inbox_is_the_mail_written_to_you_and_stays_in_mail():
+    """Every message is one of three kinds, so the three Mail sources never show the same message twice."""
+    [written] = mail_records(MAIL, "inbox")
+    assert (written["title"], written["author_name"], written["kind"], written["url"]) == ("Dinner?", "Sam", "post", "moi-app://mail/%3Cp1%40friend%3E")
+    kinds = [len(mail_records(MAIL, kind)) for kind in ("newsletters", "orders", "inbox")]
+    assert kinds == [1, 1, 1]
+    [ref] = parse_sources("* Mail: inbox\n", [])[0][0].apps
+    assert (ref.what, ref.source_id) == ("inbox", "app:inbox")
+
+
+def test_your_inbox_is_read_only_once_you_allow_it_by_name(mac, paths):
+    """macOS already lets Mail be read here (for newsletters); the mail written to you still waits for /allow inbox."""
+    brain, client, world_path, _ = mac
+    (paths.views / "post.md").write_text("# Post\n\n## Sources\n* Mail: inbox\n")
+    client.post("/refresh", json={"view_id": "post", "force": True})
+    page = wait_until_refreshed(client, "post")
+    assert page["items"] == []
+    assert any(warning.startswith("your inbox: needs your permission: say /allow inbox. openMoi would read it to show the mail people wrote to you") for warning in page["warnings"]), page["warnings"]
+    assert not any(call["command"] == "mail" for call in calls(world_path))
+    assert client.get("/apps").json()["status"]["inbox"] == "not_asked"
+    allowed = client.post("/apps/allow", json={"capability": "inbox"}).json()
+    assert allowed["status"] == {"inbox": "allowed"}
+    assert "never sends, moves or deletes one" in allowed["message"]
+    client.post("/refresh", json={"view_id": "post", "force": True})
+    page = wait_until_refreshed(client, "post")
+    assert [entry["item"]["title"] for entry in page["items"]] == ["Dinner?"]
+    assert page["items"][0]["item"]["source_id"] == "app:inbox"
+    asked = [call for call in calls(world_path) if call["command"] == "mail"]
+    assert {call["args"]["mode"] for call in asked} == {"inbox"}
+    assert client.get("/apps").json()["status"]["inbox"] == "allowed"
 
 
 def test_newsletters_and_orders_read_from_mail(mac, paths):

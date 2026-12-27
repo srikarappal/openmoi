@@ -469,7 +469,18 @@ def update(payload: dict[str, Any], base_url: str) -> str:
     return json.dumps({"update": changed, "what_changed": new["title"] if changed else ""})
 
 
-HANDLERS = {"echo": echo, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
+def script(payload: dict[str, Any], base_url: str) -> str:
+    """A script with the number of scenes asked for: one item a scene, its title as the heading, where it is from
+    and its title as the words spoken."""
+    request = request_of(payload)
+    scenes = [
+        {"heading": item["title"][:60] or item["text"][:60], "narration": f"From {item['from']}: {item['title'] or item['text'][:80]}.", "points": [item["author"]] if item["author"] else [], "items": [item["n"]]}
+        for item in request["items"][: request["scenes"]]
+    ]
+    return json.dumps({"title": f"{request['view']} in brief", "scenes": scenes})
+
+
+HANDLERS = {"script": script, "echo": echo, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
 
 
 def model_reply(task: str, payload: dict[str, Any], base_url: str) -> str:

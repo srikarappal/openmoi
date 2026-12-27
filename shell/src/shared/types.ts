@@ -39,6 +39,75 @@ export interface PlayerInfo {
   item_id: string
   title: string
   url: string
+  // Set when what plays is a file openMoi made (a digest, audio, a video, a poster) and not a site's video.
+  file?: string
+}
+
+// One part of a script: what is said, the few words shown with it and the items it is about.
+export interface ScriptScene {
+  heading: string
+  narration: string
+  points: string[]
+  item_ids: string[]
+}
+
+// What every form of a view is made from.
+export interface Script {
+  title: string
+  scenes: ScriptScene[]
+}
+
+// What a scene's page is told besides its heading and items: where it is in the script and the lines to show.
+export interface SceneInfo {
+  index: number
+  total: number
+  view: string
+  points: string[]
+}
+
+// One scene as the lens engine draws it and the file its picture goes to.
+export interface SceneCard extends SceneInfo {
+  heading: string
+  items: ViewItem[]
+  file: string
+}
+
+export interface Drawing {
+  lens: string
+  width: number
+  height: number
+  scenes: SceneCard[]
+}
+
+// A tool a form needs that is not on this Mac: what it is for and how to get it.
+export interface ToolNeed {
+  name: string
+  what_for: string
+  install: string
+  can_install: boolean
+}
+
+// A view made into another form, a step at a time: the brain names each step and who does it.
+export interface Rendition {
+  rendition_id: string
+  view_id: string
+  title: string
+  form: string
+  label: string
+  words: string
+  status: "working" | "ready" | "failed"
+  step: string | null
+  where: "brain" | "shell" | null
+  doing: string
+  script: Script | null
+  drawing: Drawing | null
+  file: string
+  media_type: string
+  seconds: number
+  made_at: string
+  reused: boolean
+  problem: string
+  missing: ToolNeed | null
 }
 
 export interface LensVerdict {
@@ -135,6 +204,8 @@ export interface PageSource {
 }
 
 export interface ViewPage {
+  // The words of the view's Form section when it names a form openMoi makes ("A two minute video").
+  form?: string
   revision: number
   view_id: string
   // The view's name as you wrote it (its # heading).
@@ -238,6 +309,8 @@ export type LensKind = "feed" | "article" | "listing"
 // update: items already shown, with new fields (a summary); a lens refreshes them in place and keeps your place.
 export interface HostToLens {
   title?: string
+  // For the page that draws one scene of a video or a poster.
+  scene?: SceneInfo
   type: "render" | "append" | "update"
   items: ViewItem[]
   cursor: string | null
@@ -594,6 +667,9 @@ export interface ShellState {
 
 export type ShellCommand =
   | { type: "setup" }
+  | { type: "play_rendition"; rendition_id: string }
+  | { type: "install_tool"; tool: string; view_id: string; words: string }
+  | { type: "reveal_rendition" }
   | { type: "open_view"; view_id: string }
   | { type: "open_tab"; url: string }
   | { type: "open_link"; url: string }

@@ -71,7 +71,10 @@ describe("main", () => {
     process.env.MOI_HEADLESS = "1"
     await launch()
     expect(started.sessions).toBe(1)
-    expect(privileged_schemes).toEqual([{ scheme: "moi-media", privileges: { standard: true, secure: true, stream: true } }])
+    expect(privileged_schemes).toEqual([
+      { scheme: "moi-media", privileges: { standard: true, secure: true, stream: true } },
+      { scheme: "moi-stage", privileges: { standard: true, secure: true, stream: true } },
+    ])
     expect(started.shells).toHaveLength(1)
     expect(started.shells[0].headless).toBe(true)
     expect(started.shells[0].first).toBe(true)

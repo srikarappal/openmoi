@@ -32,7 +32,7 @@ export interface LensCheck {
 function ignore(): void {}
 
 // Resolves with the first matching message the given web contents sends on a channel, or null after the timeout.
-class Signal<T> {
+export class Signal<T> {
   readonly promise: Promise<T | null>
   private resolve: (value: T | null) => void = ignore
   private readonly timer: ReturnType<typeof setTimeout>
@@ -62,11 +62,11 @@ class Signal<T> {
   }
 }
 
-function is_ready(message: unknown): true | null {
+export function is_ready(message: unknown): true | null {
   return (message as { type?: string } | null)?.type === "ready" ? true : null
 }
 
-function render_ms(message: unknown): number | null {
+export function render_ms(message: unknown): number | null {
   const timing = message as { type?: string; ms?: unknown } | null
   return timing?.type === "render" && typeof timing.ms === "number" && Number.isFinite(timing.ms) ? timing.ms : null
 }

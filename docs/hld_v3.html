@@ -1,0 +1,223 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>openMoi HLD v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=block" rel="stylesheet">
+<style>
+  body { margin: 0; background: #fbfaf4; }
+  svg { display: block; }
+  .title { font: 700 44px Caveat, cursive; fill: #23356e; }
+  .subtitle { font: 22px "Patrick Hand", cursive; fill: #4a4a4a; }
+  .head { font: 700 32px Caveat, cursive; fill: #23356e; }
+  .chip_head { font: 700 26px Caveat, cursive; fill: #23356e; }
+  .body { font: 21px "Patrick Hand", cursive; fill: #2f3b5c; }
+  .body_later { font: 21px "Patrick Hand", cursive; fill: #6e79a8; }
+  .was { font: 22px "Patrick Hand", cursive; fill: #b0413e; }
+  .note { font: 19px "Patrick Hand", cursive; fill: #b0413e; }
+  .label { font: 19px "Patrick Hand", cursive; fill: #23356e; }
+  .big { font: 700 36px Caveat, cursive; fill: #23356e; }
+  .box { fill: rgba(255, 255, 255, 0.55); stroke: #23356e; stroke-width: 2.6; }
+  .chip { fill: rgba(255, 255, 255, 0.8); stroke: #23356e; stroke-width: 1.8; }
+  /* being built now: the same ink, a broken line */
+  .build { fill: rgba(255, 255, 255, 0.8); stroke: #23356e; stroke-width: 2.2; stroke-dasharray: 11 7; }
+  .wire { stroke: #23356e; stroke-width: 2.4; fill: none; }
+  .wire_build { stroke: #23356e; stroke-width: 2.2; fill: none; stroke-dasharray: 9 7; }
+</style>
+</head>
+<body>
+<svg id="hld" xmlns="http://www.w3.org/2000/svg" width="1400" height="2430" viewBox="0 0 1400 2430">
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#23356e"/>
+    </marker>
+    <pattern id="ruled" width="1400" height="42" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="41" x2="1400" y2="41" stroke="#d3e2f0" stroke-width="1.4"/>
+    </pattern>
+  </defs>
+
+  <!-- notebook paper, like the original sketch -->
+  <rect width="1400" height="2430" fill="#fbfaf4"/>
+  <rect width="1400" height="2430" fill="url(#ruled)"/>
+  <line x1="112" y1="0" x2="112" y2="2430" stroke="#e8a6a6" stroke-width="2"/>
+
+  <text class="title" x="140" y="62">openMoi: any content, in any form (v3)</text>
+  <text class="subtitle" x="142" y="98">solid: built · pale: later · red: what changed since v2</text>
+  <text class="subtitle" x="142" y="126">arrows: items flow up, your words flow in</text>
+
+  <!-- USER -->
+  <circle cx="760" cy="158" r="13" class="wire"/>
+  <path class="wire" d="M760 171 L760 200 M740 182 L780 182 M760 200 L746 222 M760 200 L774 222"/>
+  <text class="big" x="796" y="198">USER</text>
+  <line class="wire" x1="760" y1="230" x2="760" y2="276" marker-start="url(#tip)" marker-end="url(#tip)"/>
+
+  <!-- YOUR REALITY -->
+  <rect class="box" x="230" y="280" width="1050" height="292" rx="14"/>
+  <text class="head" x="252" y="318">YOUR REALITY</text>
+  <text class="was" x="440" y="318">any content you read, in any form you ask for</text>
+  <rect class="chip" x="252" y="334" width="320" height="104" rx="10"/>
+  <text class="chip_head" x="270" y="368">Feed</text>
+  <text class="body" x="270" y="396">X, Reddit, YouTube, news, any feed</text>
+  <text class="body" x="270" y="422">editions: a feed with a last item</text>
+  <rect class="chip" x="592" y="334" width="320" height="104" rx="10"/>
+  <text class="chip_head" x="610" y="368">Your views</text>
+  <text class="body" x="610" y="396">Read · Watch · Shop · recipes</text>
+  <text class="body" x="610" y="422">one views/*.md file each, a tab</text>
+  <rect class="chip" x="932" y="334" width="328" height="104" rx="10"/>
+  <text class="chip_head" x="950" y="368">Mine</text>
+  <text class="body" x="950" y="396">your version of any page</text>
+  <text class="body" x="950" y="422">in openMoi or from Chrome</text>
+  <rect class="chip" x="252" y="454" width="1008" height="100" rx="10"/>
+  <text class="chip_head" x="270" y="488">Any form, on the stage</text>
+  <text class="note" x="524" y="488">new in v3</text>
+  <text class="body" x="270" y="516">the same view as cards, a digest, audio, a video or a poster · ask: /as a two minute video</text>
+  <text class="body" x="270" y="540">or write it in the view's Form section · it plays above the cards · the file is yours</text>
+
+  <!-- LENS ENGINE -->
+  <line class="wire" x1="760" y1="604" x2="760" y2="576" marker-end="url(#tip)"/>
+  <text class="label" x="772" y="598">render · play</text>
+  <rect class="box" x="380" y="608" width="900" height="112" rx="14"/>
+  <text class="head" x="402" y="644">LENS ENGINE</text>
+  <text class="body" x="402" y="676">UI written by AI from your Layout words · sandboxed · test gate + visual judge · patches · rollback</text>
+  <text class="note" x="402" y="704">new in v3:</text>
+  <text class="body" x="482" y="704">draws each scene of a video or a poster as a page and photographs it</text>
+
+  <!-- SETTINGS cloud -->
+  <g transform="translate(0 160)">
+    <path class="wire" fill="rgba(255,255,255,0.7)" d="M150 690 C112 690 112 640 150 636 C146 598 206 592 222 618 C238 590 300 596 300 630 C340 626 352 676 318 690 C330 726 268 742 246 718 C224 746 160 742 170 712 C132 720 120 696 150 690 Z"/>
+    <text class="head" x="166" y="652">SETTINGS</text>
+    <text class="body" x="152" y="680">your .md files, or</text>
+    <text class="body" x="152" y="704">tell the chat</text>
+    <text class="note" x="124" y="772">plain text you own;</text>
+    <text class="note" x="124" y="794">chat proposes a diff,</text>
+    <text class="note" x="124" y="816">you confirm it</text>
+    <path class="wire" d="M300 622 C330 600 350 560 380 540" marker-end="url(#tip)"/>
+    <path class="wire" d="M332 690 C350 690 362 690 378 690" marker-end="url(#tip)"/>
+  </g>
+
+  <!-- BRAIN -->
+  <line class="wire" x1="760" y1="768" x2="760" y2="724" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <text class="label" x="772" y="752">ranked items + reasons up · scenes to draw and back · a private socket</text>
+  <rect class="box" x="380" y="770" width="900" height="470" rx="14"/>
+  <text class="head" x="402" y="808">AI OS (the brain)</text>
+  <text class="was" x="640" y="808">does the transforming, with tools</text>
+  <rect class="chip" x="402" y="826" width="270" height="78" rx="10"/>
+  <text class="chip_head" x="418" y="858">rules</text>
+  <text class="body" x="418" y="886">plain words to JSON, judgments</text>
+  <rect class="chip" x="692" y="826" width="270" height="78" rx="10"/>
+  <text class="chip_head" x="708" y="858">tagging + stories</text>
+  <text class="body" x="708" y="886">topics, clusters, updates</text>
+  <rect class="chip" x="982" y="826" width="276" height="78" rx="10"/>
+  <text class="chip_head" x="998" y="858">ranking</text>
+  <text class="body" x="998" y="886">learned, search, questions</text>
+  <rect class="chip" x="402" y="920" width="270" height="94" rx="10"/>
+  <text class="chip_head" x="418" y="952">MEMORY</text>
+  <text class="body" x="418" y="978">memory/*.md files</text>
+  <text class="body" x="418" y="1002">+ daily journal</text>
+  <rect class="chip" x="692" y="920" width="270" height="94" rx="10"/>
+  <text class="chip_head" x="708" y="952">LLM gateway</text>
+  <text class="body" x="708" y="978">local + hosted, privacy modes</text>
+  <text class="body" x="708" y="1002">writes lenses, extractors, scripts</text>
+  <rect class="chip" x="982" y="920" width="276" height="94" rx="10"/>
+  <text class="chip_head" x="998" y="952">AGENTS</text>
+  <text class="body" x="998" y="978">plan first, you approve:</text>
+  <text class="body" x="998" y="1002">digest, shop, research, watch</text>
+  <rect class="chip" x="402" y="1030" width="856" height="94" rx="10"/>
+  <text class="chip_head" x="418" y="1062">FORMS</text>
+  <text class="note" x="512" y="1062">new in v3 · many to many: any view → any form</text>
+  <text class="body" x="418" y="1088">a view's items → one script (LLM) → a digest · audio · a video · a poster</text>
+  <text class="body" x="418" y="1112">each form declared once (forms.py): the words that ask for it, its steps, its file</text>
+  <rect class="chip" x="402" y="1136" width="856" height="94" rx="10"/>
+  <text class="chip_head" x="418" y="1168">TOOLS</text>
+  <text class="note" x="512" y="1168">new in v3 · the brain's hands, each declared once; a missing one is a prompt to install</text>
+  <text class="body" x="418" y="1194">say: the Mac's voice · ffmpeg: film and sound · the lens engine: draws the scenes</text>
+  <text class="body_later" x="418" y="1218">later: blender (3D) · image and voice models · whatever a new form needs</text>
+
+  <!-- left loop: AI OS straight to disk, like the sketch -->
+  <path class="wire" d="M380 1210 L196 1210 L196 1990 L226 1990" marker-end="url(#tip)"/>
+  <text class="label" transform="translate(184 1680) rotate(-90)">your files + SQLite</text>
+
+  <!-- READING row -->
+  <line class="wire" x1="440" y1="1298" x2="440" y2="1244" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <text class="label" x="454" y="1278">reads for the brain</text>
+  <line class="wire" x1="860" y1="1298" x2="860" y2="1244" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <text class="label" x="874" y="1278">WebSocket on 127.0.0.1</text>
+  <rect class="box" x="230" y="1302" width="420" height="186" rx="14"/>
+  <text class="head" x="252" y="1338">OWN SESSION</text>
+  <text class="was" x="452" y="1338">now the reader</text>
+  <text class="body" x="252" y="1370">openMoi's own browser session reads:</text>
+  <text class="body" x="272" y="1396">· X, Reddit, any page, at a person's pace</text>
+  <text class="body" x="272" y="1422">· you sign in once, in a tab here</text>
+  <text class="body" x="272" y="1448">· pages are drawn, so feeds keep loading</text>
+  <rect class="box" x="670" y="1302" width="382" height="186" rx="14"/>
+  <text class="head" x="690" y="1338">YOUR CHROME</text>
+  <text class="was" x="892" y="1338">the relay</text>
+  <text class="body" x="690" y="1370">your tabs and sign ins stay yours:</text>
+  <text class="body" x="710" y="1396">· "Mine this page" button</text>
+  <text class="body" x="710" y="1422">· reads X while you scroll it yourself</text>
+  <text class="body" x="710" y="1448">· a hidden tab is not drawn, so no</text>
+  <text class="body" x="710" y="1474">  background reading there</text>
+  <line class="wire" x1="1176" y1="1244" x2="1176" y2="1298" marker-end="url(#tip)"/>
+  <rect class="box" x="1072" y="1302" width="208" height="186" rx="14"/>
+  <text class="head" x="1088" y="1338">POLICY GATE</text>
+  <text class="body" x="1088" y="1370">like, reply, cart:</text>
+  <text class="body" x="1088" y="1396">you confirm, audited;</text>
+  <text class="body" x="1088" y="1422">money ends on</text>
+  <text class="body" x="1088" y="1448">the real site</text>
+
+  <!-- WEBSITES + APPS -->
+  <line class="wire" x1="440" y1="1544" x2="440" y2="1492" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <text class="label" x="454" y="1526">reads, in your sessions</text>
+  <line class="wire" x1="760" y1="1544" x2="760" y2="1492" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <line class="wire" x1="1176" y1="1492" x2="1176" y2="1544" marker-end="url(#tip)"/>
+  <rect class="box" x="230" y="1548" width="600" height="176" rx="14"/>
+  <text class="head" x="252" y="1584">WEBSITES</text>
+  <text class="body" x="252" y="1616">X · Reddit · YouTube · RSS · Facebook · Amazon · any page</text>
+  <text class="body" x="252" y="1642">RSS + YouTube feeds: read by the brain directly</text>
+  <text class="body" x="252" y="1668">site policy + a signed kill switch per site</text>
+  <text class="body" x="252" y="1694">a person's pace and a daily reading budget per site</text>
+  <rect class="box" x="852" y="1548" width="428" height="176" rx="14"/>
+  <text class="head" x="870" y="1584">NATIVE APPS</text>
+  <text class="body" x="870" y="1616">Mail · Calendar · Notes · your folders</text>
+  <text class="body" x="870" y="1642">read only Swift helper, you allow each</text>
+  <text class="note" x="870" y="1668">new in v3:</text>
+  <text class="body" x="950" y="1668">the mail written to you (/allow inbox)</text>
+  <text class="body_later" x="870" y="1694">later: accessibility tree, screen</text>
+
+  <!-- SYSTEM OS -->
+  <line class="wire" x1="530" y1="1776" x2="530" y2="1728" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <line class="wire" x1="1066" y1="1776" x2="1066" y2="1728" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <rect class="box" x="230" y="1780" width="1050" height="86" rx="14"/>
+  <text class="head" x="252" y="1816">SYSTEM OS (macOS)</text>
+  <text class="body" x="252" y="1848">sessions · permissions · the system voice</text>
+  <text class="body_later" x="620" y="1848">later: accessibility · screen capture · Spotlight</text>
+
+  <!-- DISK / FS -->
+  <line class="wire" x1="760" y1="1914" x2="760" y2="1870" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <rect class="box" x="230" y="1918" width="1050" height="144" rx="14"/>
+  <line class="wire" x1="720" y1="1918" x2="720" y2="2062"/>
+  <text class="head" x="252" y="1954">DISK</text>
+  <text class="body" x="252" y="1986">~/openMoi: memory/*.md · views/*.md</text>
+  <text class="body" x="252" y="2012">renditions/: what your views were made into</text>
+  <text class="body" x="252" y="2038">yours, plain files, yours to open or send</text>
+  <text class="head" x="742" y="1954">FS (.moi)</text>
+  <text class="body" x="742" y="1986">SQLite: items, events, prices, links</text>
+  <text class="body" x="742" y="2012">lenses · extractors · packs · audit log</text>
+
+  <!-- the bottom of the sketch, answered -->
+  <text class="body" x="150" y="2130">• Facebook</text>
+  <text class="body" x="150" y="2168">• News</text>
+  <text class="body" x="150" y="2206">• Amazon</text>
+  <text class="body" x="150" y="2244">• YouTube</text>
+  <text class="body" x="150" y="2282">• X.com</text>
+  <path class="wire" d="M378 2108 C402 2108 396 2152 404 2192 C410 2206 420 2206 428 2206 C420 2206 410 2208 404 2222 C396 2260 402 2300 378 2300"/>
+  <text class="big" x="452" y="2172">Your own versions of any website using AI OS (realtime)</text>
+  <text class="body" x="456" y="2212">= your views + Mine, read in openMoi's own session, on your Mac</text>
+  <text class="body" x="456" y="2242">realtime: fresh items on every open; cached views paint first</text>
+  <text class="body" x="150" y="2342">• Apps  →  ?</text>
+  <text class="body" x="330" y="2342">answered: Mail, Calendar, Notes and folders through a read only helper</text>
+  <text class="body" x="150" y="2384">• Any form  →  ?</text>
+  <text class="body" x="330" y="2384">answered: the brain writes one script from any view; its tools make the rest</text>
+</svg>
+</body>
+</html>

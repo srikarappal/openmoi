@@ -38,6 +38,8 @@ def mail(messages: list, args: dict) -> list:
             continue
         if args.get("mode") == "newsletters" and not message.get("unsubscribe"):
             continue
+        if args.get("mode") not in ("orders", "newsletters", "inbox"):
+            continue
         found.append(message)
     return found[: args.get("limit", 50)]
 
