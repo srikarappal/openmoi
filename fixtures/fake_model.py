@@ -295,6 +295,18 @@ SOCIAL_SPEC = {
     },
     "pagination": {"kind": "scroll", "step_px": 900},
 }
+# A forum's posts (fixtures/pages/forum.html): each states its score and how many comments it has.
+FORUM_SPEC = {
+    "item_root": "article.forum-post",
+    "native_id": {"select": ":scope", "take": "attr:data-id"},
+    "fields": {
+        "title": {"select": "h3 a", **FIELD},
+        "url": {"select": "h3 a", "take": "attr:href", "transform": "absolute_url"},
+        "author_handle": {"select": ".who", **FIELD, "optional": True},
+        "extra.score": {"select": ":scope", "take": "attr:data-score", "optional": True},
+        "extra.comments": {"select": ":scope", "take": "attr:data-comments", "optional": True},
+    },
+}
 FOLLOWS_SPEC = {
     "item_root": "li.account",
     "fields": {"title": {"select": ".name", "take": "text"}, "url": {"select": "a", "take": "attr:href", "transform": "absolute_url"}},
@@ -310,6 +322,7 @@ SPECS_BY_MARKER = {
     "s-search-result": SHOP_SPEC,
     'class="stream-entry"': ENDLESS_SPEC,
     "social-post": SOCIAL_SPEC,
+    "forum-post": FORUM_SPEC,
     'class="account"': FOLLOWS_SPEC,
     'class="story-a"': DRIFT_SPECS["story-a"],
     'class="story-b"': DRIFT_SPECS["story-b"],

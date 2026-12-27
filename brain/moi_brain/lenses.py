@@ -7,11 +7,14 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from moi_brain.fields import DETAIL_ENTRY
 from moi_brain.files import write_atomic
 
 # The first onboarding release froze a complete copy of the stock lens. Only exact copies follow updates.
 ORIGINAL_TEMPLATE = "c3f934c355fa983535f8c121d798bc525de5f7b3cb09512940fb1c84720377a3"
-STOCK_BODY = re.compile(r'<body data-layout="(list|grid)"( data-weight)?>')
+STOCK_BODY = re.compile(r'<body data-layout="(list|grid)"(?: data-details="[a-z0-9_= ]+"| data-weight)?>')
+# The first onboarding release marked its one detail with an attribute of its own.
+FIRST_DETAIL = (" data-weight", ' data-details="weight_text"')
 SITE_PREFIX = "site_"
 LENS_KINDS = ("feed", "article", "listing")
 
@@ -59,13 +62,14 @@ class LensStore:
             return html
         # A stock version needs only its display options. Never rebase a user designed lens.
         if html == body.group() or hashlib.sha256(STOCK_BODY.sub("<body>", html, count=1).encode()).hexdigest() == ORIGINAL_TEMPLATE:
-            return self.default_path.read_text().replace("<body>", body.group(), 1)
+            return self.default_path.read_text().replace("<body>", body.group().replace(*FIRST_DETAIL), 1)
         return html
 
-    def save_default(self, key: str, layout: str, layout_hash: str, weight: bool = False) -> int:
-        if layout not in ("list", "grid"):
+    def save_default(self, key: str, layout: str, layout_hash: str, details: tuple[str, ...] = ()) -> int:
+        """A stock version: the layout and the details each card shows, as the fields declare them."""
+        if layout not in ("list", "grid") or not all(DETAIL_ENTRY.fullmatch(entry) for entry in details):
             raise ValueError("Unknown default layout")
-        attribute = " data-weight" if weight else ""
+        attribute = f' data-details="{" ".join(details)}"' if details else ""
         return self.save(key, f'<body data-layout="{layout}"{attribute}>', layout_hash)
 
     def versions(self, key: str) -> list[int]:

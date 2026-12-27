@@ -129,9 +129,14 @@ def test_stock_versions_follow_the_template_but_custom_versions_do_not(tmp_path)
     default = tmp_path / "default.html"
     default.write_text("<body>Old</body>")
     lenses = LensStore(default, tmp_path / "lenses")
-    lenses.save_default("feed", "grid", "one", weight=True)
+    lenses.save_default("feed", "grid", "one", ("weight_text", "score=points"))
     custom = '<body data-layout="list">My custom view</body>'
     lenses.save("another", custom, "two")
+    # A stock version saved by the first onboarding release, which had one detail and its own attribute for it.
+    lenses.save("early", '<body data-layout="list" data-weight>', "three")
     default.write_text("<body>Updated</body>")
-    assert lenses.html("feed") == '<body data-layout="grid" data-weight>Updated</body>'
+    assert lenses.html("feed") == '<body data-layout="grid" data-details="weight_text score=points">Updated</body>'
+    assert lenses.html("early") == '<body data-layout="list" data-details="weight_text">Updated</body>'
     assert lenses.html("another") == custom
+    with pytest.raises(ValueError):
+        lenses.save_default("feed", "grid", "one", ('x" onload="alert(1)',))

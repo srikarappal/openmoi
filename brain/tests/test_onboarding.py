@@ -27,19 +27,47 @@ def test_personalize_and_reopen(client, paths, brain, services):
     assert [item["title"] for item in filtered["hidden"]] == ["Orbit Pro"]
     assert not services.model_calls()
     assert brain.compiler.view_ids() == ["feed"]
-    save = {"title": "Under budget", "layout": "grid", "weight": True, "token": initial["token"]}
+    assert [option["label"] for option in filtered["filters"]] == ["Hide items containing", "Hide USD prices above", "Hide weights above"]
+    assert filtered["details"] == [{"name": "weight_lb", "label": "weight", "shown": "weight_text"}]
+    save = {"title": "Under budget", "layout": "grid", "details": ["weight_lb"], "token": initial["token"]}
     assert client.post("/setup/save", json=save).status_code == 400
     save["token"] = filtered["token"]
     assert client.post("/setup/save", json=save).json()["view_id"] == "my_under_budget"
     assert client.post("/setup/save", json=save).status_code == 400
     assert (paths.views / "feed.md").read_text() == original
     compiled = brain.compiler.compiled("my_under_budget")
-    assert compiled.layout == "Grid with weight beside price"
-    assert '<body data-layout="grid" data-weight>' in brain.lenses.html("my_under_budget")
+    assert compiled.layout == "Grid with weight on each card"
+    assert '<body data-layout="grid" data-details="weight_text">' in brain.lenses.html("my_under_budget")
     assert compiled.summary == filtered["summary"]
     page = brain.view_page("my_under_budget", [])
     assert {entry.item.title for entry in page.items} == {"Aero", "Fieldbook"}
     assert next(entry.item.extra["weight_text"] for entry in page.items if entry.item.title == "Aero") == "2.6 lb"
+
+
+POSTS = {
+    "kind": "page",
+    "url": "https://forum.example/new",
+    "records": [
+        {"title": "Show and tell: my first loaf", "url": "/loaf", "extra.score": "512", "extra.comments": "88"},
+        {"title": "Is this crumb normal?", "url": "/crumb", "extra.score": "3", "extra.comments": "1"},
+    ],
+}
+
+
+def test_a_feed_of_posts_gets_filters_and_details_of_its_own(client, brain, services):
+    """Nothing about setup is a store's: a forum's posts offer their score and comment count the same way."""
+    draft = client.post("/setup/source", json=POSTS).json()
+    assert [option["label"] for option in draft["filters"]] == ["Hide items containing", "Hide scores below", "Hide comment counts below"]
+    assert [option["shown"] for option in draft["details"]] == ["score=points", "comments=comments"]
+    filtered = client.post("/setup/filter", json={"token": draft["token"], "rule": "Hide scores below 100"}).json()
+    assert [item["title"] for item in filtered["hidden"]] == ["Is this crumb normal?"]
+    assert not services.model_calls()
+    save = {"title": "Bakers", "layout": "list", "details": ["score", "weight_lb"], "token": filtered["token"]}
+    assert client.post("/setup/save", json=save).status_code == 400
+    save["details"] = ["score", "comments"]
+    assert client.post("/setup/save", json=save).json()["view_id"] == "my_bakers"
+    assert brain.compiler.compiled("my_bakers").layout == "List with score and comment count on each card"
+    assert '<body data-layout="list" data-details="score=points comments=comments">' in brain.lenses.html("my_bakers")
 
 
 def test_cancel_and_disallow_reading(client, paths, brain):

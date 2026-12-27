@@ -15,6 +15,7 @@ from moi_brain.brain import VIEW_WINDOW, Brain, needs_tags
 from moi_brain.compile import URL, BadInput, CompiledView, ViewInfo
 from moi_brain.config import ModelChange, ModelInfo, changed_slot
 from moi_brain.feeds import FeedError
+from moi_brain.fields import DetailOption, FilterOption, detail_options, filter_options
 from moi_brain.files import read_text, write_atomic
 from moi_brain.items import Item, ViewItem, normalize, page_source_id, rss_source_id
 from moi_brain.policy import policy_for
@@ -76,6 +77,9 @@ class Preview(BaseModel):
     hidden: list[Item]
     summary: str
     mode: str
+    # What the setup window can offer for these items: filters that need no model and details a layout can show.
+    filters: list[FilterOption]
+    details: list[DetailOption]
 
 
 class Filter(BaseModel):
@@ -87,7 +91,8 @@ class SaveView(BaseModel):
     token: str
     title: str = Field(min_length=1, max_length=80)
     layout: Literal["list", "grid"]
-    weight: bool = False
+    # Declared fields to show on each card, by name.
+    details: list[str] = Field(default_factory=list, max_length=8)
 
 
 def single_line(text: str) -> str:
@@ -177,8 +182,10 @@ class Onboarding:
         draft.rule = rule
         draft.compiled = compiled
         draft.token = uuid.uuid4().hex
+        extras = [item.extra for item in items]
         return Preview(token=draft.token, items=ranked, hidden=[item for item in items if item.item_id not in shown],
-                       summary=compiled.summary, mode=reading_mode(brain, draft.source.url))
+                       summary=compiled.summary, mode=reading_mode(brain, draft.source.url),
+                       filters=filter_options(extras), details=detail_options(extras))
 
     def save(self, body: SaveView) -> ViewInfo:
         with self.lock:
@@ -196,13 +203,17 @@ class Onboarding:
             while not fresh and (paths.views / f"{view_id}.md").exists():
                 view_id = f"my_{slug}_{suffix}"
                 suffix += 1
+            offered = {option.name: option for option in detail_options([item.extra for item in draft.items])}
+            if any(name not in offered for name in body.details):
+                raise BadInput("Choose details this source has.")
+            chosen = [offered[name] for name in dict.fromkeys(body.details)]
             layout = "Grid" if body.layout == "grid" else "List"
-            if body.weight:
-                layout += " with weight beside price"
+            if chosen:
+                layout += f" with {' and '.join(option.label for option in chosen)} on each card"
             text = draft.markdown(title, layout, draft.rule)
             compiled = draft.compiled.model_copy(update={"view_id": view_id, "title": title, "layout": layout, "file_hash": self.brain.compiler.input_hash(text)})
             self.brain.store_records(draft.items[0].source_id, draft.source.records, draft.source.url)
-            self.brain.lenses.save_default(view_id, body.layout, compiled.layout_hash, body.weight)
+            self.brain.lenses.save_default(view_id, body.layout, compiled.layout_hash, tuple(option.shown for option in chosen))
             write_atomic(paths.compiled / f"{view_id}.json", compiled.model_dump_json(indent=2))
             write_atomic(paths.views / f"{view_id}.md", text)
             self.marker.unlink(missing_ok=True)

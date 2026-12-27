@@ -8,6 +8,7 @@ from urllib.parse import quote_plus, unquote, urlparse
 from pydantic import BaseModel, Field
 
 from moi_brain.compile import QUERY_SLOT
+from moi_brain.fields import plain_amount
 from moi_brain.items import Item
 
 PRICE = re.compile(r"(?P<symbol>[$€£¥₹])\s?(?P<amount>\d[\d.,]*\d|\d)|(?P<plain>\d[\d.,]*\d|\d)\s?(?P<code>USD|EUR|GBP|INR|JPY)\b")
@@ -30,21 +31,6 @@ class ShopState(BaseModel):
     """What each view last shopped for."""
 
     queries: dict[str, str] = Field(default_factory=dict)
-
-
-def plain_amount(written: str) -> float | None:
-    """A written amount as a number, in either convention: "1,299.00" and "1.299,00" are both 1299, "24,99" is 24.99
-    and "1.299" is 1299 (three digits after one kind of separator group thousands; one or two are cents)."""
-    separators = [position for position, character in enumerate(written) if character in ".,"]
-    if not separators:
-        return float(written)
-    last = separators[-1]
-    decimals = len(written) - last - 1
-    if decimals == 3 and len({written[position] for position in separators}) == 1:
-        return float(written.replace(".", "").replace(",", ""))
-    if decimals in (1, 2):
-        return float(f"{written[:last].replace('.', '').replace(',', '')}.{written[last + 1 :]}")
-    return None
 
 
 def parse_price(text: str) -> Price | None:

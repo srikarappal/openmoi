@@ -1,21 +1,13 @@
 import { Component, useState, type FormEvent, type ReactNode } from "react"
-import type { Layout, Provider, SetupPreview, SetupRequest, SetupState } from "../shared/onboarding"
+import { detail_words, filter_rule, type Layout, type Provider, type SetupPreview, type SetupRequest, type SetupState } from "../shared/onboarding"
+import { SAMPLES, STARTER_SOURCES } from "../shared/setup_catalog"
 import type { ModelInfo } from "../shared/types"
 
 const chapters = ["Welcome", "Connect your AI", "Choose a source", "First look", "Personalize", "Make it yours", "Ready"]
 const numbers = ["1", "1.1", "2", "3", "4", "5", "6"]
 const defaults = { ollama: "llama3", openai: "gpt-4.1-mini", openrouter: "openai/gpt-4.1-mini" }
-const sources = [
-  ["Amazon", "Laptop search", "https://www.amazon.com/s?k=laptops"],
-  ["X", "Home timeline", "https://x.com/home"],
-  ["Facebook", "News feed", "https://www.facebook.com/"],
-  ["Ars Technica", "Technology feed", "https://feeds.arstechnica.com/arstechnica/index"],
-]
-const sample = [
-  ["Orbit Pro 16", "$1,899", "4.8 lb"],
-  ["Aero 13", "$999", "2.6 lb"],
-  ["Fieldbook 14", "$1,249", "3.1 lb"],
-]
+// The rule you write in your own words, for a model on this device to read.
+const OWN_RULE = "custom"
 
 function Arrow({ back = false }) {
   return <svg aria-hidden="true" width="21" height="18" viewBox="0 0 21 18" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -36,22 +28,28 @@ function Next({ children, onClick, disabled }: { children: ReactNode; onClick?: 
   return <button className="setup_next" type={onClick ? "button" : "submit"} disabled={disabled} onClick={onClick}>{children}<Arrow /></button>
 }
 
+// A sample page beside your view of it: every sample in the catalog is drawn the same way.
 function Example({ start }: { start: () => void }) {
-  const [limit, set_limit] = useState(true)
+  const [chosen, set_chosen] = useState(0)
+  const [ruled, set_ruled] = useState(true)
+  const sample = SAMPLES[chosen]
   return <section className="sample_spread">
-    <h1>One search, <em>your rules.</em></h1>
-    <p>Try a sample laptop search. Nothing leaves your device.</p>
+    <h1>Any site, <em>your rules.</em></h1>
+    <p>Pick a page and switch its rule off and on. These are samples: nothing leaves your device.</p>
+    <div className="setup_switch sample_sites" role="group" aria-label="Sample pages">
+      {SAMPLES.map((each, index) => <button key={each.site} type="button" aria-pressed={index === chosen} onClick={() => set_chosen(index)}>{each.site}</button>)}
+    </div>
     <div className="side_by_side">
-      <div><h2>Search results</h2>
-        {sample.map(([name, price], index) => <div key={name} className="sample_row">
-          <span>{index === 0 && <small>Sponsored</small>}{name}</span><b>{price}</b>
+      <div><h2>{sample.theirs}</h2>
+        {sample.rows.map(row => <div key={row.text} className="sample_row">
+          <span>{row.tag && <small>{row.tag}</small>}{row.text}{row.from && <small>{row.from}</small>}</span>{row.figure && <b>{row.figure}</b>}
         </div>)}
       </div>
       <div><h2>Your view</h2>
-        {sample.slice(limit ? 1 : 0).map(([name, price, weight]) => <div key={name} className="sample_row">
-          <span>{name}</span><small>{weight}</small><b>{price}</b>
+        {sample.rows.filter(row => row.kept || !ruled).map(row => <div key={row.text} className="sample_row">
+          <span>{row.text}{row.from && <small>{row.from}</small>}</span>{row.note && <small>{row.note}</small>}{row.figure && <b>{row.figure}</b>}
         </div>)}
-        <label className="sample_rule"><input type="checkbox" checked={limit} onChange={() => set_limit(!limit)} />Hide laptops over $1,500</label>
+        <label className="sample_rule"><input type="checkbox" checked={ruled} onChange={() => set_ruled(!ruled)} />{sample.rule}</label>
       </div>
     </div>
     <Next onClick={start}>Get started</Next>
@@ -98,8 +96,8 @@ function SourceForm({ send, busy, connected }: { send: Send; busy: boolean; conn
     <h1>Start with <em>one source.</em></h1>
     <p>{connected ? "Your AI is connected. " : ""}Choose a page you visit often. Sign in directly on the site if needed. Your login stays in the browser.</p>
     <div className="setup_sources">
-      {sources.map(([name, description, url]) => <button key={name} type="button" onClick={() => send({ type: url.includes("feeds.") ? "rss" : "browse", url })}>
-        <strong>{name}</strong><small>{description}</small><Arrow />
+      {STARTER_SOURCES.map(source => <button key={source.name} type="button" onClick={() => send({ type: source.kind === "rss" ? "rss" : "browse", url: source.url })}>
+        <strong>{source.name}</strong><small>{source.description}</small><Arrow />
       </button>)}
     </div>
     <div className="setup_switch">
@@ -113,8 +111,6 @@ function SourceForm({ send, busy, connected }: { send: Send; busy: boolean; conn
   </form>
 }
 
-type FilterKind = "word" | "price" | "custom"
-
 interface Progress {
   step: number
   example: boolean
@@ -127,29 +123,25 @@ interface Progress {
   title: string
   website: boolean
   layout: Layout
-  weight: boolean
-  filter: FilterKind
+  // The fields each card shows and the filter being tried, both by the names the brain offered.
+  details: string[]
+  filter: string
   value: string
   applied: string
   hidden: boolean
 }
 
-function has_price(entry: { extra: Record<string, string> }): boolean {
-  return /\$|\bUSD\b/.test(entry.extra.price_text ?? "")
-}
-
-function rule_text({ filter, value }: Progress): string {
-  const text = value.trim()
-  if (!text) return ""
-  if (filter === "word") return `Hide items containing "${text}"`
-  if (filter === "price") return "Hide USD prices above $" + text.replace(/[$,]/g, "")
-  return text
+function rule_text({ filter, value, preview }: Progress): string {
+  if (filter === OWN_RULE) return value.trim()
+  const option = preview?.filters.find(each => each.key === filter)
+  return option ? filter_rule(option, value) : ""
 }
 
 function Results({ progress, toggle, open }: { progress: Progress; toggle: () => void; open: () => void }) {
   const { preview, host, website, hidden, step, title, layout } = progress
   if (!preview) return null
   const items = hidden ? preview.hidden : preview.items.map(entry => entry.item)
+  const shown = step === 5 ? preview.details.filter(option => progress.details.includes(option.name)) : []
   return <aside className="setup_results" aria-label="View preview">
     <div className="setup_origin"><span>{host}</span>
       <button className="quiet" onClick={open}>View original ↗</button>
@@ -160,13 +152,16 @@ function Results({ progress, toggle, open }: { progress: Progress; toggle: () =>
       {preview.hidden.length > 0 && <button onClick={toggle} className="quiet">{hidden ? "Show visible" : `See ${preview.hidden.length} hidden`}</button>}
     </div>
     <div className={"result_items " + (step === 5 ? layout : "list")} key={preview.token + hidden} tabIndex={0}>
-      {items.map((item, index) => <article key={item.item_id}>
-        <span className="item_number">{String(index + 1).padStart(2, "0")}</span>
-        <div>{item.title || item.text || item.url}
-          {item.author_name && <small>{item.author_name}</small>}
-        </div>
-        {item.extra.price_text && <strong>{item.extra.price_text}{step === 5 && progress.weight && item.extra.weight_text && <small>{item.extra.weight_text}</small>}</strong>}
-      </article>)}
+      {items.map((item, index) => {
+        const details = shown.map(option => detail_words(item.extra, option.shown)).filter(Boolean).join(" · ")
+        return <article key={item.item_id}>
+          <span className="item_number">{String(index + 1).padStart(2, "0")}</span>
+          <div>{item.title || item.text || item.url}
+            {item.author_name && <small>{item.author_name}</small>}
+          </div>
+          {(item.extra.price_text || details) && <strong>{item.extra.price_text}{details && <small>{details}</small>}</strong>}
+        </article>
+      })}
       {!items.length && <p>This rule hides everything. Try a different filter.</p>}
     </div>
     <small>{website ? "Website" : "RSS"} · {preview.mode === "pilot" ? "Background refresh available" : "Refresh while visiting the site"}</small>
@@ -176,7 +171,7 @@ function Results({ progress, toggle, open }: { progress: Progress; toggle: () =>
 export class Setup extends Component<{ state: SetupState }, Progress> {
   state: Progress = {
     step: 0, example: false, busy: false, error: "", model: this.props.state.model, connected: false,
-    title: "", host: "", layout: "list", filter: "word", website: false, weight: false, value: "", applied: "", hidden: false,
+    title: "", host: "", layout: "list", filter: "text", website: false, details: [], value: "", applied: "", hidden: false,
   }
 
   go = (step: number) => this.setState({ step, error: "", example: false, hidden: false })
@@ -191,10 +186,11 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
       if (reply.preview && request.type === "filter") {
         this.setState({ preview: reply.preview, applied: request.rule, value: request.rule ? this.state.value : "", hidden: false })
       } else if (reply.preview && reply.host) {
-        const priced = reply.preview.items.some(entry => has_price(entry.item))
+        // A number these items state (a price, a score) is the first thing offered to filter on; else a word.
+        const filter = reply.preview.filters.find(option => option.number)?.key ?? "text"
         this.setState({
           preview: reply.preview, step: 3, host: reply.host, website: request.type === "read",
-          weight: false, title: reply.host.replace(/^www\./, ""), layout: "list", filter: priced ? "price" : "word", value: "", applied: "", hidden: false,
+          details: [], title: reply.host.replace(/^www\./, ""), layout: "list", filter, value: "", applied: "", hidden: false,
         })
       }
       if (reply.saved) this.setState({ step: 6, title: reply.saved.title })
@@ -209,7 +205,7 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
     const { filter, value, applied, busy, connected, model } = this.state
     const rule = rule_text(this.state)
     const dirty = rule !== applied
-    const priced = [...preview.items.map(entry => entry.item), ...preview.hidden].some(has_price)
+    const option = preview.filters.find(each => each.key === filter)
     return <form onSubmit={event => {
       event.preventDefault()
       if (dirty) this.send({ type: "filter", token: preview.token, rule })
@@ -217,15 +213,14 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
     }}>
       <h1>What would<br />you <em>change?</em></h1>
       <p>Try a rule and see exactly what it keeps.</p>
-      <label>Rule<select value={filter} onChange={event => this.setState({ filter: event.target.value as FilterKind, value: "" })}>
-        <option value="word">Hide items containing</option>
-        {priced && <option value="price">Hide USD prices above</option>}
-        {connected && model.fast.local && <option value="custom">Write my own rule with AI</option>}
+      <label>Rule<select value={filter} onChange={event => this.setState({ filter: event.target.value, value: "" })}>
+        {preview.filters.map(each => <option key={each.key} value={each.key}>{each.label}</option>)}
+        {connected && model.fast.local && <option value={OWN_RULE}>Write my own rule with AI</option>}
       </select></label>
-      <label>{filter === "word" ? "Word or phrase" : filter === "price" ? "Maximum price in dollars" : "Your instruction"}
+      <label>{option?.ask ?? "Your instruction"}
         <input maxLength={450} value={value} onChange={event => this.setState({ value: event.target.value })}
-          type={filter === "price" ? "number" : "text"} min="0" step="0.01"
-          placeholder={filter === "word" ? "e.g. sponsored" : filter === "price" ? "1500" : "Put product reviews first"} />
+          type={option?.number ? "number" : "text"} min="0" step="0.01"
+          placeholder={option?.example ?? "People I know first"} />
       </label>
       {applied && <p className="setup_note">{preview.summary || applied} · <button className="quiet" type="button" onClick={() => this.send({ type: "filter", token: preview.token, rule: "" })}>Undo</button></p>}
       <div className="setup_actions"><Next disabled={!dirty && !preview.items.length}>{busy ? "Applying…" : dirty ? "Preview rule" : applied ? "Keep rule" : "Keep all"}</Next></div>
@@ -234,7 +229,7 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
 
   page() {
     const { first } = this.props.state
-    const { step, example, model, busy, preview, layout, title, connected } = this.state
+    const { step, example, model, busy, preview, layout, title, connected, details } = this.state
     if (example) return <Example start={() => this.go(1)} />
     if (step === 0) return <section className="welcome_copy">
       <h1>What would you<br />change about<br /><em>your internet?</em></h1>
@@ -253,7 +248,7 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
       <div className="setup_actions"><Next onClick={() => this.go(4)}>Personalize</Next></div>
     </section>
     if (step === 4) return this.personalize(preview)
-    if (step === 5) return <form onSubmit={event => { event.preventDefault(); this.send({ type: "save", token: preview.token, title, layout, weight: this.state.weight }) }}>
+    if (step === 5) return <form onSubmit={event => { event.preventDefault(); this.send({ type: "save", token: preview.token, title, layout, details }) }}>
       <h1>Make it <em>yours.</em></h1>
       <p>Your view, rules and layout will be saved on this device.</p>
       <label>View name<input value={title} maxLength={80} required onChange={event => this.setState({ title: event.target.value })} /></label>
@@ -264,11 +259,13 @@ export class Setup extends Component<{ state: SetupState }, Progress> {
           </svg>{mode === "grid" ? "Grid" : "List"}
         </button>)}
       </div>
-      {preview.items.some(entry => entry.item.extra.weight_text) &&
-        <label className="sample_rule"><input type="checkbox" checked={this.state.weight} onChange={event => this.setState({ weight: event.target.checked })} />Show weight beside price</label>}
+      {preview.details.map(option => <label key={option.name} className="sample_rule">
+        <input type="checkbox" checked={details.includes(option.name)}
+          onChange={event => this.setState({ details: event.target.checked ? [...details, option.name] : details.filter(name => name !== option.name) })} />Show {option.label} on each card
+      </label>)}
       <div className="setup_actions">
         <Next disabled={!title.trim()}>{busy ? "Saving…" : "Save view"}</Next>
-        <button type="button" className="quiet" onClick={() => this.setState({ layout: "list", weight: false })}>Restore default</button>
+        <button type="button" className="quiet" onClick={() => this.setState({ layout: "list", details: [] })}>Restore default</button>
       </div>
     </form>
     return <section>

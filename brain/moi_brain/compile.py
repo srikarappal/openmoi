@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, field_val
 from moi_brain.collections import COLLECTION_PREFIX, collection_name, is_collection_name
 from moi_brain.config import Paths
 from moi_brain.feeds import CHANNEL_ID, read_takeout
+from moi_brain.fields import FIELDS, WORD_SENTENCE, filter_of, rule_fields
 from moi_brain.files import read_text, write_atomic
 from moi_brain.items import (
     JUDGED_PREFIX,
@@ -56,7 +57,7 @@ GROUP_FIELDS = ("source_id", "author_handle", "topic", "media_kind", "lang")
 RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note"]
 # Rules that only make sense for some items: without a when they are dropped.
 NEEDS_WHEN = ("hide", "boost", "demote", "limit", "pin")
-FIXED_FIELDS = ("price_usd", "source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
+FIXED_FIELDS = (*FIELDS, "source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
 JUDGMENT_NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_QUESTION = 200
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\s*([ap])\.?m\b\.?|\b(\d{1,2}):(\d{2})\b|\b(\d{1,2})\s*([ap])\.?m\b\.?|\b(noon|midnight)\b")
@@ -108,6 +109,7 @@ Fields:
 * lang: the item's language as a two letter code such as en or es; use eq or in.
 * reading_minutes: minutes it takes to read; use gt or lt ("no long reads" hides reading_minutes gt 10).
 * ragebait: 0 to 1, how much it reads like rage bait; use gt ("hide rage bait" may hide ragebait gt 0.5).
+<declared fields>
 * judged:<name>: the answer to a question a model answers for every item, for what no field above can say: an event, a job
   change, a price or rent, pets allowed, written to make people angry. Declare each one you use in "judgments" as
   {"name": "<lowercase_name>", "question": "<a question about one item>", "answer": "yes_no" or "number"}.
@@ -130,7 +132,7 @@ trending notifications", "job posts", "ads") is a judgment, never a whole source
 notifications" is the judgment {"name": "like_or_trend", "question": "Is this a like or a trending topic rather than a reply
 or a mention?", "answer": "yes_no"} with a rule that hides judged:like_or_trend eq yes.
 view_rules apply to this view. likes are boosts with weight 3 on that topic, author or source; dislikes are hides.
-Skip lines that are not rules. The summary describes every rule in plain words."""
+Skip lines that are not rules. The summary describes every rule in plain words.""".replace("<declared fields>", rule_fields())
 
 
 class BadInput(ValueError):
@@ -388,10 +390,11 @@ class MatchSpec(BaseModel):
 
 def quick_filter(text: str) -> Rule | None:
     """Simple filters offered during setup work without sending content to a model."""
-    if found := re.fullmatch(r'Hide items containing "(.+)"', text):
+    if found := WORD_SENTENCE.fullmatch(text):
         return Rule(do="hide", when=Condition(field="text", op="contains", value=found.group(1)))
-    if found := re.fullmatch(r'Hide USD prices above \$([0-9]+(?:\.[0-9]+)?)', text):
-        return Rule(do="hide", when=Condition(field="price_usd", op="gt", value=found.group(1)))
+    if declared := filter_of(text):
+        field, op, number = declared
+        return Rule(do="hide", when=Condition(field=field, op=op, value=number))
     return None
 
 

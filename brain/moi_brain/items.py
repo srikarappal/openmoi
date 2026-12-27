@@ -11,6 +11,8 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from pydantic import BaseModel, Field
 
+from moi_brain.fields import from_words
+
 ItemKind = Literal["post", "article", "video", "product", "link"]
 EventKind = Literal["open", "seen", "less_like_this"]
 
@@ -24,7 +26,6 @@ TRACKING_PARAMS = {"fbclid", "gclid", "igshid", "mc_cid", "mc_eid", "ref", "ref_
 HOST_NOISE = {"www", "feeds", "feed", "rss", "m"}
 WEB_SCHEMES = {"http", "https"}
 SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov"}
-WEIGHT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:lbs?|pounds?|kg|kilograms?)\b", re.IGNORECASE)
 WHITESPACE = re.compile(r"\s+")
 MAX_TEXT = 4000
 # A handle as people write it, hyphens included (LinkedIn's priya-shah).
@@ -318,10 +319,7 @@ def normalize(source_id: str, record: dict[str, Any], now: datetime, base_url: s
     image = web_url(clean_text(record.get("image_url"), 2000) or "", base_url, keep_query=True)
     handle = clean_text(record.get("author_handle"), 200)
     extra = {key.removeprefix("extra."): str(value) for key, value in record.items() if key.startswith("extra.") and value not in (None, "")}
-    if extra.get("price_text") and "weight_text" not in extra:
-        weight = WEIGHT.search(f"{title or ''} {text or ''}")
-        if weight:
-            extra["weight_text"] = weight.group()
+    extra |= from_words(extra, f"{title or ''} {text or ''}")
     return Item(
         item_id=make_item_id(source_id, native_id),
         source_id=source_id,

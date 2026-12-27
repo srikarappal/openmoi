@@ -95,6 +95,7 @@
 .result_items { border-top: 1px solid var(--stroke); overflow-y: auto; margin-bottom: auto; animation: arrive .3s ease-out; }
 .result_items article { display: flex; align-items: baseline; gap: 18px; padding: 18px 3px; border-bottom: 1px solid var(--stroke); overflow-wrap: anywhere; font: 400 20px/1.35 var(--serif); }
 .result_items strong { margin-left: auto; font: 600 15px -apple-system, sans-serif; white-space: nowrap; }
+.result_items .item_number { flex: none; }
 .result_items.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 .result_items.grid article { flex-direction: column; gap: 10px; }
 .result_items.grid strong { margin: auto 0 0; }
@@ -108,6 +109,8 @@
 .sample_row small { display: block; font: 13px -apple-system, sans-serif; }
 .sample_row b { font-weight: 550; }
 .setup .sample_rule { display: flex; gap: 10px; font-size: 15px; align-items: center; cursor: pointer; }
+.sample_sites { flex-wrap: wrap; margin-top: 14px; }
+.sample_row > small { flex: none; }
 .sample_rule input { accent-color: var(--sun); width: 18px; height: 18px; }
 .setup.site_reader { height: 84px; padding: 6px 26px; flex-direction: row; align-items: center; gap: 32px; }
 .site_reader div { flex: 1; min-width: 0; }
