@@ -262,7 +262,7 @@ def mail_kind_of(ref: AppRef) -> MailKind:
 
 def mail_batch(helper: MacHelper, what: MailKind, now: datetime, known: list[str], limit: int) -> tuple[list[dict[str, Any]], list[str], bool]:
     """The newest messages of one kind that openMoi does not know yet, at most limit of them: the messages with
-    their words, the ids of those passed over as another kind of mail, and whether there are more to ask for."""
+    their words, the ids of those passed over as another kind of mail and whether there are more to ask for."""
     since = now - timedelta(days=ORDER_DAYS if what == "orders" else MAIL_DAYS)
     asked = {"since": since.isoformat(timespec="seconds"), "limit": limit, "mode": what, "orders": ORDER_PATTERN, "known": known, "budget_ms": MAIL_BUDGET_MS}
     found = helper.run("mail", asked, MAIL_TIMEOUT)

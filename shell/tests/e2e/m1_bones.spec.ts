@@ -116,7 +116,7 @@ async function x_session(harness: Harness, signed_in: boolean): Promise<void> {
   }, [world.base_url, signed_in] as const)
 }
 
-test("you sign in to X in a tab of openMoi, where it reads, and X is read by itself: no other browser, no Refresh", async () => {
+test("you sign in to X in a tab of openMoi, where it reads: X is then read by itself, with no other browser and no Refresh", async () => {
   // openMoi reads in its own session here, the way it runs for you.
   const harness = await Harness.launch(world, { x_page: "x_home_signed_in.html", env: { MOI_READ_WITH: "" } })
   try {

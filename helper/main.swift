@@ -119,7 +119,7 @@ func automation_status(_ bundle: String, ask: Bool) -> String {
 
 // Mail, newest first and only as far as asked. Two questions go to the whole inbox, each answered from Mail's own
 // index in a fraction of a second: when each message came and Mail's number for it. After that only the newest
-// messages are touched, one by one by that number, and a message openMoi already knows is passed over. It stops at
+// messages are touched, one by one by that number. A message openMoi already knows is passed over. It stops at
 // the limit or when its time is used; "more" says there is more to come for the next call.
 let MAIL_SCRIPT = """
 function run(argv) {
@@ -155,7 +155,7 @@ function run(argv) {
         continue
       }
       const listed = (message.allHeaders() || "").toLowerCase().indexOf("list-unsubscribe:") >= 0
-      // A newsletter is not mail written to you, and mail written to you is no newsletter: neither's words are read.
+      // A newsletter is not mail written to you. Mail written to you is no newsletter. Neither's words are read.
       if ((args.mode === "newsletters" && !listed) || (args.mode === "inbox" && listed && !ordered)) {
         skipped.push(id)
         continue
