@@ -2,7 +2,9 @@
 
 import json
 import os
+import re
 import threading
+import time
 from collections import deque
 from datetime import UTC, datetime
 from operator import itemgetter
@@ -25,6 +27,10 @@ MAX_ERROR_FEEDBACK = 1500
 
 class LlmError(Exception):
     """A model call failed or returned something unusable."""
+
+
+class RateLimited(LlmError):
+    """The model's provider is taking no more calls for now: a limit of the account is used up."""
 
 
 class InvalidReply(LlmError):
@@ -51,6 +57,49 @@ def json_object_text(content: str) -> str:
     return text[start : end + 1] if start != -1 and end > start else text
 
 
+# Work nobody is waiting on: while a provider's limit holds, it is not sent at all, so what is left of the limit goes
+# to what you ask for yourself.
+BACKGROUND_TASKS = ("tag", "mentions", "summarize", "update")
+# A refusal that names no time holds background work back this long; a named time is believed, however far off.
+LIMIT_SECONDS = 60.0
+MAX_PROVIDER_WORDS = 240
+TRACKING = re.compile(r"\?utm_\S*")
+
+
+def provider_words(response: httpx.Response) -> tuple[str, dict[str, Any]]:
+    """What a provider said when it refused a call, in its own words, with the details it sent along."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    error = body.get("error") if isinstance(body, dict) else None
+    details = error if isinstance(error, dict) else {"message": str(error or "")}
+    return TRACKING.sub("", str(details.get("message") or response.reason_phrase or "")).strip()[:MAX_PROVIDER_WORDS], details
+
+
+def limit_lifts(response: httpx.Response, details: dict[str, Any], now: float) -> float:
+    """When a provider that refused a call for its limit takes calls again, in epoch seconds. Providers say it as
+    Retry-After or X-RateLimit-Reset: seconds from now, or a moment in seconds or milliseconds."""
+    metadata = details.get("metadata") if isinstance(details.get("metadata"), dict) else {}
+    sent = metadata.get("headers") if isinstance(metadata.get("headers"), dict) else {}
+    stated = {str(name).lower(): value for name, value in [*sent.items(), *response.headers.items()]}
+    for name in ("retry-after", "x-ratelimit-reset"):
+        try:
+            number = float(stated[name])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if number > 1e11:
+            return number / 1000
+        return number if number > 1e9 else now + number
+    return now + LIMIT_SECONDS
+
+
+def clock_words(moment: float) -> str:
+    """A time of day as you would say it here: 16:00, with the day when it is not today."""
+    local = datetime.fromtimestamp(moment).astimezone()
+    return f"{local:%H:%M}" if local.date() == datetime.now().astimezone().date() else f"{local:%a %H:%M}"
+
+
 # The call log keeps one older file beside it, so it never grows past about twice this.
 MAX_LOG_BYTES = 5_000_000
 
@@ -73,6 +122,8 @@ class Gateway:
         self.costs = threading.local()
         # An agent run you let a hosted model read item text for: only its own thread may.
         self.cloud_run = threading.local()
+        # Per provider and model whose limit is used up: when it lifts and what to tell you meanwhile.
+        self.limited: dict[str, tuple[float, str]] = {}
 
     def slot(self, slot_name: SlotName) -> Slot:
         slot = getattr(self.settings, slot_name)
@@ -96,6 +147,10 @@ class Gateway:
                 f"{task} needs your content but the {slot_name} slot is a hosted model; "
                 "start a local model, or allow it with /model privacy cloud (or cloud for one feature)"
             )
+        limit_key = f"{slot.base_url} {slot.model}"
+        held = self.limited.get(limit_key)
+        if held and task in BACKGROUND_TASKS and time.time() < held[0]:
+            raise RateLimited(held[1])
         payload: dict[str, Any] = {**slot.extra, "model": slot.model, "messages": messages, "temperature": 0.2}
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
@@ -112,9 +167,20 @@ class Gateway:
         except httpx.ConnectError as error:
             self.log(task, slot_name, slot, {}, contains_user_content, str(error))
             raise LlmError(f"nothing is listening at {slot.base_url} for the {slot_name} slot; is the model server (Ollama) running?") from error
+        except httpx.HTTPStatusError as error:
+            said, details = provider_words(error.response)
+            self.log(task, slot_name, slot, {}, contains_user_content, f"{error.response.status_code} {said}")
+            if error.response.status_code != 429:
+                raise LlmError(f"{task} failed on the {slot_name} slot: {error.response.status_code} {said}") from error
+            lifts = limit_lifts(error.response, details, time.time())
+            message = f"its provider is taking no more calls until {clock_words(lifts)} ({said}). Wait until then, raise the limit with the provider, or link another model with /model"
+            self.limited[limit_key] = (lifts, message)
+            raise RateLimited(message) from error
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
             self.log(task, slot_name, slot, {}, contains_user_content, str(error))
             raise LlmError(f"{task} failed on the {slot_name} slot: {error}") from error
+        # An answer means the limit is not in the way any more (you waited, or raised it): background work goes on.
+        self.limited.pop(limit_key, None)
         self.log(task, slot_name, slot, body.get("usage") or {}, contains_user_content, None)
         return content or ""
 

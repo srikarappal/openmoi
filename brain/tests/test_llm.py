@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from helpers import Recorder, ok_reply
 
 from moi_brain.config import Settings, Slot
-from moi_brain.llm import Gateway, LlmError, PrivacyBlocked, json_object_text, strip_fence
+from moi_brain.llm import Gateway, LlmError, PrivacyBlocked, RateLimited, clock_words, json_object_text, limit_lifts, strip_fence
 
 HOSTED = Slot(base_url="https://models.example.com/v1", model="big", api_key_env="MOI_TEST_KEY", input_cost_per_million=3.0, output_cost_per_million=15.0)
 
@@ -164,3 +164,78 @@ def test_the_call_log_rotates_and_skips_a_line_cut_short(tmp_path, monkeypatch):
         handle.write('{"cut short')
     assert all(call["task"] == "tag" for call in gateway.recent_calls())
 
+
+
+def refused(lifts_in: float, now: float) -> httpx.Response:
+    """A provider's refusal the way OpenRouter sends it for a free tier's daily limit."""
+    reset = str(int((now + lifts_in) * 1000))
+    error = {
+        "message": "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit",
+        "code": 429,
+        "metadata": {"headers": {"X-RateLimit-Limit": "50", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset}},
+    }
+    return httpx.Response(429, json={"error": error}, headers={"X-RateLimit-Reset": reset})
+
+
+def test_a_used_up_limit_is_said_in_plain_words_with_when_it_lifts(tmp_path, monkeypatch):
+    """Whose limit, when it lifts and what you can do: not a status code and a link to a manual."""
+    monkeypatch.setattr("moi_brain.llm.time.time", lambda: 1_798_450_000.0)
+    recorder = Recorder(refused(3600, 1_798_450_000.0))
+    gateway = hosted_gateway(tmp_path, recorder, allow=True)
+    with pytest.raises(RateLimited) as caught:
+        gateway.complete("fast", "edit", [{"role": "user", "content": "no politics"}], contains_user_content=True)
+    assert str(caught.value) == (
+        f"its provider is taking no more calls until {clock_words(1_798_453_600.0)} (Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 "
+        "free model requests per day: https://openrouter.ai/settings/credits). Wait until then, raise the limit with the provider, or link another model with /model"
+    )
+    assert gateway.recent_calls()[0]["error"].startswith("429 Rate limit exceeded: free-models-per-day.")
+
+
+def test_while_a_limit_holds_background_work_is_not_sent_and_what_you_ask_for_still_is(tmp_path, monkeypatch):
+    now = [1_798_450_000.0]
+    monkeypatch.setattr("moi_brain.llm.time.time", lambda: now[0])
+    recorder = Recorder(refused(3600, now[0]), refused(3000, now[0] + 600), ok_reply('{"answer": 1}'), ok_reply('{"answer": 2}'))
+    gateway = hosted_gateway(tmp_path, recorder, allow=True)
+    messages = [{"role": "user", "content": "items"}]
+    with pytest.raises(RateLimited):
+        gateway.complete("fast", "tag", messages, contains_user_content=True)
+    # Tagging tries again each minute: none of it reaches the provider, or the call log, until the limit lifts.
+    for _ in range(5):
+        now[0] += 60
+        with pytest.raises(RateLimited, match="taking no more calls until"):
+            gateway.complete("fast", "tag", messages, contains_user_content=True)
+    assert len(recorder.requests) == 1 and len(gateway.recent_calls()) == 1
+    # Something you ask for is always tried for real: still refused here...
+    now[0] += 300
+    with pytest.raises(RateLimited):
+        gateway.complete("fast", "edit", messages, contains_user_content=True)
+    assert len(recorder.requests) == 2
+    # ...and once it is answered (you raised the limit), background work goes on at once, before the time named.
+    assert gateway.complete("fast", "edit", messages, contains_user_content=True) == '{"answer": 1}'
+    assert gateway.complete("fast", "tag", messages, contains_user_content=True) == '{"answer": 2}'
+    assert len(recorder.requests) == 4
+
+
+def test_a_limit_that_names_its_time_is_believed_and_it_lifts_then(tmp_path, monkeypatch):
+    now = [1_798_450_000.0]
+    monkeypatch.setattr("moi_brain.llm.time.time", lambda: now[0])
+    recorder = Recorder(httpx.Response(429, json={"error": {"message": "Slow down"}}, headers={"retry-after": "20"}), ok_reply("ok"))
+    gateway = hosted_gateway(tmp_path, recorder, allow=True)
+    with pytest.raises(RateLimited, match="Slow down"):
+        gateway.complete("fast", "tag", [{"role": "user", "content": "x"}], contains_user_content=True)
+    now[0] += 21
+    assert gateway.complete("fast", "tag", [{"role": "user", "content": "x"}], contains_user_content=True) == "ok"
+    plain = httpx.Response(429, text="no")
+    assert limit_lifts(plain, {}, 100.0) == 160.0
+    assert limit_lifts(httpx.Response(429, headers={"x-ratelimit-reset": "1798502400"}), {}, 100.0) == 1_798_502_400.0
+    assert limit_lifts(httpx.Response(429, headers={"x-ratelimit-reset": "1798502400000"}), {}, 100.0) == 1_798_502_400.0
+
+
+def test_another_refusal_says_what_the_provider_said(tmp_path):
+    recorder = Recorder(httpx.Response(402, json={"error": {"message": "Insufficient credits"}}), httpx.Response(500, text="oops"))
+    gateway = hosted_gateway(tmp_path, recorder, allow=True)
+    with pytest.raises(LlmError, match="edit failed on the fast slot: 402 Insufficient credits"):
+        gateway.complete("fast", "edit", [{"role": "user", "content": "x"}], contains_user_content=True)
+    with pytest.raises(LlmError, match="edit failed on the fast slot: 500 Internal Server Error"):
+        gateway.complete("fast", "edit", [{"role": "user", "content": "x"}], contains_user_content=True)
+    assert gateway.limited == {}
