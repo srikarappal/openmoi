@@ -81,6 +81,20 @@ def replace_section(text: str, heading: str, body: str) -> str:
     return "\n".join([*lines[: start + 1], *body_lines, *tail]) + "\n"
 
 
+def append_to_section(text: str, heading: str, line: str) -> str:
+    """Add one line at the end of the body under '## heading', keeping every line already there (comments too); a
+    file without the section gets it at the end."""
+    lines = text.rstrip().splitlines()
+    visible = COMMENT.sub(blank_comment, text.rstrip()).splitlines()
+    start = heading_index(visible, heading)
+    if start is None:
+        return "\n".join([*lines, "", f"## {heading}", line]) + "\n"
+    end = next((index for index in range(start + 1, len(visible)) if is_section_heading(visible[index])), len(lines))
+    last = max(index for index in range(start, end) if lines[index].strip())
+    tail = lines[last + 1 :] if last + 1 < end else ["", *lines[end:]] if end < len(lines) else []
+    return "\n".join([*lines[: last + 1], line, *tail]) + "\n"
+
+
 def replace_body(text: str, body: str) -> str:
     """Keep the title line of a file and replace everything under it.
 

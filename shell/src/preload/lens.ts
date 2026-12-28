@@ -72,6 +72,52 @@ function report_when_shown(type: string, count: number, started: number): void {
   }
 }
 
+// A card you asked to see less like, or that one of your rules lowers, looks it in every lens, stock or designed:
+// faded and grey. It is set on the card's own style, which no lens style sheet outranks, as the card enters the page.
+const LESSENED_STYLE: Record<string, string> = { opacity: "0.42", filter: "grayscale(1)", transition: "opacity .45s ease, filter .45s ease" }
+const lessened = new Set<string>()
+
+function is_lessened(view_item: ViewItem): boolean {
+  return Boolean(view_item.feedback) || (view_item.reasons ?? []).some((reason) => reason.startsWith("less:") || reason.startsWith("demote:"))
+}
+
+function show_lessened(card: HTMLElement): void {
+  const on = lessened.has(card.dataset.itemId ?? "")
+  if (on === card.hasAttribute("data-lessened")) return
+  card.toggleAttribute("data-lessened", on)
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  for (const [name, value] of Object.entries(LESSENED_STYLE)) card.style.setProperty(name, on && !(still && name === "transition") ? value : "")
+}
+
+function cards_by_id(): Map<string, HTMLElement> {
+  return new Map(Array.from(document.querySelectorAll<HTMLElement>("[data-item-id]"), (card) => [card.dataset.itemId ?? "", card]))
+}
+
+// What a message says about which items are lessened, shown on the cards already in the page.
+function note_lessened(items: unknown): void {
+  const cards = cards_by_id()
+  for (const view_item of Array.isArray(items) ? (items as ViewItem[]) : []) {
+    const item_id = view_item?.item?.item_id
+    if (!item_id) continue
+    if (is_lessened(view_item)) lessened.add(item_id)
+    else lessened.delete(item_id)
+    const card = cards.get(item_id)
+    if (card) show_lessened(card)
+  }
+}
+
+// Cards a lens adds later, over however many frames, get the look as they arrive.
+new MutationObserver((changes) => {
+  if (!lessened.size) return
+  for (const change of changes) {
+    for (const node of change.addedNodes) {
+      if (!(node instanceof HTMLElement)) continue
+      if (node.dataset.itemId) show_lessened(node)
+      for (const card of node.querySelectorAll<HTMLElement>("[data-item-id]")) show_lessened(card)
+    }
+  }
+}).observe(document, { childList: true, subtree: true })
+
 // How long the lens took to handle each message, for the test gate's speed check.
 ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   const started = performance.now()
@@ -81,9 +127,11 @@ ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
     available_cursor = message.cursor === "more" || message.cursor === "deeper" ? message.cursor : null
   }
   const count = Array.isArray(message.items) ? message.items.length : 0
+  if (message.type === "render") lessened.clear()
   try {
     for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title, message.scene)
   } finally {
+    note_lessened(message.items)
     if (anchor) restore_anchor(anchor)
     schedule_buffer()
     if (message.type === "render" && count > 0) report_when_shown(message.type, count, started)
@@ -112,7 +160,12 @@ contextBridge.exposeInMainWorld("moi", {
   more: (cursor: string) => request_more(String(cursor)),
   seen: (item_ids: string[]) => send({ type: "seen", item_ids: Array.from(item_ids, String) }),
   less_like_this: (item_id: string) => {
-    if (by_you()) send({ type: "less_like_this", item_id: String(item_id) })
+    if (!by_you()) return
+    // The card fades under your finger; what openMoi makes of the press follows in the side panel.
+    lessened.add(String(item_id))
+    const card = cards_by_id().get(String(item_id))
+    if (card) show_lessened(card)
+    send({ type: "less_like_this", item_id: String(item_id) })
   },
   play: (item_id: string) => {
     if (by_you()) send({ type: "play", item_id: String(item_id) })

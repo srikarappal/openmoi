@@ -66,7 +66,7 @@ CLOUD_FEATURES: dict[str, tuple[str, ...]] = {
     "agents": ("agent_plan", "agent_read", "agent_compose"),
     "answers": ("ask",),
     "tagging": ("tag", "mentions"),
-    "edits": ("edit", "compile_rules", "compile_match"),
+    "edits": ("edit", "kind", "compile_rules", "compile_match"),
 }
 CloudFeature = Literal["summaries", "agents", "answers", "tagging", "edits"]
 

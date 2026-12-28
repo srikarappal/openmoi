@@ -55,6 +55,68 @@ describe("a post's picture on X", () => {
   })
 })
 
+// X's page as of late 2026, from a public profile: no test ids and no time element; ids end in what the part is.
+function new_post(handle: string, post_id: string, attachments = ""): string {
+  return `<div role="article" id="_r_1g_">
+    <a href="/${handle}/status/${post_id}"></a>
+    <article role="none">
+      <div><a href="/${handle}"><img src="https://pbs.twimg.com/profile_images/1/${handle}_normal.jpg" alt="${handle}"></a>
+        <div id="_r_1f_-author"><a href="/${handle}"><span>${handle.toUpperCase()}</span></a><a href="/${handle}"><span>@${handle}</span></a><a id="_r_1f_-time" href="/${handle}/status/${post_id}">19h</a></div>
+      </div>
+      <span id="_r_1f_-text">Watch the <a href="/astro">@astro</a> spacewalk</span>
+      <div id="_r_1f_-attachments">${attachments}</div>
+      <div id="_r_1f_-counts" role="group"><button aria-label="12 Replies. Reply"></button></div>
+    </article>
+  </div>`
+}
+
+describe("the shipped X spec on X's newer page", () => {
+  it("reads who, the words, the face and the picture, with the time out of the post's own id", () => {
+    const doc = page(
+      new_post("nasa", "2137141555320287367", `<img src="https://pbs.twimg.com/media/HaVO?format=jpg&amp;name=small" alt="Image">`) +
+        new_post("esa", "2136484613333627248", `<video poster="https://video.twimg.com/thumb/1.jpg"></video>`) +
+        new_post("jaxa", "2136220373238645168"),
+    )
+    expect(extract_records(doc, X_SPEC, "https://x.com/home")).toEqual([
+      {
+        url: "https://x.com/nasa/status/2137141555320287367",
+        native_id: "2137141555320287367",
+        author_name: "NASA",
+        author_handle: "nasa",
+        text: "Watch the @astro spacewalk",
+        published_at: "2026-12-27T11:00:27.615Z",
+        image_url: "https://pbs.twimg.com/media/HaVO?format=jpg&name=small",
+        "extra.avatar_url": "https://pbs.twimg.com/profile_images/1/nasa_normal.jpg",
+      },
+      {
+        url: "https://x.com/esa/status/2136484613333627248",
+        native_id: "2136484613333627248",
+        author_name: "ESA",
+        author_handle: "esa",
+        text: "Watch the @astro spacewalk",
+        published_at: "2026-12-25T15:30:00.440Z",
+        image_url: "https://video.twimg.com/thumb/1.jpg",
+        media_kind: "video",
+        "extra.avatar_url": "https://pbs.twimg.com/profile_images/1/esa_normal.jpg",
+      },
+      {
+        url: "https://x.com/jaxa/status/2136220373238645168",
+        native_id: "2136220373238645168",
+        author_name: "JAXA",
+        author_handle: "jaxa",
+        text: "Watch the @astro spacewalk",
+        published_at: "2026-12-24T22:00:00.692Z",
+        "extra.avatar_url": "https://pbs.twimg.com/profile_images/1/jaxa_normal.jpg",
+      },
+    ])
+  })
+
+  it("reads a time out of an id that carries one and nothing out of one that does not", () => {
+    expect(apply_transform("/NASA/status/2137141555320287367", "snowflake_time", "https://x.com/home")).toBe("2026-12-27T11:00:27.615Z")
+    expect(apply_transform("/story/42", "snowflake_time", "https://x.com/home")).toBeNull()
+  })
+})
+
 describe("extract_records with the shipped X spec", () => {
   it("reads posts, absolute urls, handles, media and ids", () => {
     const doc = page(

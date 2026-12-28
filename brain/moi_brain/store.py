@@ -278,12 +278,13 @@ class Store:
             rows = self.connection.execute(query, (*source_ids, iso(since))).fetchall()
         return [(Item.model_validate_json(item_json), datetime.fromisoformat(seen_at) if seen_at else None) for item_json, seen_at in rows]
 
-    def recent_items(self, since: datetime, limit: int = -1, untagged_only: bool = False) -> list[Item]:
-        """Unseen items after since, newest first. Ordinary catch up reads only the untagged index."""
-        condition = f"AND {UNTAGGED}" if untagged_only else ""
+    def recent_items(self, since: datetime, limit: int = -1, untagged_only: bool = False, seen_too: bool = False) -> list[Item]:
+        """Unseen items after since, newest first; with seen_too, the ones you already saw as well, which a view still
+        shows. Ordinary catch up reads only the untagged index."""
+        condition = f"{'' if seen_too else 'AND seen_at IS NULL'} {f'AND {UNTAGGED}' if untagged_only else ''}"
         with self.lock:
             rows = self.connection.execute(
-                f"SELECT item_json FROM items WHERE seen_at IS NULL AND COALESCE(published_at, fetched_at) >= ? {condition} "
+                f"SELECT item_json FROM items WHERE COALESCE(published_at, fetched_at) >= ? {condition} "
                 "ORDER BY COALESCE(published_at, fetched_at) DESC LIMIT ?",
                 (iso(since), limit),
             ).fetchall()

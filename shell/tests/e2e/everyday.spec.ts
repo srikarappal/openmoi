@@ -65,7 +65,12 @@ test("nested rules, pins and groups shape the feed in the real app", async () =>
     "## Rules\n* Hide politics unless it is from news or someone I know.\n* Pin posts about science.\n* Group by source.\n"
   const harness = await Harness.launch(world, { views: { feed } })
   try {
-    const text = await loaded(harness, "Senate debates")
+    await loaded(harness, "Senate debates")
+    // The pin needs the tagging pass to have named the science item, which follows the first drawing.
+    const text = await eventually(
+      () => harness.lens_text(),
+      (value) => value.includes("pinned: topic science") && value.indexOf("TECH") < value.indexOf("NEWS"),
+    )
     expect(text).not.toContain("Election results shake up tech policy")
     const [groups] = await harness.in_lenses<string[]>('Array.from(document.querySelectorAll(".group"), (node) => node.innerText)')
     expect(groups).toEqual(["TECH", "NEWS"])
@@ -101,7 +106,8 @@ test("an item's image reaches the lens through the media proxy, fetched without 
       `[...document.querySelectorAll("[data-item-id]")].map((card) => ({ alt: "", card: card.innerText, width: card.querySelector("img")?.naturalWidth ?? -1 }))`,
     )).flat()
     expect(loaded_images.find((image) => image.card.includes("Harbor lights"))?.width).toBe(1)
-    expect(loaded_images.find((image) => image.card.includes("Router admin"))?.width).toBe(0)
+    // A picture the proxy will not fetch (it leads to a private address) never loads: the lens takes it out of the card.
+    expect(loaded_images.find((image) => image.card.includes("Router admin"))?.width).toBe(-1)
     expect((await world.hits("/images/redirect")).length).toBe(1)
     expect((await world.hits("/images/pixel.png?moved=1")).length).toBe(1)
   } finally {

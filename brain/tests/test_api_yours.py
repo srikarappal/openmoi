@@ -66,16 +66,33 @@ def test_hand_edits_work_the_same_as_chat_edits(client, paths):
     assert all(view_item["reasons"] for view_item in page["items"])
 
 
-def test_less_like_this_writes_a_dislike_that_hides_the_item(client, paths):
+def test_less_like_this_names_the_kind_and_items_like_it_from_anyone_sink(client, paths):
+    """Less like this blocks neither the author nor the exact words. The view gets one plain line naming the kind of
+    item; the card pressed counts as that kind at once and the model then judges every other item by its meaning."""
     page = refreshed_page(client)
+    other = {"native_id": "9", "url": "https://x.com/zoe/status/9", "author_handle": "zoe", "text": "Queue around the block at our local bakery again"}
+    client.post("/ingest", json={"source_id": "x", "records": [other]})
     bakery = next(view_item["item"] for view_item in page["items"] if view_item["item"]["title"].startswith("Local bakery"))
-    proposal = client.post("/edit", json={"view_id": "feed", "text": "less like this", "item_id": bakery["item_id"]}).json()
-    assert proposal["changes"][0]["file"] == "memory/dislikes.md"
+    dislikes = (paths.memory / "dislikes.md").read_text()
+    proposal = client.post("/edit", json={"view_id": "feed", "text": "Less like this: Local bakery wins national prize", "item_id": bakery["item_id"]}).json()
+    [change] = proposal["changes"]
+    assert change["file"] == "views/feed.md"
+    assert [line for line in change["diff"].splitlines() if line[:1] in "+-" and line[:3] not in ("+++", "---")] == ["+* Less local bakery stories."]
     client.post("/edit/apply", json={"proposal_id": proposal["proposal_id"]})
-    assert 'Posts like "Local bakery wins national prize"' in (paths.memory / "dislikes.md").read_text()
-    shown = titles(client.post("/view/feed", json={}).json())
-    assert "Local bakery wins national prize" not in shown
-    assert "New laptop chip doubles battery life" in shown
+    assert (paths.memory / "dislikes.md").read_text() == dislikes
+    # The card you pressed is deprioritized right away, with no model call in between.
+    now = {view_item["item"]["title"] or view_item["item"]["text"]: view_item["reasons"] for view_item in client.post("/view/feed", json={"limit": 100}).json()["items"]}
+    assert now["Local bakery wins national prize"][0] == "less: local bakery stories"
+    deadline = time.monotonic() + 10
+    page = client.post("/view/feed", json={"limit": 100}).json()
+    while time.monotonic() < deadline and not any(view_item["reasons"][0].startswith("less:") for view_item in page["items"] if view_item["item"]["text"] == other["text"]):
+        time.sleep(0.05)
+        page = client.post("/view/feed", json={"limit": 100}).json()
+    shown = titles(page)
+    # Both are still there, last: the one pressed and the one like it from someone else, in other words.
+    assert set(shown[-2:]) == {"Local bakery wins national prize", other["text"]}
+    assert [view_item["reasons"][0] for view_item in page["items"][-2:]] == ["less: local bakery stories"] * 2
+    assert not [view_item for view_item in page["items"][:-2] if any(reason.startswith("less:") for reason in view_item["reasons"])]
 
 
 def test_a_rule_on_a_new_topic_retags_recent_items(client, paths):

@@ -68,7 +68,7 @@ def test_the_welcome_lists_page_sources_for_passive_reading(extension):
     [x_source] = extension.welcome["passive"]
     assert x_source["source_id"] == "x"
     assert x_source["url_prefix"] == "https://x.com/home"
-    assert x_source["spec"]["item_root"] == "article[data-testid='tweet']"
+    assert x_source["spec"]["item_root"] == "div[role='article']:has(> a[href*='/status/']), article[data-testid='tweet']"
 
 
 def test_calls_are_forwarded_to_chrome(client, extension):

@@ -202,6 +202,39 @@ describe("preloads", () => {
     }
   })
 
+  it("fades and greys a card you ask to see less like or that a rule of yours lowers, whatever lens drew it", async () => {
+    Object.defineProperty(navigator, "userActivation", { configurable: true, value: { isActive: true } })
+    await import("../../src/preload/lens")
+    const moi = exposed.moi as Record<string, (...args: unknown[]) => unknown>
+    const card = (item_id: string) => {
+      const node = document.createElement("article")
+      node.dataset.itemId = item_id
+      return node
+    }
+    const look = (item_id: string) => {
+      const node = document.querySelector<HTMLElement>(`[data-item-id="${item_id}"]`)
+      return node ? [node.style.opacity, node.style.filter, node.hasAttribute("data-lessened")] : null
+    }
+    const entry = (item_id: string, reasons: string[], feedback?: string) => ({ item: { item_id }, reasons, ...(feedback ? { feedback } : {}) })
+    document.body.replaceChildren(card("a"), card("b"), card("c"))
+    moi.on_update(() => undefined)
+    ipcRenderer.emit("moi:lens", {}, { type: "update", cursor: null, items: [entry("a", ["recent", "from x"]), entry("b", ["less: celebrity gossip", "recent"]), entry("c", ["recent"], "recorded")] })
+    expect([look("a"), look("b"), look("c")]).toEqual([["", "", false], ["0.42", "grayscale(1)", true], ["0.42", "grayscale(1)", true]])
+    // Your press fades the card at once, before openMoi has answered.
+    moi.less_like_this("a")
+    expect(look("a")).toEqual(["0.42", "grayscale(1)", true])
+    // A rule you took back: the card is itself again.
+    ipcRenderer.emit("moi:lens", {}, { type: "update", cursor: null, items: [entry("b", ["recent"])] })
+    expect(look("b")).toEqual(["", "", false])
+    // A card the lens adds later, in its own time and inside its own wrapper, arrives faded.
+    document.querySelector("[data-item-id='c']")?.remove()
+    const section = document.createElement("section")
+    section.append(card("c"))
+    document.body.append(section)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(look("c")).toEqual(["0.42", "grayscale(1)", true])
+  })
+
   it("ignores open and less like this that no click or key press asked for", async () => {
     Object.defineProperty(navigator, "userActivation", { configurable: true, value: { isActive: false } })
     await import("../../src/preload/lens")

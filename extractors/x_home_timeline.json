@@ -1,28 +1,118 @@
 {
-  "domain": "x.com",
-  "path_pattern": "/home",
-  "page_type": "home_timeline",
-  "version": 2,
-  "start_url": "https://x.com/home",
-  "item_root": "article[data-testid='tweet']",
-  "native_id": {"select": "a[href*='/status/']:has(time)", "take": "attr:href", "transform": "regex:/status/(\\d+)"},
-  "fields": {
-    "url": {"select": "a[href*='/status/']:has(time)", "take": "attr:href", "transform": "absolute_url"},
-    "author_name": {"select": "[data-testid='User-Name'] span", "take": "text", "optional": true},
-    "author_handle": {"select": "[data-testid='User-Name'] a[href^='/']", "take": "attr:href", "transform": "strip_prefix:/", "optional": true},
-    "text": {"select": "[data-testid='tweetText']", "take": "text", "optional": true},
-    "published_at": {"select": "time", "take": "attr:datetime", "optional": true},
-    "image_url": {
-      "select": "[data-testid='tweetPhoto'] img", "take": "attr:src", "optional": true,
-      "otherwise": {
-        "select": "[data-testid='tweetPhoto'] [style*='background-image']", "take": "attr:style", "transform": "regex:url\\([\"']?(https:[^\"')]+)", "optional": true,
-        "otherwise": {
-          "select": "video[poster]", "take": "attr:poster", "optional": true,
-          "otherwise": {"select": "[data-testid='card.wrapper'] img", "take": "attr:src", "optional": true}
-        }
-      }
-    },
-    "media_kind": {"select": "[data-testid='videoPlayer']", "take": "const:video", "optional": true}
+ "domain": "x.com",
+ "path_pattern": "/home",
+ "page_type": "home_timeline",
+ "version": 3,
+ "start_url": "https://x.com/home",
+ "item_root": "div[role='article']:has(> a[href*='/status/']), article[data-testid='tweet']",
+ "native_id": {
+  "select": "a[href*='/status/']:has(time)",
+  "take": "attr:href",
+  "transform": "regex:/status/(\\d+)",
+  "otherwise": {
+   "select": ":scope > a[href*='/status/']",
+   "take": "attr:href",
+   "transform": "regex:/status/(\\d+)"
+  }
+ },
+ "fields": {
+  "url": {
+   "select": "a[href*='/status/']:has(time)",
+   "take": "attr:href",
+   "transform": "absolute_url",
+   "otherwise": {
+    "select": ":scope > a[href*='/status/']",
+    "take": "attr:href",
+    "transform": "absolute_url"
+   }
   },
-  "pagination": {"kind": "scroll", "step_px": 1200}
+  "author_name": {
+   "select": "[id$='-author'] a[href^='/']",
+   "take": "text",
+   "optional": true,
+   "otherwise": {
+    "select": "[data-testid='User-Name'] span",
+    "take": "text",
+    "optional": true
+   }
+  },
+  "author_handle": {
+   "select": "[id$='-author'] a[href^='/']",
+   "take": "attr:href",
+   "transform": "strip_prefix:/",
+   "optional": true,
+   "otherwise": {
+    "select": "[data-testid='User-Name'] a[href^='/']",
+    "take": "attr:href",
+    "transform": "strip_prefix:/",
+    "optional": true
+   }
+  },
+  "text": {
+   "select": "[id$='-text']",
+   "take": "text",
+   "optional": true,
+   "otherwise": {
+    "select": "[data-testid='tweetText']",
+    "take": "text",
+    "optional": true
+   }
+  },
+  "published_at": {
+   "select": "time",
+   "take": "attr:datetime",
+   "optional": true,
+   "otherwise": {
+    "select": ":scope > a[href*='/status/']",
+    "take": "attr:href",
+    "transform": "snowflake_time",
+    "optional": true
+   }
+  },
+  "image_url": {
+   "select": "[id$='-attachments'] img[src*='/media/']",
+   "take": "attr:src",
+   "optional": true,
+   "otherwise": {
+    "select": "[id$='-attachments'] video[poster]",
+    "take": "attr:poster",
+    "optional": true,
+    "otherwise": {
+     "select": "[data-testid='tweetPhoto'] img",
+     "take": "attr:src",
+     "optional": true,
+     "otherwise": {
+      "select": "[data-testid='tweetPhoto'] [style*='background-image']",
+      "take": "attr:style",
+      "transform": "regex:url\\([\"']?(https:[^\"')]+)",
+      "optional": true,
+      "otherwise": {
+       "select": "video[poster]",
+       "take": "attr:poster",
+       "optional": true,
+       "otherwise": {
+        "select": "[id$='-attachments'] img[src*='card_img'], [data-testid='card.wrapper'] img",
+        "take": "attr:src",
+        "optional": true
+       }
+      }
+     }
+    }
+   }
+  },
+  "media_kind": {
+   "select": "[id$='-attachments'] video, [data-testid='videoPlayer']",
+   "take": "const:video",
+   "optional": true
+  },
+  "extra.avatar_url": {
+   "select": "img[src*='profile_images']",
+   "take": "attr:src",
+   "optional": true
+  }
+ },
+ "pagination": {
+  "kind": "scroll",
+  "step_px": 1200
+ }
 }

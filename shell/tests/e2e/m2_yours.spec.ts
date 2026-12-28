@@ -52,21 +52,32 @@ test("a chat edit hides shorts and politics, puts maya first and explains why", 
   }
 })
 
-test("less like this proposes a dislike and confirming hides the item everywhere", async () => {
+test("less like this fades the card and adds one line about its kind: the author and the exact words are not blocked", async () => {
   const harness = await Harness.launch(world)
+  const bakery = `[...document.querySelectorAll("[data-item-id]")].find((node) => node.innerText.includes("Local bakery"))`
+  const look = () => harness.in_lenses<string>(`(() => { const card = ${bakery}; return card ? card.style.opacity + " " + card.style.filter : "" })()`).then((found) => found.find(Boolean) ?? "")
   try {
     await loaded(harness, "Local bakery wins national prize")
-    await harness.click_lens(`[...document.querySelectorAll("[data-item-id]")].find((node) => node.innerText.includes("Local bakery")).querySelector(".less")`)
+    await harness.click_lens(`${bakery}.querySelector(".less")`)
+    // The card fades and greys under the press, before openMoi has said anything.
+    await expect.poll(look).toBe("0.42 grayscale(1)")
     await expect(harness.chrome.locator(".message.you").last()).toHaveText("Less like this: Local bakery wins national prize")
-    await expect(harness.chrome.locator(".message.moi .diff").first()).toContainText("memory/dislikes.md")
+    const diff = harness.chrome.locator(".message.moi .diff").first()
+    await expect(diff).toContainText("views/feed.md")
+    await expect(diff).toContainText("+* Less local bakery stories.")
+    await expect(harness.chrome.locator(".message.moi").last()).toContainText("Show less of this kind here, whoever posts it: local bakery stories.")
     await harness.chrome.locator(".proposal_actions .confirm").click()
+    await expect.poll(() => harness.file("views/feed.md")).toContain("* Less local bakery stories.")
+    expect(harness.file("memory/dislikes.md")).not.toContain("bakery")
+    // It is still there: lowered, with why, faded on the redrawn page too.
     const text = await eventually(
       () => harness.lens_text(),
-      (value) => !value.includes("Local bakery"),
+      (value) => value.includes("less: local bakery stories"),
     )
-    expect(text).not.toContain("Local bakery")
+    expect(text).toContain("Local bakery wins national prize")
     expect(text).toContain("New laptop chip")
-    expect(harness.file("memory/dislikes.md")).toContain('* Posts like "Local bakery wins national prize"')
+    await expect.poll(look).toBe("0.42 grayscale(1)")
+    await expect.poll(() => harness.in_lenses<boolean>(`${bakery}?.matches("[data-item-id]:last-of-type") ?? false`).then((found) => found.some(Boolean))).toBe(true)
   } finally {
     await harness.close()
   }

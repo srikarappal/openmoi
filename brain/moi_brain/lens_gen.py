@@ -26,7 +26,8 @@ moi.open(item_id)                      open the original
 moi.more(cursor)                       ask for the next page when cursor is not null and the end of the list is visible,
                                        also right after a render or append that leaves the end visible (observe the end again)
 moi.seen(item_ids)                     report items that were visible for at least one second
-moi.less_like_this(item_id)            the person wants fewer items like this one
+moi.less_like_this(item_id)            the person wants fewer items like this one; the host fades and greys that card
+                                       itself and every card a rule of theirs lowers, so the lens adds no look for it
 moi.play(item_id)                      play a YouTube video in the host's player above the lens (on a click only)
 moi.save(item_id, list) / moi.unsave(item_id, list)  keep the item in a list of the person's, or take it out (on a
                                        click only). Name the list and its button for what the item is: "wishlist" and

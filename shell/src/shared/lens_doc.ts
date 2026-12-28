@@ -45,8 +45,8 @@ export function lens_request_allowed(url: string): boolean {
   return url.startsWith("data:") || url.startsWith("moi-media:")
 }
 
-// Items as a lens gets them: each image (the item's and those of a reader article) through the media proxy, so the lens
-// never sees a web address it could load; an image the proxy will not take is left out.
+// Items as a lens gets them: each image (the item's, its author's picture and those of a reader article) through the
+// media proxy, so the lens never sees a web address it could load; an image the proxy will not take is left out.
 export function with_media(items: ViewItem[], to_media: (url: string) => string | null): ViewItem[] {
   return items.map((view_item) => {
     const item = view_item.item
@@ -61,7 +61,10 @@ export function with_media(items: ViewItem[], to_media: (url: string) => string 
     } catch {
       blocks = undefined
     }
-    const extra = blocks === undefined ? item.extra : { ...item.extra, blocks }
+    const extra: Record<string, string> = blocks === undefined ? { ...item.extra } : { ...item.extra, blocks }
+    const avatar_url = extra.avatar_url ? to_media(extra.avatar_url) : null
+    if (avatar_url) extra.avatar_url = avatar_url
+    else delete extra.avatar_url
     return { ...view_item, item: { ...item, image_url, extra } }
   })
 }

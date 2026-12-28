@@ -45,6 +45,7 @@ JUDGED_PHRASES = (
     (("rage bait", "angry", "anger"), "angry", "Is this written to make people angry?", "yes_no", "eq", "yes"),
     (("job changes",), "job_change", "Is this about someone starting a new job?", "yes_no", "eq", "no"),
 )
+KIND_FILLERS = ("stories", "posts", "about", "and")
 JUDGE_WORDS = {
     "event": ("event", "birthday", "meetup", "party", "concert"),
     "angry": ("outrage", "furious", "disgrace", "destroyed"),
@@ -76,7 +77,17 @@ def judge(name: str, words: str) -> str:
         return match.group() if match else "unknown"
     if name in JUDGE_WORDS:
         return "yes" if any(word in words for word in JUDGE_WORDS[name]) else "no"
+    if name.startswith("less_"):
+        # A kind of item you asked for less of: the fake model says yes to items with every word of the kind.
+        return "yes" if all(word in words for word in name.split("_")[1:] if word not in KIND_FILLERS) else "no"
     return "unknown"
+
+
+def kind(payload: dict[str, Any], base_url: str) -> str:
+    """What kind of item this is: the fake model goes by the first two words of its title or text."""
+    item = request_of(payload)["item"]
+    words = EMBED_WORD.findall(f"{item.get('title') or item.get('text') or ''}".lower())
+    return json.dumps({"kind": f"{' '.join(words[:2])} stories"})
 
 
 def tag(payload: dict[str, Any], base_url: str) -> str:
@@ -234,9 +245,6 @@ def edit(payload: dict[str, Any], base_url: str) -> str:
         edits.append({"file": view_file, "section": "Rules", "text": "\n".join(bullet_lines(files.get(view_file, ""), "Rules") + new_rules)})
     if "vegetarian" in ask:
         edits.append({"file": "memory/about_me.md", "section": None, "text": "\n".join([*bullet_lines(files.get("memory/about_me.md", ""), None), "* Vegetarian."])})
-    if "less like this" in ask and request.get("item"):
-        line = f"* Posts like \"{request['item']['title']}\""
-        edits.append({"file": "memory/dislikes.md", "section": None, "text": "\n".join([*bullet_lines(files.get("memory/dislikes.md", ""), None), line])})
     if "edition" in ask or "visit" in ask:
         edits.append({"file": view_file, "section": "Time", "text": f"* {request['request'].strip().rstrip('.')}."})
     if "column" in ask or "magazine" in ask or "compact" in ask:
@@ -355,7 +363,7 @@ def lens_patch(payload: dict[str, Any], base_url: str) -> str:
         return json.dumps({"edits": [{"find": "moi.ready()", "replace": "moi.never_ready()"}]})
     first_try = not request["last_error"]
     if "NOALT" in layout and first_try:
-        return json.dumps({"edits": [{"find": 'image.alt = ""\n      image.src = item.image_url', "replace": "image.src = item.image_url"}]})
+        return json.dumps({"edits": [{"find": 'image.alt = ""\n    image.src = item.image_url', "replace": "image.src = item.image_url"}]})
     if "SLOW" in layout and first_try:
         return json.dumps({"edits": [{"find": "  function add(items) {\n", "replace": "  function add(items) {\n    const until = performance.now() + 120\n    while (performance.now() < until) {}\n"}]})
     if "HARDCODED" in layout and first_try:
@@ -480,7 +488,7 @@ def script(payload: dict[str, Any], base_url: str) -> str:
     return json.dumps({"title": f"{request['view']} in brief", "scenes": scenes})
 
 
-HANDLERS = {"script": script, "echo": echo, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
+HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
 
 
 def model_reply(task: str, payload: dict[str, Any], base_url: str) -> str:

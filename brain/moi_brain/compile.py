@@ -60,6 +60,13 @@ RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "sum
 NEEDS_WHEN = ("hide", "boost", "demote", "limit", "pin")
 FIXED_FIELDS = (*FIELDS, "source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
 JUDGMENT_NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+MAX_JUDGMENT_NAME = 40
+# The names of the questions "Less ..." lines ask start with this.
+LESS_PREFIX = "less_"
+# "Less <a kind of item>." in a view's Rules or in dislikes.md: fewer items of that kind, whoever they are from.
+LESS_LINE = re.compile(r"less\s+(?:of\s+|like:?\s+)?(.{3,100}?)[.!\s]*", re.IGNORECASE)
+LESS_NEEDS_MODEL = re.compile(r"\d|\b(unless|except|than|per|a day|from)\b", re.IGNORECASE)
+LESS_WEIGHT = 3.0
 MAX_QUESTION = 200
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\s*([ap])\.?m\b\.?|\b(\d{1,2}):(\d{2})\b|\b(\d{1,2})\s*([ap])\.?m\b\.?|\b(noon|midnight)\b")
 EDITION_COUNT = re.compile(r"\b(\d+)\s+(?:items|posts|stories|things|cards)\b")
@@ -399,6 +406,29 @@ def parse_form_section(text: str) -> tuple[FormSpec | None, list[str]]:
     if spec is None:
         return None, [f"No form openMoi knows in: {words[:80]} (it can make {known_forms()})"]
     return (spec if FORMS[spec.form].steps else None), []
+
+
+def less_name(kind: str) -> str:
+    """The name a kind of item is judged under: less_boasting_about_getting_rich."""
+    return f"{LESS_PREFIX}{judgment_name(kind)}"[:MAX_JUDGMENT_NAME].strip("_")
+
+
+def less_rule(line: str) -> tuple[Rule, Judgment] | None:
+    """A line such as "Less boasting about getting rich." as a question the tagging pass answers for every item, by
+    meaning, with a demote of the items judged yes. It compiles without a model, so less like this works the same
+    whatever model is linked; the model's part is to judge each item. A single topic word ("less politics"), a number
+    or a condition ("less than 5 a day", "less crypto unless from Ars") is left to the model that compiles the other
+    rules."""
+    found = LESS_LINE.fullmatch(line.strip())
+    if not found or LESS_NEEDS_MODEL.search(found.group(1)) or len(found.group(1).split()) < 2:
+        return None
+    kind = found.group(1).strip()
+    judgment = Judgment(name=less_name(kind), question=f'Is this item an example of "{kind}"? Go by what it is about and how it is said, not by exact words.')
+    return Rule(do="demote", when=Condition(field=f"{JUDGED_PREFIX}{judgment.name}", op="eq", value="yes"), weight=LESS_WEIGHT), judgment
+
+
+def as_bullets(lines: list[str]) -> str:
+    return "\n".join(f"* {line}" for line in lines)
 
 
 def quick_filter(text: str) -> Rule | None:
@@ -813,7 +843,17 @@ class Compiler:
         return checked_match(draft, names)
 
     def compile_rules(self, rules_text: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
-        likes, dislikes = self.memory.likes(), self.memory.dislikes()
+        """Lines that ask for less of a kind of item compile here, without a model; the rest go to it together."""
+        view_lines, disliked = bullets(rules_text), bullets(self.memory.dislikes())
+        less = {line: found for line in [*view_lines, *disliked] if (found := less_rule(line))}
+        rules, judgments, summary = self.compile_other_rules(
+            as_bullets([line for line in view_lines if line not in less]), as_bullets([line for line in disliked if line not in less]), sources
+        )
+        asked = {judgment.name: judgment for judgment in [*judgments, *(judgment for _, judgment in less.values())]}
+        return [*rules, *(rule for rule, _ in less.values())], [asked[name] for name in sorted(asked)], " ".join(part for part in (summary, *less) if part)
+
+    def compile_other_rules(self, rules_text: str, dislikes: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
+        likes = self.memory.likes()
         if not (bullets(likes) or bullets(dislikes)):
             lines = bullets(rules_text)
             if not lines:

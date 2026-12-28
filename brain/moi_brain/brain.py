@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from moi_brain.compile import VIEW_ID, AppRef, BadInput, CompiledView, Compiler, Judgment, Rule, ViewInfo, check_view_id
+from moi_brain.compile import VIEW_ID, AppRef, BadInput, CompiledView, Compiler, Judgment, Rule, ViewInfo, check_view_id, less_name
 from moi_brain.agents import AgentKind, AgentRun, AgentRunner, Budget, ComposerReply, ItemSummary, PlanDraft, PlanStep, composer_messages, load_runs, plan_expiry, planner_messages, summary_messages
 from moi_brain.actions import KINDS, RATE_CAPS, RATE_WINDOW, UNDO_SECONDS, ActionAnchor, ActionDecision, ActionKind, ActionRequest, ActionResult, AuditLog, new_request_id, plain_url, policy_flag, state_key
 from moi_brain.answers import MAX_SOURCES, Answer, AnswerReply, answer_prompt, cited
@@ -60,6 +60,7 @@ from moi_brain.journal import matching_lines, roll_up
 from moi_brain.renditions import Rendition, Renditions
 from moi_brain.items import (
     HANDLE,
+    JUDGED_PREFIX,
     Event,
     Item,
     Mention,
@@ -1924,6 +1925,9 @@ class Brain:
     def propose_edit(self, view_id: str, request: str, item_id: str | None, scope: EditScope = "any") -> Proposal:
         """Chat: the editor sees the last two weeks of the journal and older lines that share words with the request."""
         item = self.store.get_item(item_id) if item_id else None
+        if item is not None:
+            # A reaction to a card (less like this) is one line about that kind of item, never a free edit.
+            return self.editor.propose_less(check_view_id(view_id), item)
         if scope == "layout" and not view_id.startswith(SITE_PREFIX):
             return self.propose_layout(check_view_id(view_id), request)
         older = matching_lines(self.paths.journal, request)
@@ -2138,6 +2142,9 @@ class Brain:
     def apply_edit(self, proposal_id: str) -> Proposal:
         """Acknowledge the file write before model work. Rollback needs only the layout hash."""
         proposal = self.editor.apply(proposal_id)
+        if exemplar := self.editor.take_exemplar(proposal_id):
+            # The card you pressed is of that kind by your own word, at once, before the model has judged the rest.
+            self.store.update_extra(exemplar[0], {f"{JUDGED_PREFIX}{less_name(exemplar[1])}": "yes"})
         if proposal.stock_layout:
             compiled = self.compiler.compiled(proposal.view_id, use_model=False)
             self.lenses.save_default(proposal.view_id, proposal.stock_layout, compiled.layout_hash)

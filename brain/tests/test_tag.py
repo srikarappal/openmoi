@@ -7,7 +7,7 @@ import pytest
 
 from moi_brain.compile import CompiledView, Condition, Rule
 from moi_brain.config import Settings, Slot
-from moi_brain.items import normalize
+from moi_brain.items import Event, normalize
 from moi_brain.llm import Gateway
 from moi_brain.store import Store
 from moi_brain.tag import BASE_TOPICS, Tagger, rule_topics, watch_list
@@ -121,13 +121,19 @@ def test_worker_survives_unexpected_errors(tagger, monkeypatch):
 
 
 def test_new_topics_send_recent_items_back_through_the_worker_once(tagger, tmp_path, services):
-    recent, old = make_item("1", "Sourdough starter tips"), make_item("2", "Sourdough history", hours_old=24 * 5)
-    tagger.store.upsert_items([recent, old])
+    """Everything a view still shows is asked again, a week back and whether you saw it or not: the cards in front of
+    you are the ones a new rule should change. Older items are left alone."""
+    recent, seen = make_item("1", "Sourdough starter tips"), make_item("3", "Sourdough for beginners", hours_old=24 * 5)
+    old = make_item("2", "Sourdough history", hours_old=24 * 9)
+    tagger.store.upsert_items([recent, seen, old])
+    tagger.store.add_events([Event(view_id="feed", item_id=seen.item_id, event_kind="seen")], NOW)
+    assert tagger.store.recent_items(NOW - timedelta(days=30)) != tagger.store.recent_items(NOW - timedelta(days=30), seen_too=True)
     tagger.ensure_current(list(BASE_TOPICS), NOW)
     wait_idle(tagger)
     tagger.ensure_current(TOPICS, NOW)
     wait_idle(tagger)
     assert tagger.store.get_item(recent.item_id).topics == ["sourdough"]
+    assert tagger.store.get_item(seen.item_id).topics == ["sourdough"]
     assert tagger.store.get_item(old.item_id).tagged is False
     assert json.loads((tmp_path / "tagged.json").read_text()) == {"topics": TOPICS, "questions": {}}
     calls = len(services.model_calls("tag"))

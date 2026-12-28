@@ -5,7 +5,7 @@ from datetime import datetime
 from operator import itemgetter
 from typing import Literal
 
-from moi_brain.compile import AllOf, AnyOf, Condition, NotOf, Rule, When
+from moi_brain.compile import LESS_PREFIX, AllOf, AnyOf, Condition, NotOf, Rule, When
 from moi_brain.fields import FIELDS, number_of
 from moi_brain.items import JUDGED_PREFIX, Item, ViewItem, site_host, source_matches
 from moi_brain.mashups import MAX_RELATED, as_related, site_of
@@ -146,9 +146,18 @@ def describe(when: When) -> str:
     return f"{label} {', '.join(plain(value) for value in values)}"
 
 
+def moved_reason(rule: Rule) -> str:
+    """How a rule moved an item: "boost: author maya", "pinned: topic science", or "less: celebrity gossip" for a kind
+    of item you asked to see less of."""
+    kind = rule.when.field.removeprefix(f"{JUDGED_PREFIX}{LESS_PREFIX}") if isinstance(rule.when, Condition) else ""
+    if rule.do == "demote" and isinstance(rule.when, Condition) and kind != rule.when.field:
+        return f"less: {kind.replace('_', ' ')}"
+    return f"{rule.do if rule.do != 'pin' else 'pinned'}: {describe(rule.when)}"
+
+
 def reasons(item: Item, moved: list[Rule], now: datetime) -> list[str]:
     """Why an item is where it is: the rules that moved it, how recent it is and where it is from."""
-    found = [f"{rule.do if rule.do != 'pin' else 'pinned'}: {describe(rule.when)}" for rule in moved if rule.when]
+    found = [moved_reason(rule) for rule in moved if rule.when]
     if age_hours(item, now) <= RECENT_HOURS:
         found.append("recent")
     found.append(f"from {item.source_id}")

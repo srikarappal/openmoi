@@ -1,4 +1,4 @@
-from moi_brain.md import body_text, bullets, parse_sections, replace_body, replace_section, section_text
+from moi_brain.md import append_to_section, body_text, bullets, parse_sections, replace_body, replace_section, section_text
 
 VIEW = """# Feed
 
@@ -73,3 +73,11 @@ def test_headings_that_differ_only_in_case_read_and_edit_the_same_copy():
     edited = replace_section(text, "Rules", "* fresh")
     assert section_text(parse_sections(edited)[1], "rules") == "* fresh"
 
+
+
+def test_append_to_section_keeps_every_line_and_adds_a_missing_section():
+    text = "# Feed\n\n## Sources\n* X\n\n## Rules\n* No shorts.\n<!-- mine -->\n\n## Layout\nGrid\n"
+    assert append_to_section(text, "rules", "* Less gossip.") == text.replace("<!-- mine -->\n", "<!-- mine -->\n* Less gossip.\n")
+    assert append_to_section("# Feed\n\n## Rules\n\n## Layout\n", "Rules", "* a") == "# Feed\n\n## Rules\n* a\n\n## Layout\n"
+    assert append_to_section("# Feed\n\n## Sources\n* X\n", "Rules", "* a") == "# Feed\n\n## Sources\n* X\n\n## Rules\n* a\n"
+    assert append_to_section("# Feed\n\n## Layout\nGrid", "Layout", "Wide") == "# Feed\n\n## Layout\nGrid\nWide\n"

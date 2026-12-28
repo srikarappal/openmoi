@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from moi_brain.compile import BadInput, Compiler, Condition, Rule, SourceRef, check_view_id, describe_sources, parse_sources, source_ids, usable_rules
+from moi_brain.compile import BadInput, Compiler, Condition, Rule, SourceRef, check_view_id, describe_sources, less_rule, parse_sources, source_ids, usable_rules
 from moi_brain.config import Paths, Settings, Slot
 from moi_brain.llm import Gateway
 from moi_brain.memory import Memory
@@ -255,3 +255,46 @@ def test_any_page_can_be_a_source():
     assert warnings == ["No page address found in: Page: nothing here"]
     assert describe_sources(sources) == "Reading 3 pages."
 
+
+
+def test_less_of_a_kind_compiles_without_a_model_into_a_question_every_item_is_asked(compiler, services):
+    """Less like this in plain words: the line needs no model to become a rule; the model's part is to judge items."""
+    write_view(compiler, "# Feed\n## Sources\n* X\n## Rules\n* Less boasting about getting rich.\n* less of Celebrity Gossip\n")
+    compiled = compiler.compiled("feed")
+    assert services.model_calls() == []
+    assert [(judgment.name, judgment.answer) for judgment in compiled.judgments] == [("less_boasting_about_getting_rich", "yes_no"), ("less_celebrity_gossip", "yes_no")]
+    assert compiled.judgments[0].question == 'Is this item an example of "boasting about getting rich"? Go by what it is about and how it is said, not by exact words.'
+    assert [(rule.do, rule.weight, rule.when.field, rule.when.value) for rule in compiled.rules] == [
+        ("demote", 3.0, "judged:less_boasting_about_getting_rich", "yes"),
+        ("demote", 3.0, "judged:less_celebrity_gossip", "yes"),
+    ]
+    assert compiled.summary == "Reading X. Less boasting about getting rich. less of Celebrity Gossip"
+
+
+def test_less_lines_in_dislikes_apply_to_every_view_and_other_lines_still_go_to_the_model(compiler, services):
+    (compiler.paths.memory / "dislikes.md").write_text("# Dislikes\n* Less vague motivational one liners.\n* crypto\n")
+    write_view(compiler, "# Feed\n## Sources\n* X\n## Rules\n* Hide politics.\n* Less celebrity gossip.\n")
+    compiled = compiler.compiled("feed")
+    [call] = services.model_calls("compile_rules")
+    asked = json.loads(call["payload"]["messages"][1]["content"])
+    # The model compiles only what needs it: the less lines are not sent to it at all.
+    assert (asked["view_rules"], asked["dislikes"]) == (["Hide politics."], ["crypto"])
+    assert sorted(judgment.name for judgment in compiled.judgments) == ["less_celebrity_gossip", "less_vague_motivational_one_liners"]
+    assert sorted((rule.do, rule.when.field) for rule in compiled.rules) == [
+        ("demote", "judged:less_celebrity_gossip"),
+        ("demote", "judged:less_vague_motivational_one_liners"),
+        ("hide", "topic"),
+        ("hide", "topic"),
+    ]
+
+
+@pytest.mark.parametrize("line", ["Less politics.", "Less than 5 posts a day from X", "less crypto unless from Ars", "No celebrity gossip.", "Lessons about money"])
+def test_a_topic_word_a_number_or_a_condition_is_not_a_less_line(line):
+    assert less_rule(line) is None
+
+
+def test_a_long_kind_still_gets_a_name_and_question_that_fit():
+    rule, judgment = less_rule(f"Less {'very long kind of thing ' * 4}")
+    assert len(judgment.name) <= 40 and judgment.name.startswith("less_very_long_kind")
+    assert len(judgment.question) <= 200
+    assert rule.when.field == f"judged:{judgment.name}"

@@ -30,7 +30,9 @@ from moi_brain.store import Store
 
 BASE_TOPICS = ("politics", "crypto", "sports", "celebrity", "technology", "science", "business", "health", "gaming", "climate")
 BATCH_SIZE = 10
-RETAG_WINDOW = timedelta(days=3)
+# A rule that asks something new is put to everything a view still shows: a week back, seen or not, so the cards in
+# front of you change with the rule you just wrote.
+RETAG_WINDOW = timedelta(days=7)
 MAX_RETAG = 200
 MAX_TAG_TEXT = 200
 RETRY_SECONDS = 60.0
@@ -249,7 +251,7 @@ class Tagger:
         if changed:
             write_atomic(self.state_file, json.dumps({"topics": topics, "questions": questions}))
         if added:
-            self.enqueue(self.store.recent_items(now - RETAG_WINDOW, MAX_RETAG))
+            self.enqueue(self.store.recent_items(now - RETAG_WINDOW, MAX_RETAG, seen_too=True))
         else:
             self.catch_up(now, judgments)
 
@@ -259,7 +261,7 @@ class Tagger:
         if self.busy or (not self.healthy and time.monotonic() - self.failed_at < RETRY_SECONDS):
             return
         if judgments:
-            untagged = [item for item in self.store.recent_items(now - RETAG_WINDOW) if not item.tagged or not is_judged(item, judgments)]
+            untagged = [item for item in self.store.recent_items(now - RETAG_WINDOW, seen_too=True) if not item.tagged or not is_judged(item, judgments)]
         else:
             untagged = self.store.recent_items(now - RETAG_WINDOW, MAX_RETAG, untagged_only=True)
         if untagged:

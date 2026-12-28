@@ -128,7 +128,10 @@ describe("lens documents", () => {
     const article = { item: { item_id: "a", url: "https://a.example/1", image_url: "https://i/a.jpg", extra: { blocks: JSON.stringify(blocks), site: "a" } }, reasons: [] }
     const broken = { item: { item_id: "b", image_url: "javascript:alert(1)", extra: { blocks: "not json" } }, reasons: [] }
     const plain = { item: { item_id: "c", image_url: null, extra: {} }, reasons: ["recent"] }
+    const posts = [{ item: { item_id: "d", image_url: null, extra: { avatar_url: "https://i/me.jpg", lang: "en" } }, reasons: [] }, { item: { item_id: "e", image_url: null, extra: { avatar_url: "file:///etc/passwd" } }, reasons: [] }]
     const to_media = (url: string) => (url.startsWith("https://") ? `moi-media://m/${url.slice(-5)}` : null)
+    // An author's picture goes the same way: through the proxy, or not at all.
+    expect(with_media(posts as never, to_media).map((entry) => entry.item.extra)).toEqual([{ avatar_url: "moi-media://m/e.jpg", lang: "en" }, {}])
     const [first, second, third] = with_media([article, broken, plain] as never, to_media)
     expect(first.item.image_url).toBe("moi-media://m/a.jpg")
     expect(first.item.url).toBe("https://a.example/1")

@@ -48,12 +48,19 @@ function take_value(target: Element, take: string): string | null {
   return null
 }
 
+const SNOWFLAKE_EPOCH_MS = 1_288_834_974_657
+
 export function apply_transform(value: string, transform: string | null, page_url: string): string | null {
   if (!transform) return value
   if (transform === "absolute_url") return absolute_url(value, page_url)
   if (transform === "iso_datetime") {
     const moment = Date.parse(value)
     return Number.isNaN(moment) ? null : new Date(moment).toISOString()
+  }
+  // A post id that carries its own time: X's ids count milliseconds since November 2010 in their high bits.
+  if (transform === "snowflake_time") {
+    const id = /\d{15,20}/.exec(value)?.[0]
+    return id ? new Date(Number(BigInt(id) >> BigInt(22)) + SNOWFLAKE_EPOCH_MS).toISOString() : null
   }
   if (transform.startsWith("regex:")) {
     const match = safe_regex(transform.slice(6))?.exec(value)
