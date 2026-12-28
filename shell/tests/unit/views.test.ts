@@ -57,6 +57,36 @@ describe("ViewController page sources", () => {
     }
   })
 
+  it("does not read again as the sign in tab opens on the wall, nor over and over while you are still signed out", async () => {
+    vi.useFakeTimers()
+    try {
+      // The real X sends a signed out reader to its front door, which is where the sign in tab then opens.
+      const wall: FillOutcome = { status: "challenge", url: "https://x.com/?mx=2", driver: "openmoi" }
+      const { views, context, sources } = make_views([wall, wall, { status: "read", delivered: 12, driver: "openmoi" }])
+      await views.refresh(context, false)
+      // The tab loads the front door and X then redraws it at the same address, as the real X does.
+      views.site_visited("https://x.com/")
+      views.site_visited("https://x.com/")
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(sources.fill).toHaveBeenCalledTimes(1)
+      // You look around X without signing in: one read finds the wall again, the next pages bring none for a while.
+      views.site_visited("https://x.com/explore")
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(sources.fill).toHaveBeenCalledTimes(2)
+      views.site_visited("https://x.com/")
+      views.site_visited("https://x.com/explore")
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(sources.fill).toHaveBeenCalledTimes(2)
+      // Later you are in: the next page of X brings the read that works.
+      await vi.advanceTimersByTimeAsync(30_000)
+      views.site_visited("https://x.com/home")
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(sources.fill).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("asks for Chrome when openMoi's own session hits a login wall, then reads again once Chrome connects", async () => {
     const { views, context, sources, hooks } = make_views([
       { status: "challenge", url: "https://x.com/login", driver: "openmoi" },
@@ -69,7 +99,7 @@ describe("ViewController page sources", () => {
     expect(sources.fill).toHaveBeenCalledTimes(1)
     // The button opens a tab of openMoi (its own session is the one that has to be signed in), never your browser.
     expect(hooks.notify).toHaveBeenCalledWith(
-      expect.stringContaining("X needs you to sign in once, here inside openMoi. Press Sign in here and use X's own password"),
+      "X needs you to sign in once, here inside openMoi: another browser does not count. Use X's own password, Google's sign in is refused in here.",
       undefined,
       "source:x",
       { label: "Sign in here", command: { type: "open_tab", url: "https://x.com/login" } },

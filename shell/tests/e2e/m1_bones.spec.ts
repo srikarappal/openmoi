@@ -122,7 +122,7 @@ test("you sign in to X in a tab of openMoi, where it reads: X is then read by it
   try {
     await x_session(harness, false)
     const wall = harness.chrome.locator(".notice", { hasText: "X needs you to sign in once, here inside openMoi" })
-    await expect(wall).toContainText("Being signed in in another browser does not count.", { timeout: 45_000 })
+    await expect(wall).toContainText("another browser does not count. Use X's own password", { timeout: 45_000 })
     expect(await harness.lens_text()).not.toContain("Post number")
     // The button opens the sign in page in a tab of openMoi itself.
     await wall.getByRole("button", { name: "Sign in here" }).click()
@@ -130,7 +130,8 @@ test("you sign in to X in a tab of openMoi, where it reads: X is then read by it
     await expect(harness.chrome.locator(".address input")).toHaveValue(/x_login\.html/)
     // You sign in there: the site sets its session and takes you to your timeline.
     await x_session(harness, true)
-    await harness.app.evaluate(({ webContents }, home) => webContents.getAllWebContents().find((contents) => contents.getURL().includes("x_login.html"))?.loadURL(home), world.page("x_home_signed_in.html"))
+    await harness.chrome.locator(".address input").fill(world.page("x_home_signed_in.html"))
+    await harness.chrome.locator(".address input").press("Enter")
     await expect(harness.chrome.locator(".address input")).toHaveValue(/x_home_signed_in\.html/)
     // Nothing else is asked of you: the Feed gets X's posts and the notice goes.
     await harness.chrome.locator(".tab.view").first().click()

@@ -958,7 +958,8 @@ export class Shell implements ViewHost {
       tabs: this.tabs.infos(),
       active: this.active,
       address: tab ? tab.view.webContents.getURL() : "",
-      notices: this.notices,
+      // What asks something of you is shown first: the list scrolls, so a button further down could go unseen.
+      notices: [...this.notices.filter((notice) => notice.action), ...this.notices.filter((notice) => !notice.action)],
       chat: this.chat.list(),
       chat_view: this.view_infos.find((view) => view.view_id === this.chat_view_id)?.title ?? view_label(this.chat_view_id),
       thinking: this.chat.thinking,

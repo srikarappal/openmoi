@@ -58,13 +58,20 @@ export function view_lens_key(view_id: string): string {
 function challenge_text(source_id: string, driver: DriverKind): string {
   const name = source_name(source_id)
   if (driver === "chrome") return `${name} needs you in Chrome: sign in or finish the check there, then refresh.`
-  return `${name} needs you to sign in once, here inside openMoi. Press Sign in here and use ${name}'s own password: Google's sign in does not work in here. Being signed in in another browser does not count. ${name} is read again by itself once you are in.`
+  return `${name} needs you to sign in once, here inside openMoi: another browser does not count. Use ${name}'s own password, Google's sign in is refused in here.`
+}
+
+// An address without what follows ? or #: the same page whatever it was asked with.
+function page_of(url: string): string {
+  return url.split(/[?#]/)[0]
 }
 
 // A page where a site asks who you are: while you are on one, you are not signed in yet.
 const SIGN_IN_PAGE = /[/._-](log|sign)[-_]?in\b|\/i\/flow\/|\/oauth|\/sso\b|^https:\/\/accounts\./i
 // After you leave a sign in page, the site gets this long to finish before its source is read again.
 const SIGNED_IN_SETTLE_MS = 2_500
+// A source that still hits the wall is not read again by itself more often than this, wherever you go on its site.
+const READ_AGAIN_EVERY_MS = 30_000
 
 function ignore(): void {}
 
@@ -110,8 +117,10 @@ export class ViewController {
   private readonly reported = new Set<string>()
   private readonly warned = new Map<string, string[]>()
   // Sources that hit a sign in wall in openMoi's own session: read again once you signed in (or Chrome connects).
-  private readonly waiting_for_chrome = new Map<string, { view_id: string; source: PageSource }>()
+  // wall is the page the site sent the reader to, where the tab you sign in on opens.
+  private readonly waiting_for_chrome = new Map<string, { view_id: string; source: PageSource; wall?: string }>()
   private readonly reading_again = new Set<string>()
+  private readonly read_again_at = new Map<string, number>()
   private readonly page_sources = new Map<string, PageSource[]>()
   private readonly keep_rates = new Map<string, Record<string, number>>()
   // Each stopped source can explain why the view has no more items.
@@ -533,7 +542,10 @@ export class ViewController {
     if (SIGN_IN_PAGE.test(url)) return
     const site = site_domain(url)
     for (const [key, waiting] of this.waiting_for_chrome) {
-      if (site_domain(waiting.source.start_url) !== site || this.reading_again.has(key)) continue
+      // The wall itself is where the tab opens and what the site redraws while you are still out: no sign of being in.
+      if (site_domain(waiting.source.start_url) !== site || waiting.wall === page_of(url) || this.reading_again.has(key)) continue
+      if (Date.now() - (this.read_again_at.get(key) ?? 0) < READ_AGAIN_EVERY_MS) continue
+      this.read_again_at.set(key, Date.now())
       this.reading_again.add(key)
       setTimeout(() => {
         this.reading_again.delete(key)
@@ -653,7 +665,7 @@ export class ViewController {
       if (outcome.driver === "openmoi") {
         // openMoi reads in its own session, so that is where you sign in: the button opens a tab here, never your
         // other browser, where being signed in changes nothing for openMoi.
-        this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
+        this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source, wall: page_of(outcome.url) })
         this.hooks.notify(challenge_text(source.source_id, outcome.driver), undefined, tag, { label: "Sign in here", command: { type: "open_tab", url: outcome.url } })
       } else this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
     } else if (outcome.status === "failed") {
