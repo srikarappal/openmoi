@@ -169,6 +169,18 @@ describe("default lens groups and summary only cards", () => {
 })
 
 describe("default lens collections and reading", () => {
+  it("names keeping a card for what it is: a thing with a price is saved to your Wishlist, never read later", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([view_item("laptop", { extra: { price_text: "$899.00" } }), view_item("essay")], null)
+    const document = dom.window.document
+    const product = document.querySelector("[data-item-id='laptop'] .save") as HTMLElement
+    expect([product.textContent, document.querySelector("[data-item-id='essay'] .save")?.textContent]).toEqual(["Save", "Read later"])
+    product.click()
+    expect(moi.sent.at(-1)).toEqual({ type: "save", item_id: "laptop", collection: "wishlist" })
+    moi.update([{ item: view_item("laptop", { extra: { price_text: "$899.00" } }).item, reasons: [], collections: ["wishlist"] }])
+    expect(product.textContent).toBe("Saved")
+  })
+
   it("saves to Read later or Watch later, shows Saved and takes it out on a second click", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     moi.render([view_item("a"), { ...view_item("v", { kind: "video", url: "https://www.youtube.com/watch?v=VIDEO00001A" }), collections: ["watch_later"] }], null)

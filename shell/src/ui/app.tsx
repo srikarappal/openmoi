@@ -361,6 +361,7 @@ function Chat({ state }: { state: ShellState }) {
         <button onClick={() => draft("/layout ")}>Design this view <span aria-hidden="true">↗</span></button>
         <button onClick={() => draft("/feed ")}>Filter what I see <span aria-hidden="true">↗</span></button>
         <button onClick={() => draft("/sources ")}>Change sources <span aria-hidden="true">↗</span></button>
+        <button onClick={() => draft("/as ")} title="Audio, a video, a poster or a digest of this view">Hear or watch it <span aria-hidden="true">↗</span></button>
         {feed && <div className="layout_presets" aria-label="Quick layouts">
           <button onClick={() => draft("/layout list")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h16M1 9h16M1 15h16"/></svg>List</button>
           <button onClick={() => draft("/layout grid")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h6v6H1zM11 1h6v6h-6zM1 11h6v6H1zM11 11h6v6h-6z"/></svg>Grid</button>

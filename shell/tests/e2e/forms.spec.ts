@@ -56,6 +56,9 @@ test("/as a digest: the view to read, on the stage and as a file of yours", asyn
     await feed_loaded(harness)
     await settled(harness)
     const scripts = (await world.model_calls("script")).length
+    // Another form is offered where you change a view, so it is found without knowing the command.
+    await harness.chrome.locator(".customize button", { hasText: "Hear or watch it" }).click()
+    await expect(harness.chrome.locator(".composer input")).toHaveValue("/as ")
     await harness.chat("/as a digest")
     await expect(harness.chrome.locator(".message.moi").last()).toContainText("The digest of Feed is ready. The file is renditions/feed/")
     await expect(harness.chrome.locator(".player_bar .player_title")).toHaveText("Digest of Feed")

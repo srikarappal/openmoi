@@ -233,7 +233,8 @@
     // A YouTube video plays here, in the host's player above the lens.
     const actions = []
     const video = is_youtube(item)
-    actions.push(save_button(item, video ? "watch_later" : "read_later", view_item.collections || []))
+    // Keeping a card is named for what the card is: a video to watch, a thing with a price to have, the rest to read.
+    actions.push(save_button(item, video ? "watch_later" : product ? "wishlist" : "read_later", view_item.collections || []))
     if (item.extra.blocks) actions.push(read_here_button(node, item))
     if (video) {
       const play = element("button", "play", "Play here")
@@ -298,7 +299,7 @@
     return /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch|shorts\/)|youtu\.be\/)/.test(item.url)
   }
 
-  const SAVE_LABELS = { read_later: "Read later", watch_later: "Watch later" }
+  const SAVE_LABELS = { read_later: "Read later", watch_later: "Watch later", wishlist: "Save" }
   // The longest passage or note kept; anything longer is kept up to here.
   const MAX_KEPT = 1000
   const ACT_LABELS = { like: "Like", follow: "Follow", repost: "Repost", bookmark: "Bookmark", add_to_cart: "Add to cart" }
@@ -355,7 +356,7 @@
     return tools
   }
 
-  // Read later or Watch later, and Saved once it is; a second click takes it out again.
+  // Read later, Watch later or Save, then Saved once it is; a second click takes it out again.
   function save_button(item, collection, collections) {
     const button = element("button", "save")
     button.dataset.collection = collection

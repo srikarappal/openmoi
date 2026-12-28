@@ -28,7 +28,10 @@ moi.more(cursor)                       ask for the next page when cursor is not 
 moi.seen(item_ids)                     report items that were visible for at least one second
 moi.less_like_this(item_id)            the person wants fewer items like this one
 moi.play(item_id)                      play a YouTube video in the host's player above the lens (on a click only)
-moi.save(item_id) / moi.unsave(item_id) keep the item in Read later, or take it out (on a click only)
+moi.save(item_id, list) / moi.unsave(item_id, list)  keep the item in a list of the person's, or take it out (on a
+                                       click only). Name the list and its button for what the item is: "wishlist" and
+                                       Save for a thing with a price (extra.price_text), "watch_later" and Watch later
+                                       for a video, "read_later" and Read later for the rest
 moi.lookup(item_id, entity)            look up a name the item mentions (from mentions, when can_look_up) in the view's
                                        store: one search page; call it from the click on a button with data-action
                                        "look_up" and data-entity set to the name, inside the item's data-item-id element
