@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openMoi, the launch film</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="film.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- The picture torn sideways in bands, for the feed that is not yours. -->
+    <filter id="tear" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence id="tear_noise" type="fractalNoise" baseFrequency="0.0001 0.09" numOctaves="1" seed="1" result="bands"/>
+      <feDisplacementMap id="tear_move" in="SourceGraphic" in2="bands" scale="0" xChannelSelector="R" yChannelSelector="A"/>
+    </filter>
+  </defs>
+</svg>
+<div id="stage"></div>
+<div id="strip"></div>
+<script src="lib.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+<script src="scenes_a.js"></script>
+<script src="scenes_b.js"></script>
+<script src="scenes_c.js"></script>
+<script src="scenes_d.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
