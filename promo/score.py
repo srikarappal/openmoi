@@ -5,6 +5,11 @@ starts and what should sound when (a slam on a cut, a tick per typed letter, a r
 follows any re-edit of the picture. Run:
 
     uv run --with numpy --with scipy python promo/score.py plan.json score.wav
+    uv run --with numpy --with scipy python promo/score.py plan.json score.wav bed.wav
+
+With a bed (a piece of music cut to the film's grid by bed.py) the synthesized band steps aside from the mark onward:
+the first act keeps its own harsh sound, the bed comes in at the mark, is closed down to a murmur through the quiet
+part and opens again for the ending. The effects tied to the picture stay on top.
 """
 
 import json
@@ -17,6 +22,8 @@ from scipy.io import wavfile
 RATE = 48_000
 BEAT = 0.5
 RNG = np.random.default_rng(11)
+# How loud a bed of music sits under the effects, as its average level.
+BED_LEVEL = 0.2
 # Chords by name: the notes a pad holds (as MIDI numbers) and the bass under them.
 CHORDS = {
     "Dm": ([50, 53, 57, 64], 38),
@@ -227,6 +234,8 @@ def fx_soft(power: float) -> tuple[np.ndarray, float]:
     return glide(420, 190, 0.4, 0.12) * decay(0.4, 0.12) * power, 0.2
 
 
+# Effects with a pitch of their own, which would argue with a bed in another key.
+PITCHED = ("chord", "chime", "soft")
 EFFECTS = {"boom": fx_boom, "slam": fx_slam, "thud": fx_thud, "whoosh": fx_whoosh, "strike": fx_strike, "key": fx_key, "enter": fx_enter, "glitch": fx_glitch, "pop": fx_pop, "tap": fx_tap, "tick": fx_tick, "chime": fx_chime, "soft": fx_soft}
 # How much of each effect goes to the room.
 ROOM = {"boom": 0.5, "slam": 0.2, "thud": 0.25, "whoosh": 0.3, "strike": 0.2, "key": 0.08, "enter": 0.3, "glitch": 0.15, "pop": 0.3, "tap": 0.15, "tick": 0.5, "chime": 0.5, "soft": 0.4}
@@ -375,7 +384,22 @@ def echoes(dry: np.ndarray) -> np.ndarray:
     return filtered(wet.T, "lowpass", 3800).T
 
 
-def make_score(plan: dict) -> np.ndarray:
+def lay_bed(bed: np.ndarray, sections: dict[str, float], count: int) -> np.ndarray:
+    """The bed from the mark to the end: wide open while the film runs flat out, closed to a murmur through the quiet
+    part, opening over the build so that it is all there again on the last line."""
+    time = np.arange(count) / RATE
+    placed = np.zeros((count, 2))
+    start = int(sections["groove"] * RATE)
+    bed = bed[: count - start] * (BED_LEVEL / (np.sqrt(np.mean(bed**2)) + 1e-9))
+    placed[start : start + len(bed)] = bed
+    murmur = filtered(placed.T, "lowpass", 520, 4).T
+    closing = np.clip((time - sections["yours"]) / 1.2, 0, 1)
+    opening = np.clip((time - sections["finale"]) / (sections["resolve"] - sections["finale"]), 0, 1) ** 2.2
+    closed = (closing * (1 - opening))[:, None]
+    return placed * (1 - closed) + murmur * closed * 1.25
+
+
+def make_score(plan: dict, bed: np.ndarray | None = None) -> np.ndarray:
     total = plan["seconds"] + 0.5
     count = int(total * RATE)
     buses = {name: np.zeros((count, 2)) for name in ("drums", "music", "fx", "room", "echo")}
@@ -386,8 +410,9 @@ def make_score(plan: dict) -> np.ndarray:
     hum = sine(hertz(26), 4.4) * shaped(4.4, 2.5, 0.3)
     put(buses["fx"], hum + filtered(saw(hertz(38), 4.4), "lowpass", 400) * shaped(4.4, 2.5, 0.3) * 0.4, 0, 0.2)
     the_feed(buses, sections["feed"], kicks)
-    for at, chord, level in bar_chords(sections):
-        play_bar(buses, at, chord, level, kicks)
+    if bed is None:
+        for at, chord, level in bar_chords(sections):
+            play_bar(buses, at, chord, level, kicks)
     # A snare roll that tightens into the last hit.
     roll_start = sections["finale"]
     for step, gap in enumerate([0.25] * 8 + [0.125] * 8 + [0.0625] * 16):
@@ -396,6 +421,8 @@ def make_score(plan: dict) -> np.ndarray:
     # Cues from the picture.
     for event in plan["events"]:
         kind, at, power = event["kind"], event["time"], event.get("power", 1)
+        if bed is not None and kind in PITCHED:
+            continue
         if kind in EFFECTS:
             sound, gain = EFFECTS[kind](power)
             pan = RNG.uniform(-0.25, 0.25) if kind in ("key", "tap") else 0.0
@@ -422,7 +449,9 @@ def make_score(plan: dict) -> np.ndarray:
     gap = np.ones(count)
     for at in booms:
         if at > sections["groove"] + 1:
-            start, stop = int((at - BEAT) * RATE), int(at * RATE)
+            # A bed is cut for half a beat only, except before the last line, where everything stops to breathe.
+            held = BEAT if bed is None or abs(at - sections["resolve"]) < 0.01 else BEAT / 2
+            start, stop = int((at - held) * RATE), int(at * RATE)
             gap[start:stop] = np.linspace(1, 0.0, stop - start) ** 0.5
             lift = filtered(hiss(BEAT)[::-1] * decay(BEAT, 0.16), "highpass", 3000)[::-1]
             put(buses["fx"], lift, at - BEAT, 0.3)
@@ -437,6 +466,8 @@ def make_score(plan: dict) -> np.ndarray:
     drums = buses["drums"] * (gap * hush)[:, None]
     echo = echoes(buses["echo"] * (gap * hush)[:, None])
     wet = room_sound(buses["room"])
+    if bed is not None:
+        music = music + lay_bed(bed, sections, count) * (gap * hush)[:, None]
     whole = drums + music + buses["fx"] + echo * 0.9 + wet * 0.55
     whole = filtered(whole.T, "highpass", 28).T * fade[:, None]
     whole = np.tanh(whole * 0.8)
@@ -447,7 +478,13 @@ def main() -> None:
     plan_path, out_path = sys.argv[1], sys.argv[2]
     with open(plan_path) as handle:
         plan = json.load(handle)
-    score = make_score(plan)
+    bed = None
+    if len(sys.argv) > 3:
+        bed_rate, bed = wavfile.read(sys.argv[3])
+        if bed_rate != RATE:
+            raise SystemExit(f"{sys.argv[3]} is at {bed_rate} Hz: cut it with bed.py, which writes {RATE}")
+        bed = bed.astype(np.float64)
+    score = make_score(plan, bed)
     wavfile.write(out_path, RATE, score.astype(np.float32))
     print(f"{out_path}: {len(score) / RATE:.1f} s, peak {np.max(np.abs(score)):.2f}, rms {np.sqrt(np.mean(score**2)):.3f}")
 

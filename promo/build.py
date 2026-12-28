@@ -2,7 +2,8 @@
 
     python3 promo/build.py                 the film at 3840x2160, 60 frames a second
     python3 promo/build.py --rough         a quick small cut for looking at pacing
-    python3 promo/build.py --music my.wav  the same picture with your own music (cuts fall every half second, 120 BPM)
+    python3 promo/build.py --bed track.mp3 a track of yours cut to the film's beats, with the film's own effects on top
+    python3 promo/build.py --music my.wav  the same picture with your file as the whole sound, untouched
 
 The picture is drawn in fifteen second parts, two at a time by default (a 4K frame is large: more at once needs more
 memory than most laptops have spare). Finished parts are kept, so a build that was stopped carries on.
@@ -45,11 +46,16 @@ def make_plan() -> dict:
     return json.loads(plan_path.read_text())
 
 
-def make_score(music: str) -> Path:
-    """The score from the plan (or your own music in its place), brought to the loudness films are played at."""
+def make_score(music: str, bed: str) -> Path:
+    """The score from the plan, brought to the loudness films are played at. With bed, a track of yours is cut to the
+    film's beat grid and laid under the effects from the mark onward; with music, your file replaces everything."""
     raw, level = Path(music) if music else WORK / "score.wav", WORK / "score_level.wav"
+    cut = []
+    if bed:
+        cut = [str(WORK / "bed.wav")]
+        print(run(["uv", "run", "--quiet", "--with", "librosa", "--with", "numpy", "--with", "scipy", "--with", "soundfile", "python", str(PROMO / "bed.py"), bed, str(WORK / "plan.json"), cut[0]]).strip().splitlines()[-1], flush=True)
     if not music:
-        run(["uv", "run", "--quiet", "--with", "numpy", "--with", "scipy", "python", str(PROMO / "score.py"), str(WORK / "plan.json"), str(raw)])
+        run(["uv", "run", "--quiet", "--with", "numpy", "--with", "scipy", "python", str(PROMO / "score.py"), str(WORK / "plan.json"), str(raw), *cut])
     measured = run([FFMPEG, "-hide_banner", "-nostats", "-i", str(raw), "-af", "ebur128", "-f", "null", "-"])
     loud = float(measured.rsplit("I:", 1)[1].split("LUFS")[0])
     run([FFMPEG, "-loglevel", "error", "-y", "-i", str(raw), "-af", f"volume={LOUDNESS - loud:.2f}dB,alimiter=limit={PEAK}:level=false:attack=3:release=60", str(level)])
@@ -105,11 +111,12 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--out", default="")
     parser.add_argument("--music", default="", help="a sound file to use in place of the synthesized score")
+    parser.add_argument("--bed", default="", help="a track to cut to the film's beats and lay under the effects from the mark onward")
     args = parser.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     plan = make_plan()
-    score = make_score(args.music)
+    score = make_score(args.music, args.bed)
     frames = round(plan["seconds"] * FPS)
     scale, step, crf, preset = (0.5, 2, 20, "veryfast") if args.rough else (2, 1, 18, "medium")
     parts = make_picture(frames, scale, step, args.workers, crf, preset)
