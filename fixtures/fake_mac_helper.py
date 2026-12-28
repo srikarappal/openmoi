@@ -12,6 +12,7 @@ import os
 import re
 import sys
 from datetime import datetime
+from operator import itemgetter
 from pathlib import Path
 
 
@@ -25,23 +26,25 @@ def calendar(events: list, args: dict) -> list:
     return [event for event in events if when(event["start"]) < end and when(event["end"]) > start][: args.get("limit", 200)]
 
 
-def mail(messages: list, args: dict) -> list:
-    """Messages since the time asked for, of the kind asked for, counting only those toward the limit, as the
-    helper's script does."""
+def mail(messages: list, args: dict) -> dict:
+    """As the helper's script does: the newest messages since the time asked for that openMoi does not know yet, at
+    most limit with their words; another kind of mail is passed over by id; more says there is more to ask for."""
     since = when(args["since"])
     orders = re.compile(args.get("orders", "order"), re.IGNORECASE)
-    found = []
-    for message in messages:
-        if when(message["date"]) < since:
+    known, mode = set(args.get("known", [])), args.get("mode")
+    found, skipped, more = [], [], False
+    for message in sorted((message for message in messages if when(message["date"]) >= since), key=itemgetter("date"), reverse=True):
+        if len(found) >= args.get("limit", 50):
+            more = True
+            break
+        if message["id"] in known:
             continue
-        if args.get("mode") == "orders" and not orders.search(message.get("subject", "")):
-            continue
-        if args.get("mode") == "newsletters" and not message.get("unsubscribe"):
-            continue
-        if args.get("mode") not in ("orders", "newsletters", "inbox"):
+        ordered, listed = bool(orders.search(message.get("subject", ""))), bool(message.get("unsubscribe"))
+        if (mode == "orders" and not ordered) or (mode == "newsletters" and not listed) or (mode == "inbox" and listed and not ordered):
+            skipped.append(message["id"])
             continue
         found.append(message)
-    return found[: args.get("limit", 50)]
+    return {"messages": found, "skipped": skipped, "more": more}
 
 
 def notes(entries: list, args: dict) -> list:

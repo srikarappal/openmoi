@@ -15,6 +15,8 @@ export interface TabHooks {
   changed(): void
   opened(tab: Tab): void
   navigated(tab: Tab): void
+  // A tab is at a new address, by a load or by the page itself (a site that signs you in without a load).
+  visited?(url: string): void
 }
 
 export class TabManager {
@@ -36,8 +38,14 @@ export class TabManager {
       return { action: "deny" }
     })
     view.webContents.on("page-title-updated", () => this.hooks.changed())
-    view.webContents.on("did-navigate-in-page", () => this.hooks.changed())
-    view.webContents.on("did-navigate", () => this.hooks.navigated(tab))
+    view.webContents.on("did-navigate-in-page", (_event, url, main_frame) => {
+      this.hooks.changed()
+      if (main_frame) this.hooks.visited?.(url)
+    })
+    view.webContents.on("did-navigate", (_event, url) => {
+      this.hooks.navigated(tab)
+      this.hooks.visited?.(url)
+    })
     this.navigate(tab, address)
     return tab
   }

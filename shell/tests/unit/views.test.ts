@@ -27,6 +27,36 @@ function make_views(outcomes: FillOutcome[], pages: ViewPage[] = [], page_source
 }
 
 describe("ViewController page sources", () => {
+  it("reads a walled source again by itself once you signed in inside openMoi, not while you are on the sign in page", async () => {
+    vi.useFakeTimers()
+    try {
+      const { views, context, sources } = make_views([
+        { status: "challenge", url: "https://x.com/i/flow/login", driver: "openmoi" },
+        { status: "read", delivered: 12, driver: "openmoi" },
+      ])
+      await views.refresh(context, false)
+      expect(sources.fill).toHaveBeenCalledTimes(1)
+      // Still signing in, or somewhere else altogether: nothing is read.
+      views.site_visited("https://x.com/i/flow/login")
+      views.site_visited("https://accounts.google.com/o/oauth2/auth")
+      views.site_visited("https://example.com/home")
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(sources.fill).toHaveBeenCalledTimes(1)
+      // X took you to your timeline: you are in. Two address changes in a row still mean one read.
+      views.site_visited("https://x.com/home")
+      views.site_visited("https://x.com/home")
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(sources.fill).toHaveBeenCalledTimes(2)
+      expect(sources.fill).toHaveBeenLastCalledWith(X_SOURCE, 30, expect.any(Function), true, true)
+      // Read, so it waits for nothing any more.
+      views.site_visited("https://x.com/home")
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(sources.fill).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("asks for Chrome when openMoi's own session hits a login wall, then reads again once Chrome connects", async () => {
     const { views, context, sources, hooks } = make_views([
       { status: "challenge", url: "https://x.com/login", driver: "openmoi" },
@@ -37,7 +67,13 @@ describe("ViewController page sources", () => {
     expect(context.send).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, note: expect.stringContaining("Sign in to X") }))
     await views.on_event(context, { type: "more", cursor: "deeper" })
     expect(sources.fill).toHaveBeenCalledTimes(1)
-    expect(hooks.notify).toHaveBeenCalledWith(expect.stringContaining("X needs you to sign in once"), "https://x.com/login", "source:x")
+    // The button opens a tab of openMoi (its own session is the one that has to be signed in), never your browser.
+    expect(hooks.notify).toHaveBeenCalledWith(
+      expect.stringContaining("X needs you to sign in once, here inside openMoi. Press Sign in here and use X's own password"),
+      undefined,
+      "source:x",
+      { label: "Sign in here", command: { type: "open_tab", url: "https://x.com/login" } },
+    )
     await views.chrome_connected()
     expect(sources.fill).toHaveBeenLastCalledWith(X_SOURCE, 30, expect.any(Function), true, true)
     expect(hooks.retract).toHaveBeenLastCalledWith("source:x")

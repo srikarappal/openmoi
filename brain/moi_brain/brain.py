@@ -26,7 +26,22 @@ from moi_brain.agents import AgentKind, AgentRun, AgentRunner, Budget, ComposerR
 from moi_brain.actions import KINDS, RATE_CAPS, RATE_WINDOW, UNDO_SECONDS, ActionAnchor, ActionDecision, ActionKind, ActionRequest, ActionResult, AuditLog, new_request_id, plain_url, policy_flag, state_key
 from moi_brain.answers import MAX_SOURCES, Answer, AnswerReply, answer_prompt, cited
 from moi_brain.backup import CONFIRM, WipeRefused, export_everything, mark_wipe
-from moi_brain.apps import WHY, AppError, Capability, MacHelper, app_location, permission_text, read_app, start_of_day
+from moi_brain.apps import (
+    MAIL_BATCH,
+    MAIL_FIRST,
+    ORDER_DAYS,
+    WHY,
+    AppError,
+    Capability,
+    MacHelper,
+    app_location,
+    mail_batch,
+    mail_kind_of,
+    mail_records,
+    permission_text,
+    read_app,
+    start_of_day,
+)
 from moi_brain.collections import READ_LATER, collection_name, collection_title, export_json, export_markdown, is_collection_name
 from moi_brain.content import ContentSummary, caption_allowed, is_video, offline_blocks, summary_extra, summary_prompt, transcript_text
 from moi_brain.config import ModelChange, ModelInfo, Paths, Settings, apply_model_change, ensure_home, model_info, pack_channel, save_settings
@@ -100,6 +115,10 @@ from moi_brain.watch import change_item, changed_lines, watch_lines
 PILOT_BUDGET = {"page_loads": 1, "scroll_steps": 5, "min_step_interval_ms": 1500, "daily_steps": 200}
 FEED_INTERVAL = timedelta(minutes=5)
 SLOW_FEED_SECONDS = 5
+# One read of Mail asks for this many batches at most; a message passed over is remembered a little longer than Mail
+# is looked back.
+MAIL_BATCHES = 10
+SKIP_MARGIN_DAYS = 10
 VIEW_WINDOW = timedelta(days=7)
 # What you saw stays in the view this long, so a new look or a reload shows the same feed instead of an empty one.
 SEEN_KEEP = timedelta(hours=12)
@@ -542,6 +561,8 @@ class Brain:
             raise AppError("permission", "Files are not allowed yet")
         if ref.app == "mail" and ref.what == "inbox" and not self.inbox_allowed():
             raise AppError("permission", "Your inbox is not allowed yet")
+        if ref.app == "mail":
+            return self.read_mail(ref)
         records = read_app(self.mac, ref, self.clock())
         if ref.app == "calendar":
             with self.lock:
@@ -550,6 +571,34 @@ class Brain:
                 windows[str(ref.days)] = [record["native_id"] for record in records]
                 write_atomic(self.paths.state / "calendar.json", json.dumps(windows))
         return records
+
+    def read_mail(self, ref: AppRef) -> list[dict[str, Any]]:
+        """Mail, newest first and a few messages at a time: each batch is stored and shown before the next is asked
+        for, so the latest mail is on screen within seconds however large the mailbox is. A message read once is
+        never asked for again, whether it was kept or turned out to be another kind of mail."""
+        what, now = mail_kind_of(ref), self.clock()
+        skip_file = self.paths.state / "mail_skipped.json"
+        every = read_json(skip_file, {})
+        every = every if isinstance(every, dict) else {}
+        horizon = (now - timedelta(days=ORDER_DAYS + SKIP_MARGIN_DAYS)).isoformat()
+        skipped = {str(message_id): str(seen) for message_id, seen in (every.get(what) or {}).items() if str(seen) >= horizon}
+        known = {item.native_id for item, _ in self.store.items_with_seen([ref.source_id], now - timedelta(days=ORDER_DAYS + SKIP_MARGIN_DAYS)) if item.native_id}
+        for batch in range(MAIL_BATCHES):
+            messages, passed, more = mail_batch(self.mac, what, now, sorted(known | set(skipped)), MAIL_FIRST if batch == 0 else MAIL_BATCH)
+            records = mail_records(messages, what)
+            kept = {record["native_id"] for record in records}
+            for message_id in [*passed, *(message["id"] for message in messages if message.get("id") and message["id"] not in kept)]:
+                skipped[message_id] = now.isoformat()
+            if records:
+                self.store_records(ref.source_id, records)
+                self.changes.publish()
+            known |= kept
+            if not more or not (messages or passed):
+                break
+        with self.lock:
+            latest = read_json(skip_file, {})
+            write_atomic(skip_file, json.dumps({**(latest if isinstance(latest, dict) else {}), what: skipped}), private=True)
+        return []
 
     def current_events(self, days: int) -> set[str] | None:
         """The native ids of events in the last read of a Calendar window, or None before its first one."""

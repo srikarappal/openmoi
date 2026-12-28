@@ -266,6 +266,22 @@ describe("extension background", () => {
     expect(fake.scripts.some((script) => script.tabId === 12)).toBe(false)
   })
 
+  it("starts the watcher when a loaded page changes its own address to a source page, as X does going home", async () => {
+    const socket = await load_background({ relay_secret: SECRET })
+    await welcome(socket, [X_SOURCE])
+    // x.com finished loading at its front door; the page then moves itself to /home with no new load.
+    fake.fire("tab_updated", 21, { status: "complete" }, { id: 21, url: "https://x.com/", status: "complete" })
+    fake.fire("tab_updated", 21, { url: "https://x.com/home" }, { id: 21, url: "https://x.com/home", status: "complete" })
+    // An address that changes while the page is still loading waits for the load to end.
+    fake.fire("tab_updated", 22, { url: "https://x.com/home" }, { id: 22, url: "https://x.com/home", status: "loading" })
+    await settle()
+    expect(fake.scripts.map((script) => [script.tabId, script.func ?? script.files?.[0]])).toEqual([
+      [21, "has_page_ops"],
+      [21, "content.js"],
+      [21, "start_watch"],
+    ])
+  })
+
   it("pairs again when you ask: forgets the secret and reconnects", async () => {
     const socket = await load_background({ relay_secret: SECRET })
     socket.deliver({ type: "challenge", nonce: CHALLENGE })

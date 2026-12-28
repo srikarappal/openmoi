@@ -99,10 +99,49 @@ test("a login wall stops reading X and asks you, while other sources still load"
     expect(await heading.boundingBox()).toEqual(idle_heading)
     expect(await composer.boundingBox()).toEqual(idle_composer)
     expect(await messages.evaluate(list => list.scrollTop)).toBe(50)
-    await harness.chrome.locator(".notice button", { hasText: "Open" }).click()
+    await harness.chrome.locator(".notice button", { hasText: "Sign in here" }).click()
     await expect(harness.chrome.locator(".tab.web.active")).toHaveCount(1)
     await expect(harness.chrome.locator(".address input")).toHaveValue(/x_login\.html/)
   } finally {
+    await harness.close()
+  }
+})
+
+// The fake X shows its timeline only to a browser holding its session cookie, as the real one does.
+async function x_session(harness: Harness, signed_in: boolean): Promise<void> {
+  await harness.app.evaluate(async ({ session }, [url, keep]) => {
+    const cookies = session.fromPartition("persist:web").cookies
+    if (keep) await cookies.set({ url, name: "moi_session", value: "1" })
+    else await cookies.remove(url, "moi_session")
+  }, [world.base_url, signed_in] as const)
+}
+
+test("you sign in to X in a tab of openMoi, where it reads, and X is read by itself: no other browser, no Refresh", async () => {
+  // openMoi reads in its own session here, the way it runs for you.
+  const harness = await Harness.launch(world, { x_page: "x_home_signed_in.html", env: { MOI_READ_WITH: "" } })
+  try {
+    await x_session(harness, false)
+    const wall = harness.chrome.locator(".notice", { hasText: "X needs you to sign in once, here inside openMoi" })
+    await expect(wall).toContainText("Being signed in in another browser does not count.", { timeout: 45_000 })
+    expect(await harness.lens_text()).not.toContain("Post number")
+    // The button opens the sign in page in a tab of openMoi itself.
+    await wall.getByRole("button", { name: "Sign in here" }).click()
+    await expect(harness.chrome.locator(".tab.web.active")).toHaveCount(1)
+    await expect(harness.chrome.locator(".address input")).toHaveValue(/x_login\.html/)
+    // You sign in there: the site sets its session and takes you to your timeline.
+    await x_session(harness, true)
+    await harness.app.evaluate(({ webContents }, home) => webContents.getAllWebContents().find((contents) => contents.getURL().includes("x_login.html"))?.loadURL(home), world.page("x_home_signed_in.html"))
+    await expect(harness.chrome.locator(".address input")).toHaveValue(/x_home_signed_in\.html/)
+    // Nothing else is asked of you: the Feed gets X's posts and the notice goes.
+    await harness.chrome.locator(".tab.view").first().click()
+    await eventually(
+      () => harness.lens_text(),
+      (text) => text.includes("Post number"),
+      45_000,
+    )
+    await expect(wall).toHaveCount(0)
+  } finally {
+    await x_session(harness, false).catch(() => undefined)
     await harness.close()
   }
 })

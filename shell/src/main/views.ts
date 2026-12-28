@@ -1,6 +1,7 @@
 // Feed style views: render from cache, refresh sources, append new items, re-render after edits, forward lens events.
 // Page sources read ahead of you: as you near the end of what is shown, their reader tabs scroll further, enough to
 // refill the view after your rules hide some, so the feed goes on like the site's own until a source ends.
+import { site_domain } from "../shared/address"
 import { source_name } from "../shared/names"
 import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewItem, ViewPage, WatchAlert } from "../shared/types"
 import type { Track } from "./activity"
@@ -57,8 +58,13 @@ export function view_lens_key(view_id: string): string {
 function challenge_text(source_id: string, driver: DriverKind): string {
   const name = source_name(source_id)
   if (driver === "chrome") return `${name} needs you in Chrome: sign in or finish the check there, then refresh.`
-  return `${name} needs you to sign in once. Open the site, then refresh.`
+  return `${name} needs you to sign in once, here inside openMoi. Press Sign in here and use ${name}'s own password: Google's sign in does not work in here. Being signed in in another browser does not count. ${name} is read again by itself once you are in.`
 }
+
+// A page where a site asks who you are: while you are on one, you are not signed in yet.
+const SIGN_IN_PAGE = /[/._-](log|sign)[-_]?in\b|\/i\/flow\/|\/oauth|\/sso\b|^https:\/\/accounts\./i
+// After you leave a sign in page, the site gets this long to finish before its source is read again.
+const SIGNED_IN_SETTLE_MS = 2_500
 
 function ignore(): void {}
 
@@ -103,7 +109,9 @@ export class ViewController {
   private readonly summaries = new Map<string, string>()
   private readonly reported = new Set<string>()
   private readonly warned = new Map<string, string[]>()
+  // Sources that hit a sign in wall in openMoi's own session: read again once you signed in (or Chrome connects).
   private readonly waiting_for_chrome = new Map<string, { view_id: string; source: PageSource }>()
+  private readonly reading_again = new Set<string>()
   private readonly page_sources = new Map<string, PageSource[]>()
   private readonly keep_rates = new Map<string, Record<string, number>>()
   // Each stopped source can explain why the view has no more items.
@@ -509,10 +517,29 @@ export class ViewController {
   async chrome_connected(): Promise<void> {
     const waiting = [...this.waiting_for_chrome.values()]
     this.waiting_for_chrome.clear()
-    for (const { view_id, source } of waiting) {
-      const context = this.lenses.get(view_lens_key(view_id))
-      if (context) await this.read_and_settle(context, [source], true, new Map([[source.source_id, FIRST_FILL_RECORDS]]), true)
-      else await this.queued(view_id, () => this.read_sources(view_id, [source], true, new Map([[source.source_id, FIRST_FILL_RECORDS]]), true))
+    for (const { view_id, source } of waiting) await this.read_again(view_id, source)
+  }
+
+  // A source that was waiting for you, read from its top as if you had asked.
+  private async read_again(view_id: string, source: PageSource): Promise<void> {
+    const context = this.lenses.get(view_lens_key(view_id))
+    if (context) await this.read_and_settle(context, [source], true, new Map([[source.source_id, FIRST_FILL_RECORDS]]), true)
+    else await this.queued(view_id, () => this.read_sources(view_id, [source], true, new Map([[source.source_id, FIRST_FILL_RECORDS]]), true))
+  }
+
+  // You went to a page in a tab of openMoi. If a source of that site was waiting for you to sign in and this is no
+  // sign in page any more, you are in: the source is read again a moment later, without a Refresh from you.
+  site_visited(url: string): void {
+    if (SIGN_IN_PAGE.test(url)) return
+    const site = site_domain(url)
+    for (const [key, waiting] of this.waiting_for_chrome) {
+      if (site_domain(waiting.source.start_url) !== site || this.reading_again.has(key)) continue
+      this.reading_again.add(key)
+      setTimeout(() => {
+        this.reading_again.delete(key)
+        if (!this.waiting_for_chrome.delete(key)) return
+        this.read_again(waiting.view_id, waiting.source).catch((error) => this.hooks.notify(`${source_name(waiting.source.source_id)} could not be read: ${error}`))
+      }, SIGNED_IN_SETTLE_MS)
     }
   }
 
@@ -607,7 +634,7 @@ export class ViewController {
       ),
     )
     const name = source_name(source.source_id)
-    const sign_in = `Sign in to ${name}, then refresh to continue.`
+    const sign_in = `Sign in to ${name} here in openMoi to continue.`
     if (outcome.status === "skipped") {
       if (outcome.failed) this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
       if (outcome.resting) this.finish_source(view_id, source, sign_in)
@@ -623,8 +650,12 @@ export class ViewController {
       if (outcome.status === "complete") this.complete.set(view_id, (this.complete.get(view_id) ?? new Map<string, string | null>()).set(source.source_id, outcome.since))
     } else if (outcome.status === "challenge") {
       this.finish_source(view_id, source, sign_in)
-      if (outcome.driver === "openmoi") this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
-      this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
+      if (outcome.driver === "openmoi") {
+        // openMoi reads in its own session, so that is where you sign in: the button opens a tab here, never your
+        // other browser, where being signed in changes nothing for openMoi.
+        this.waiting_for_chrome.set(`${view_id}\0${source.source_id}`, { view_id, source })
+        this.hooks.notify(challenge_text(source.source_id, outcome.driver), undefined, tag, { label: "Sign in here", command: { type: "open_tab", url: outcome.url } })
+      } else this.hooks.notify(challenge_text(source.source_id, outcome.driver), outcome.url, tag)
     } else if (outcome.status === "failed") {
       this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
       this.hooks.notify(`${name} could not be read: ${outcome.error}`, undefined, tag)

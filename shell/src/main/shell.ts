@@ -54,6 +54,10 @@ import { ViewController, clock_time, view_lens_key } from "./views"
 
 function ignore(): void {}
 
+// openMoi reads in its own session unless told to use your Chrome; what Chrome is for then is said as it connects.
+const READS_IN_CHROME = process.env.MOI_READ_WITH === "chrome"
+const CHROME_HELPS = "Chrome is connected: Mine this page works there and source pages you scroll in Chrome yourself reach openMoi. Everything else is read in openMoi's own window, where you sign in to a site once."
+
 const TOP_BAR_HEIGHT = 64
 const SIDE_PANEL_WIDTH = 340
 const MAX_NOTICES = 6
@@ -156,6 +160,7 @@ export class Shell implements ViewHost {
       changed: () => this.push_state(),
       opened: (tab) => this.activate({ kind: "tab", tab_id: tab.tab_id }),
       navigated: (tab) => this.on_navigated(tab),
+      visited: (url) => this.views.site_visited(url),
     })
     this.electron = new ElectronDriver(this)
     this.setup = new Onboarding(this.window, brain, this.electron, this.page_preload, () => this.push_state(),
@@ -164,7 +169,7 @@ export class Shell implements ViewHost {
       changed: (status, previous) => this.on_relay_changed(status, previous),
       approval_needed: (extension_id) => this.ask_approval(extension_id),
       mine: (request) => this.open_chrome_page(request).catch((error) => this.notify(explain(error))),
-    }, process.env.MOI_READ_WITH !== "chrome")
+    }, !READS_IN_CHROME)
     this.readers = new ReaderPool(() => this.relay.reading_driver(), brain, undefined, undefined, undefined, (source, feeds) => this.views.offer_feeds(source, feeds))
     this.lenses = new LensManager(this, {
       on_ready: (context) => this.on_lens_ready(context),
@@ -587,10 +592,10 @@ export class Shell implements ViewHost {
     }
     if (status.connected && !previous.connected) {
       this.notices = this.notices.filter((notice) => notice.action?.command.type !== "relay_trust")
-      this.chat.say("Chrome is connected: openMoi now reads through your own Chrome sessions.", true)
+      this.chat.say(READS_IN_CHROME ? "Chrome is connected: openMoi now reads through your own Chrome sessions." : CHROME_HELPS, true)
       this.views.chrome_connected().catch((error) => this.notify(String(error)))
     } else if (!status.connected && previous.connected) {
-      this.chat.say("Chrome disconnected: openMoi falls back to its own session until it is back.")
+      this.chat.say(READS_IN_CHROME ? "Chrome disconnected: openMoi falls back to its own session until it is back." : "Chrome disconnected: Mine this page and what you scroll there wait until it is back.")
     }
     this.push_state()
   }

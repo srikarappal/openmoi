@@ -18,6 +18,10 @@ let NOTES_BUNDLE = "com.apple.Notes"
 let FOLDER_DEPTH = 2
 // A script talking to Mail or Notes gets this long; then it is stopped, so a hung app never holds a read.
 let SCRIPT_SECONDS = 20.0
+// Mail reads a few messages for at most its budget, then finishes the one it is on; this is the hard stop after that.
+let MAIL_SECONDS = 40.0
+let MAX_MAIL_BUDGET_MS = 20_000
+let MAX_KNOWN = 20_000
 
 struct HelperError: Error {
     let kind: String
@@ -113,35 +117,62 @@ func automation_status(_ bundle: String, ask: Bool) -> String {
     }
 }
 
+// Mail, newest first and only as far as asked. Two questions go to the whole inbox, each answered from Mail's own
+// index in a fraction of a second: when each message came and Mail's number for it. After that only the newest
+// messages are touched, one by one by that number, and a message openMoi already knows is passed over. It stops at
+// the limit or when its time is used; "more" says there is more to come for the next call.
 let MAIL_SCRIPT = """
 function run(argv) {
   const args = JSON.parse(argv[0])
+  const started = Date.now()
   const since = new Date(args.since)
   const orders = new RegExp(args.orders, "i")
-  const Mail = Application("Mail")
-  const messages = Mail.inbox.messages
-  const total = messages.length
-  const found = []
-  for (let index = 0; index < Math.min(total, args.scan); index++) {
-    const message = messages[index]
-    const received = message.dateReceived()
-    if (received < since) continue
-    const subject = message.subject() || ""
-    // inbox: every message; openMoi keeps those that are neither a newsletter nor an order.
-    if (args.mode === "orders" && !orders.test(subject)) continue
-    const headers = (message.allHeaders() || "").toLowerCase()
-    if (args.mode === "newsletters" && headers.indexOf("list-unsubscribe:") < 0) continue
-    found.push({
-      id: message.messageId(),
-      subject: subject,
-      sender: message.sender() || "",
-      date: received.toISOString(),
-      unsubscribe: headers.indexOf("list-unsubscribe:") >= 0,
-      body: (message.content() || "").slice(0, args.body),
-    })
-    if (found.length >= args.limit) break
+  const known = new Set(args.known || [])
+  const messages = Application("Mail").inbox.messages
+  const dates = messages.dateReceived()
+  const numbers = messages.id()
+  const recent = []
+  for (let index = 0; index < dates.length; index++) {
+    if (dates[index] >= since) recent.push(index)
   }
-  return JSON.stringify(found)
+  recent.sort((first, second) => dates[second] - dates[first])
+  const found = []
+  const skipped = []
+  let more = false
+  for (const index of recent) {
+    if (found.length >= args.limit || Date.now() - started > args.budget_ms) {
+      more = true
+      break
+    }
+    try {
+      const message = messages.byId(numbers[index])
+      const id = message.messageId()
+      if (!id || known.has(id)) continue
+      const subject = message.subject() || ""
+      const ordered = orders.test(subject)
+      if (args.mode === "orders" && !ordered) {
+        skipped.push(id)
+        continue
+      }
+      const listed = (message.allHeaders() || "").toLowerCase().indexOf("list-unsubscribe:") >= 0
+      // A newsletter is not mail written to you, and mail written to you is no newsletter: neither's words are read.
+      if ((args.mode === "newsletters" && !listed) || (args.mode === "inbox" && listed && !ordered)) {
+        skipped.push(id)
+        continue
+      }
+      found.push({
+        id: id,
+        subject: subject,
+        sender: message.sender() || "",
+        date: dates[index].toISOString(),
+        unsubscribe: listed,
+        body: (message.content() || "").slice(0, args.body),
+      })
+    } catch (gone) {
+      // A message moved or deleted since Mail was asked is simply not there to read.
+    }
+  }
+  return JSON.stringify({ messages: found, skipped: skipped, more: more })
 }
 """
 
@@ -158,7 +189,7 @@ function run(argv) {
 }
 """
 
-func run_jxa(_ script: String, _ args: [String: Any]) throws -> Any {
+func run_jxa(_ script: String, _ args: [String: Any], _ seconds: Double = SCRIPT_SECONDS) throws -> Any {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     let argument = String(data: try JSONSerialization.data(withJSONObject: args), encoding: .utf8) ?? "{}"
@@ -175,13 +206,13 @@ func run_jxa(_ script: String, _ args: [String: Any]) throws -> Any {
             process.terminate()
         }
     }
-    DispatchQueue.global().asyncAfter(deadline: .now() + SCRIPT_SECONDS, execute: deadline)
+    DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: deadline)
     let data = output.fileHandleForReading.readDataToEndOfFile()
     let problem = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
     process.waitUntilExit()
     deadline.cancel()
     if timed_out {
-        throw HelperError(kind: "unavailable", message: "the app did not answer within \(Int(SCRIPT_SECONDS)) s")
+        throw HelperError(kind: "unavailable", message: "the app did not answer within \(Int(seconds)) s")
     }
     guard process.terminationStatus == 0 else {
         let kind = problem.contains("-1743") || problem.contains("Not authorized") ? "permission" : "unavailable"
@@ -202,7 +233,10 @@ func mail_messages(_ args: [String: Any]) throws -> Any {
         throw HelperError(kind: "bad_input", message: "mode must be newsletters, orders or inbox")
     }
     let orders = (args["orders"] as? String) ?? "order"
-    return try run_jxa(MAIL_SCRIPT, ["since": iso(since), "limit": limit, "scan": 2000, "body": MAX_BODY, "mode": mode, "orders": orders])
+    // The messages openMoi has already (by their Message-ID), so their words are not read a second time.
+    let known = Array(((args["known"] as? [String]) ?? []).prefix(MAX_KNOWN))
+    let budget = max(1_000, min((args["budget_ms"] as? Int) ?? 8_000, MAX_MAIL_BUDGET_MS))
+    return try run_jxa(MAIL_SCRIPT, ["since": iso(since), "limit": limit, "body": MAX_BODY, "mode": mode, "orders": orders, "known": known, "budget_ms": budget], MAIL_SECONDS)
 }
 
 func notes_list(_ args: [String: Any]) throws -> Any {

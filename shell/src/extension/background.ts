@@ -135,8 +135,9 @@ chrome.runtime.onMessage.addListener((message, sender, send_response) => {
   handle_message(message, sender).then(send_response, (error) => send_response({ error: String(error) }))
   return true
 })
+// A source page reached by a load, or by the site changing its own address (x.com becomes x.com/home without one).
 chrome.tabs.onUpdated.addListener((tab_id, change, tab) => {
-  if (change.status === "complete" && tab.url) watch_if_passive(tab_id, tab.url).catch(ignore)
+  if ((change.status === "complete" || (change.url && tab.status === "complete")) && tab.url) watch_if_passive(tab_id, tab.url).catch(ignore)
 })
 chrome.tabs.onRemoved.addListener((tab_id) => commands.forget(tab_id))
 chrome.storage.onChanged.addListener((changes) => {

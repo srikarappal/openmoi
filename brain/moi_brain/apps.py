@@ -28,6 +28,12 @@ from moi_brain.shop import parse_price
 Capability = Literal["calendar", "mail", "notes", "files", "inbox"]
 MailKind = Literal["newsletters", "orders", "inbox"]
 HELPER_TIMEOUT = 30
+# Mail is asked for a few messages at a time, newest first, so the first show within seconds: the first call is
+# small, later ones larger, each with a few seconds for Mail to find the words of those messages.
+MAIL_FIRST = 4
+MAIL_BATCH = 12
+MAIL_BUDGET_MS = 8_000
+MAIL_TIMEOUT = 45
 # A macOS permission prompt waits for you; asking gets this long.
 REQUEST_TIMEOUT = 300
 SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
@@ -250,6 +256,21 @@ def file_records(files: list[dict[str, Any]], folders: list[str]) -> list[dict[s
     return records
 
 
+def mail_kind_of(ref: AppRef) -> MailKind:
+    return "orders" if ref.what == "orders" else "inbox" if ref.what == "inbox" else "newsletters"
+
+
+def mail_batch(helper: MacHelper, what: MailKind, now: datetime, known: list[str], limit: int) -> tuple[list[dict[str, Any]], list[str], bool]:
+    """The newest messages of one kind that openMoi does not know yet, at most limit of them: the messages with
+    their words, the ids of those passed over as another kind of mail, and whether there are more to ask for."""
+    since = now - timedelta(days=ORDER_DAYS if what == "orders" else MAIL_DAYS)
+    asked = {"since": since.isoformat(timespec="seconds"), "limit": limit, "mode": what, "orders": ORDER_PATTERN, "known": known, "budget_ms": MAIL_BUDGET_MS}
+    found = helper.run("mail", asked, MAIL_TIMEOUT)
+    if not isinstance(found, dict):
+        raise AppError("unavailable", "the Mac helper is older than openMoi: run helper/build.sh")
+    return [message for message in found.get("messages") or [] if isinstance(message, dict)], [str(passed) for passed in found.get("skipped") or []], bool(found.get("more"))
+
+
 def read_app(helper: MacHelper, ref: AppRef, now: datetime) -> list[dict[str, Any]]:
     """The records an app source has now: Calendar from the start of today, Mail since a while back, Notes, Files."""
     if ref.app == "calendar":
@@ -257,10 +278,8 @@ def read_app(helper: MacHelper, ref: AppRef, now: datetime) -> list[dict[str, An
         end = start_of_day(today + timedelta(days=ref.days, hours=12))
         return calendar_records(helper.run("calendar", {"from": today.isoformat(timespec="seconds"), "to": end.isoformat(timespec="seconds")}))
     if ref.app == "mail":
-        what: MailKind = "orders" if ref.what == "orders" else "inbox" if ref.what == "inbox" else "newsletters"
-        since = now - timedelta(days=ORDER_DAYS if what == "orders" else MAIL_DAYS)
-        found = helper.run("mail", {"since": since.isoformat(timespec="seconds"), "limit": 100, "mode": what, "orders": ORDER_PATTERN})
-        return mail_records(found, what)
+        what = mail_kind_of(ref)
+        return mail_records(mail_batch(helper, what, now, [], 100)[0], what)
     if ref.app == "notes":
         return notes_records(helper.run("notes", {"limit": 50}))
     return file_records(helper.run("files", {"folders": ref.folders, "limit": 100}), ref.folders)

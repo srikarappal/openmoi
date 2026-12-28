@@ -279,9 +279,9 @@ describe("Shell and Chrome", () => {
     shell.notify("A Chrome extension wants to read pages", undefined, { label: "Allow", command: { type: "relay_trust", extension_id: "x" } })
     inside(shell).on_relay_changed({ connected: true, waiting_for_approval: null, paired: true }, { connected: false, waiting_for_approval: null, paired: false })
     expect(state_of(shell).notices.some((notice) => notice.action)).toBe(false)
-    expect(state_of(shell).chat.at(-1)?.text).toBe("Chrome is connected: openMoi now reads through your own Chrome sessions.")
+    expect(state_of(shell).chat.at(-1)?.text).toBe("Chrome is connected: Mine this page works there and source pages you scroll in Chrome yourself reach openMoi. Everything else is read in openMoi's own window, where you sign in to a site once.")
     inside(shell).on_relay_changed({ connected: false, waiting_for_approval: null, paired: true }, { connected: true, waiting_for_approval: null, paired: true })
-    expect(state_of(shell).chat.at(-1)?.text).toBe("Chrome disconnected: openMoi falls back to its own session until it is back.")
+    expect(state_of(shell).chat.at(-1)?.text).toBe("Chrome disconnected: Mine this page and what you scroll there wait until it is back.")
   })
 
   it("tells you to pair again when Chrome's extension knows an earlier openMoi and clears that once it asks", async () => {

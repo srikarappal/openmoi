@@ -247,6 +247,40 @@ def test_your_inbox_is_read_only_once_you_allow_it_by_name(mac, paths):
     assert client.get("/apps").json()["status"]["inbox"] == "allowed"
 
 
+def test_mail_comes_newest_first_a_few_at_a_time_and_is_never_asked_for_twice(paths, settings, services, tmp_path, monkeypatch):
+    """A large mailbox shows its latest mail at once: a small first ask, then larger ones, each stored before the
+    next; what openMoi has, or passed over as another kind of mail, is not asked for again."""
+    written = [{"id": f"<p{number}@friend>", "subject": f"Note {number}", "sender": "Sam <sam@example.com>", "date": (NOW - timedelta(hours=number)).isoformat(), "unsubscribe": False, "body": f"Words of note {number}."} for number in range(1, 21)]
+    letters = [{"id": f"<n{number}@news>", "subject": f"Weekly {number}", "sender": "News <hello@news.example>", "date": (NOW - timedelta(hours=number, minutes=30)).isoformat(), "unsubscribe": True, "body": "A newsletter."} for number in (1, 5, 9)]
+    world_path = world(tmp_path, {"mail": "allowed"}, mail=[*written[10:], *letters, *written[:10]])
+    monkeypatch.setenv("MOI_FAKE_APPS", str(world_path))
+    brain = Brain(paths, settings, youtube_base=services.base_url, clock=FixedClock(NOW), mac_helper=FAKE_HELPER)
+    client = TestClient(create_app(brain, TOKEN), headers={"x-moi-token": TOKEN})
+    try:
+        client.post("/apps/allow", json={"capability": "inbox"})
+        (paths.views / "post.md").write_text("# Post\n\n## Sources\n* Mail: inbox\n")
+        client.post("/refresh", json={"view_id": "post", "force": True})
+        page = wait_until_refreshed(client, "post")
+        assert sorted(entry["item"]["title"] for entry in page["items"]) == sorted(message["subject"] for message in written)
+        asked = [call["args"] for call in calls(world_path) if call["command"] == "mail"]
+        assert [call["limit"] for call in asked] == [4, 12, 12]
+        assert asked[0]["known"] == []
+        # The first ask brought the four newest; the second names them (and the newsletter passed over between them).
+        assert set(asked[1]["known"]) == {"<p1@friend>", "<p2@friend>", "<p3@friend>", "<p4@friend>", "<n1@news>"}
+        assert len(asked[2]["known"]) == 4 + 12 + 3
+        skipped = json.loads((paths.state / "mail_skipped.json").read_text())
+        assert sorted(skipped["inbox"]) == ["<n1@news>", "<n5@news>", "<n9@news>"]
+        assert (paths.state / "mail_skipped.json").stat().st_mode & 0o077 == 0
+        # Reading again asks once, names everything it has and gets nothing: no message's words are read twice.
+        client.post("/refresh", json={"view_id": "post", "force": True})
+        wait_until_refreshed(client, "post")
+        again = [call["args"] for call in calls(world_path) if call["command"] == "mail"][3:]
+        assert [(call["limit"], len(call["known"])) for call in again] == [(4, 23)]
+        assert len(client.post("/view/post", json={"limit": 100}).json()["items"]) == 20
+    finally:
+        brain.http.close()
+
+
 def test_newsletters_and_orders_read_from_mail(mac, paths):
     _, client, _, _ = mac
     (paths.views / "letters.md").write_text("# Letters\n\n## Sources\n* Mail: newsletters\n")

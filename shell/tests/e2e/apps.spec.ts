@@ -56,7 +56,7 @@ test("Calendar and Mail fill a view through the Mac helper, Calendar only once y
     expect(before).not.toContain("Standup")
     expect(before).not.toContain("Dinner?")
     const warned = await harness.brain<{ warnings: string[] }>("/view/today", {})
-    expect(warned.warnings.some((warning) => warning.startsWith("app:calendar: needs your permission: say /allow calendar. openMoi would read it to show today's meetings"))).toBe(true)
+    expect(warned.warnings.some((warning) => warning.startsWith("Calendar: needs your permission: say /allow calendar. openMoi would read it to show today's meetings"))).toBe(true)
 
     await harness.chat("/allow calendar")
     await expect(harness.chrome.locator(".message.moi").last()).toContainText("openMoi can read calendar now")
