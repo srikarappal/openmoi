@@ -2,7 +2,7 @@
 
 None of these files is in git. Fetch them again from the addresses below, then run `tools/treat.py` for the
 photographs. Rights were read at each source on 2026-12-29. Public domain covers copyright only: no voice here
-endorses openMoi, and the end credits should say so.
+endorses openMoi. The end credits should say so.
 
 ## Photographs in the opening (`assets/img/opening/`)
 
@@ -37,12 +37,12 @@ Credits the CC BY photographs require: "Joi Ito, Michael Hicks, Matt Ming: CC BY
 
 Taken from the Senate's streams, never from C-SPAN, whose own footage needs a license.
 
-Not used, and why:
+Not used:
 
 * Apple's 1984 Macintosh introduction and 2007 iPhone keynote: Apple's copyright, whoever hosts a copy.
 * Douglas Engelbart's 1968 demo: SRI International's, by permission only.
 * Bill Clinton in 1996 ("Now even my cat has his own web page") and 1998 ("millions of Americans surf the Net every
-  day"): public domain, but the only official copies are on the Clinton Library's YouTube channel. Waiting for a
+  day"): public domain, yet the only official copies are on the Clinton Library's YouTube channel. Waiting for a
   decision on fetching them from there. Credit if used: "Courtesy; William J. Clinton Presidential Library".
 
 ## Elsewhere
