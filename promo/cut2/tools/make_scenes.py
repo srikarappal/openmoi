@@ -600,128 +600,155 @@ scene(
 """,
 )
 # ---------------------------------------------------------------- opening: how the window got its shape
-CX, CY, DISC = 960, 450, 600
-BEATS = [
-    ("mountain", 0, 3, "", "Nobody ranked the mountains."),
-    ("flowers", 3, 3, "", "Nobody sorted the flowers."),
-    ("1968", 6, 3, "1968", ""),
-    ("1984", 9, 3, "1984", ""),
-    ("1991", 12, 3, "1991", ""),
-    ("1998", 15, 3, "1998", ""),
-    ("2007", 18, 3, "2007", ""),
-    ("2016", 21, 3, "2016", ""),
+# In the manner of the reference film: one round thing a beat, a year under it or one line on a shallow curve, real
+# voices running across the cuts. The world is seen whole first, then closes into the disc: a window.
+CX, CY, DISC = 960, 450, 680
+NIGHT, TAUPE, STONE = "#050505", "#2b2724", "#cfc9bd"
+# (name, start, seconds, ground)
+YEARS = [("1958", 5.6, 2.2, NIGHT), ("1964", 7.8, 2.2, TAUPE), ("1984", 10.0, 2.2, STONE), ("1991", 12.2, 2.2, NIGHT), ("1998", 14.4, 2.2, TAUPE), ("2007", 16.6, 3.0, NIGHT), ("2016", 19.6, 3.4, NIGHT)]
+FEED_FROM, TURN = 23.0, 40.2
+# (start, seconds, words, over a picture)
+ARCS = [
+    (0.5, 2.2, "Nobody ranked the mountains.", True),
+    (3.2, 2.0, "Nobody sorted the flowers.", True),
+    (23.4, 3.3, "A few closed platforms decide what you see.", False),
+    (26.9, 2.9, "In what order.", False),
+    (33.7, 3.1, "With whose ads in between.", False),
+    (37.0, 3.1, "You never chose any of it.", False),
 ]
-CAPTURED = [
-    (24.4, 3.9, "A few closed platforms decide what you see."),
-    (28.5, 3.5, "In what order."),
-    (32.2, 3.8, "With whose ads in between."),
-    (36.2, 3.8, "You never chose any of it."),
-]
-TAGS = [(25.4, "left", 300, "suggested for you"), (28.9, "right", 280, "ranked for time on site"), (32.5, "left", 560, "sponsored"), (34.6, "right", 590, "trending")]
+# (file, start, seconds): each cut from a public recording, see SOURCES.md
+VOICES = [("kennedy_moon", 5.0, 3.3), ("kennedy_hard", 8.4, 4.4), ("obama_distraction", 16.2, 6.8), ("harris_brainstem", 23.3, 2.2), ("zuckerberg_ads", 26.9, 7.7), ("haugen_profits", 35.4, 5.0)]
+TAGS = [(24.2, "left", 280, "suggested for you"), (27.4, "right", 250, "ranked for time on site"), (31.0, "left", 600, "sponsored"), (33.0, "right", 630, "trending")]
 RING = ["x", "facebook", "instagram", "youtube", "tiktok", "linkedin", "reddit"]
-
-
-def arc_line(line_id: str, start: float, seconds: float, words: str) -> str:
-    """Words set on the curve under the disc, the way the reference film sets them."""
-    return (
-        f'      <svg class="clip arcline" id="{line_id}" data-start="{start}" data-duration="{seconds}" data-track-index="3" viewBox="0 0 1920 1080">'
-        f'<text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">{words}</textPath></text></svg>'
-    )
 
 
 def mini_post(index: int) -> str:
     """A post of no site in particular: a face, two lines, sometimes a picture, sometimes paid for."""
-    paid = {2: "Sponsored", 5: "Suggested for you", 8: "Sponsored", 11: "Promoted"}.get(index, "")
+    paid = {2: "Sponsored", 5: "Suggested for you", 8: "Sponsored", 11: "Promoted", 14: "Sponsored"}.get(index, "")
     tint = ["#c9d6df", "#e2c9b0", "#b9cbb5", "#d8c3d6", "#e6d49a"][index % 5]
     picture = f'<div class="mp-pic" style="background: {tint};"></div>' if index % 3 != 1 else ""
     label = f'<div class="mp-paid">{paid}</div>' if paid else ""
     return f'<div class="mp"><div class="mp-who"><i style="background: {tint};"></i><b></b><s></s></div>{label}<div class="mp-line"></div><div class="mp-line short"></div>{picture}<div class="mp-acts"><u></u><u></u><u></u></div></div>'
 
 
-opening_body = ['      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 593 548 A 380 380 0 0 0 1327 548" /></defs></svg>', '      <div id="opening-disc">']
-opening_script = []
-for name, start, seconds, year, words in BEATS:
+opening_body = [
+    '      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 240 676.7 A 1150 1150 0 0 0 1680 676.7" /></defs></svg>',
+    *[f'      <div class="clip ground" id="opening-g{name}" data-start="{start}" data-duration="{seconds}" data-track-index="0" style="background: {ground};"></div>' for name, start, seconds, ground in YEARS if ground != NIGHT],
+    '      <div class="clip" id="opening-cast" data-start="10" data-duration="2.2" data-track-index="0"></div>',
+    '      <div id="opening-world">',
+    '        <video id="opening-mountain" class="clip" data-start="0" data-duration="2.8" data-track-index="1" src="assets/video/mountain.mp4" muted playsinline></video>',
+    '        <video id="opening-flowers" class="clip" data-start="2.8" data-duration="2.8" data-hf-media-start-basis="local" data-track-index="1" src="assets/video/flowers.mp4" muted playsinline></video>',
+    "      </div>",
+    '      <div id="opening-disc">',
+]
+opening_script = [
+    f'      gsap.set("#opening-world", {{ clipPath: "circle(1300px at {CX}px {CY}px)" }});',
+    f'      tl.to("#opening-world", {{ clipPath: "circle({DISC // 2}px at {CX}px {CY}px)", duration: 0.55, ease: "power3.inOut" }}, 5.05);',
+]
+for index, (name, start, seconds, ground) in enumerate(YEARS):
+    turn = 1.6 if index % 2 else -1.6
     opening_body.append(f'        <div class="clip beat" id="opening-{name}" data-start="{start}" data-duration="{seconds}" data-track-index="1"><img id="opening-{name}-img" src="assets/img/opening/{name}.jpg" alt="" /></div>')
-    opening_script.append(f'      tl.fromTo("#opening-{name}-img", {{ scale: 1.02 }}, {{ scale: 1.12, duration: {seconds}, ease: "none" }}, {start});')
-    opening_script.append(f'      tl.fromTo("#opening-{name}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.35, ease: "power1.out" }}, {start});')
-opening_body.append('        <div class="clip" id="opening-feed" data-start="24" data-duration="18.9" data-track-index="1"><div id="opening-column">' + "".join(mini_post(index) for index in range(16)) + "</div></div>")
-opening_body.append('        <div id="opening-paper"></div>')
-opening_body.append("      </div>")
-for name, start, seconds, year, words in BEATS:
-    if year:
-        opening_body.append(f'      <div class="clip year" id="opening-y{year}" data-start="{start}" data-duration="{seconds}" data-track-index="2">{year}</div>')
-        opening_script.append(f'      tl.fromTo("#opening-y{year}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3 }}, {start + 0.05});')
-    if words:
-        opening_body.append(arc_line(f"opening-n{start}", start + 0.3, seconds - 0.4, words))
-        opening_script.append(f'      tl.fromTo("#opening-n{start}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.5 }}, {start + 0.3});')
-for index, (start, seconds, words) in enumerate(CAPTURED):
-    opening_body.append(arc_line(f"opening-l{index + 1}", start, seconds, words))
-    opening_script.append(f'      tl.fromTo("#opening-l{index + 1}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.45 }}, {start});')
+    opening_script.append(f'      tl.fromTo("#opening-{name}-img", {{ scale: 1.04, rotation: {-turn} }}, {{ scale: 1.12, rotation: {turn}, duration: {seconds}, ease: "none" }}, {start});')
+opening_body += [
+    f'        <div class="clip" id="opening-feed" data-start="{FEED_FROM}" data-duration="{TURN + 2.8 - FEED_FROM:g}" data-track-index="1"><div id="opening-column">' + "".join(mini_post(index) for index in range(18)) + "</div></div>",
+    f'        <div class="clip" id="opening-shade" data-start="5.6" data-duration="{TURN + 0.6 - 5.6:g}" data-track-index="4"></div>',
+    '        <div id="opening-paper"></div>',
+    "      </div>",
+]
+for name, start, seconds, ground in YEARS:
+    tone = " ink" if ground == STONE else ""
+    opening_body.append(f'      <div class="clip year{tone}" id="opening-y{name}" data-start="{start}" data-duration="{seconds}" data-track-index="2">{name}</div>')
+for index, (start, seconds, words, over_picture) in enumerate(ARCS):
+    spans = "".join(f'<tspan id="opening-a{index + 1}w{position + 1}" class="word">{word}{" " if position < len(words.split()) - 1 else ""}</tspan>' for position, word in enumerate(words.split()))
+    opening_body.append(
+        f'      <svg class="clip arcline{" over" if over_picture else ""}" id="opening-a{index + 1}" data-start="{start}" data-duration="{seconds}" data-track-index="3" viewBox="0 0 1920 1080">'
+        f'<text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">{spans}</textPath></text></svg>'
+    )
+    for position in range(len(words.split())):
+        opening_script.append(f'      tl.to("#opening-a{index + 1}w{position + 1}", {{ opacity: 1, duration: 0.28, ease: "power1.out" }}, {start + 0.05 + position * 0.15:.2f});')
 for index, (start, side, top, words) in enumerate(TAGS):
-    place = "right: 1330px; text-align: right;" if side == "left" else "left: 1330px;"
+    place = "right: 1420px; text-align: right;" if side == "left" else "left: 1420px;"
     opening_body.append(f'      <div class="tag {side}" id="opening-t{index + 1}" style="top: {top}px; {place}">{words}</div>')
     opening_script.append(f'      tl.to("#opening-t{index + 1}", {{ opacity: 1, duration: 0.4, ease: "power2.out" }}, {start});')
 for index, site in enumerate(RING):
-    angle = math.radians(-180 + index * 30)
-    left, top = CX + 410 * math.cos(angle) - 40, CY + 410 * math.sin(angle) - 40
+    angle = math.radians(-165 + index * 25)
+    left, top = CX + 400 * math.cos(angle) - 42, CY + 400 * math.sin(angle) - 42
     opening_body.append(f'      <div class="chip" id="opening-chip{index + 1}" style="left: {left:.0f}px; top: {top:.0f}px;"><img src="assets/logos/{site}.svg" alt="" /></div>')
-    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }}, {24.6 + index * 0.4:.1f});')
-    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ x: {-58 * math.cos(angle):.0f}, y: {-58 * math.sin(angle):.0f}, duration: 11.5, ease: "none" }}, 28);')
+    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }}, {FEED_FROM + 0.5 + index * 0.4:.1f});')
+    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ x: {-56 * math.cos(angle):.0f}, y: {-56 * math.sin(angle):.0f}, duration: 13, ease: "none" }}, {FEED_FROM + 3.5});')
+for index, (name, start, seconds) in enumerate(VOICES):
+    opening_body.append(f'      <audio id="opening-v{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/{name}.m4a"></audio>')
 opening_body += [
     '      <div class="fine" id="opening-fine">Marks belong to their owners. openMoi is not affiliated with them.</div>',
     '      <div class="say" id="opening-ask">What if the window were <em>yours?</em></div>',
     '      <div class="say" id="opening-any">See anything. <em>As anything.</em></div>',
+    '      <div id="opening-vignette" data-layout-ignore></div>',
+    '      <div id="opening-grain" data-layout-ignore><div class="grain-texture"></div></div>',
 ]
 opening_script += [
     '      gsap.set("#opening .chip", { scale: 0.6 });',
-    '      tl.fromTo("#opening-column", { y: 0 }, { y: -2300, duration: 18.9, ease: "none" }, 24);',
-    '      tl.to("#opening-fine", { opacity: 0.6, duration: 0.5 }, 25);',
-    '      tl.to("#opening .chip, #opening .tag, #opening-fine", { opacity: 0, duration: 0.6, ease: "power1.in" }, 40.2);',
-    '      tl.to("#opening-paper", { opacity: 1, duration: 0.9, ease: "power2.inOut" }, 40.4);',
-    '      tl.to("#opening-disc", { scale: 4.3, duration: 1.7, ease: "power3.inOut" }, 41.2);',
-    '      tl.fromTo("#opening-ask", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 43.0);',
-    '      tl.fromTo("#opening-any", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 45.4);',
+    f'      tl.fromTo("#opening-column", {{ y: 0 }}, {{ y: -2700, duration: {TURN + 2.8 - FEED_FROM:g}, ease: "none" }}, {FEED_FROM});',
+    f'      tl.to("#opening-disc", {{ scale: 0.84, duration: {TURN - FEED_FROM - 2:g}, ease: "none" }}, {FEED_FROM + 1.5});',
+    f'      tl.to("#opening-fine", {{ opacity: 0.6, duration: 0.5 }}, {FEED_FROM + 1});',
+    f'      tl.to("#opening .chip, #opening .tag, #opening-fine, #opening-shade, #opening-grain, #opening-vignette", {{ opacity: 0, duration: 0.6, ease: "power1.in" }}, {TURN});',
+    f'      tl.to("#opening-paper", {{ opacity: 1, duration: 0.9, ease: "power2.inOut" }}, {TURN + 0.2});',
+    f'      tl.to("#opening-disc", {{ scale: 4.6, duration: 1.7, ease: "power3.inOut" }}, {TURN + 1.0});',
+    f'      tl.fromTo("#opening-ask", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }}, {TURN + 2.8});',
+    f'      tl.fromTo("#opening-any", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }}, {TURN + 5.1});',
 ]
 scene(
     "opening",
     f"""
-    .night {{ position: absolute; inset: 0; background: #050505; color: #e9e1cf; font-family: "Inter", sans-serif; }}
-    #opening-disc {{ position: absolute; left: {CX - DISC // 2}px; top: {CY - DISC // 2}px; width: {DISC}px; height: {DISC}px; border-radius: 50%; overflow: hidden; background: #0d0d0d; }}
-    .beat {{ position: absolute; inset: 0; }}
+    .night {{ position: absolute; inset: 0; background: {NIGHT}; color: #ece4d0; font-family: "Inter", sans-serif; }}
+    .ground {{ position: absolute; inset: 0; }}
+    #opening-world {{ position: absolute; inset: 0; }}
+    #opening-world video {{ position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }}
+    #opening-disc {{ position: absolute; left: {CX - DISC // 2}px; top: {CY - DISC // 2}px; width: {DISC}px; height: {DISC}px; border-radius: 50%; overflow: hidden; }}
+    #opening-cast {{ position: absolute; left: {CX - DISC // 2 + 14}px; top: {CY - DISC // 2 + 30}px; width: {DISC - 28}px; height: {DISC - 28}px; border-radius: 50%; box-shadow: 0 40px 90px rgba(20, 16, 12, .5); }}
+    .beat {{ position: absolute; inset: 0; background: #0b0b0b; }}
     .beat img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+    #opening-shade {{ position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .34) 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .09); }}
     #opening-feed {{ position: absolute; inset: 0; background: #e9e6df; }}
-    #opening-column {{ position: absolute; left: 90px; top: 30px; width: 420px; display: grid; gap: 16px; }}
-    .mp {{ background: #fff; border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }}
-    .mp-who {{ display: flex; align-items: center; gap: 10px; }}
-    .mp-who i {{ width: 36px; height: 36px; border-radius: 50%; }}
-    .mp-who b {{ width: 130px; height: 12px; border-radius: 6px; background: #3a3a3a; }}
-    .mp-who s {{ width: 60px; height: 10px; border-radius: 5px; background: #c8c8c8; }}
-    .mp-paid {{ font: 600 17px "Inter", sans-serif; color: #7a7a7a; }}
-    .mp-line {{ height: 11px; border-radius: 6px; background: #d5d5d5; }}
+    #opening-column {{ position: absolute; left: 110px; top: 30px; width: 460px; display: grid; gap: 18px; }}
+    .mp {{ background: #fff; border-radius: 14px; padding: 16px 18px; display: grid; gap: 11px; }}
+    .mp-who {{ display: flex; align-items: center; gap: 11px; }}
+    .mp-who i {{ width: 40px; height: 40px; border-radius: 50%; }}
+    .mp-who b {{ width: 140px; height: 13px; border-radius: 7px; background: #3a3a3a; }}
+    .mp-who s {{ width: 64px; height: 11px; border-radius: 6px; background: #c8c8c8; }}
+    .mp-paid {{ font: 600 19px "Inter", sans-serif; color: #7a7a7a; }}
+    .mp-line {{ height: 12px; border-radius: 6px; background: #d5d5d5; }}
     .mp-line.short {{ width: 62%; }}
-    .mp-pic {{ height: 150px; border-radius: 8px; }}
-    .mp-acts {{ display: flex; gap: 22px; }}
-    .mp-acts u {{ width: 44px; height: 10px; border-radius: 5px; background: #dedede; }}
+    .mp-pic {{ height: 170px; border-radius: 9px; }}
+    .mp-acts {{ display: flex; gap: 24px; }}
+    .mp-acts u {{ width: 48px; height: 11px; border-radius: 6px; background: #dedede; }}
     #opening-paper {{ position: absolute; inset: 0; background: #fcf8ef; opacity: 0; }}
-    .year {{ position: absolute; left: 0; right: 0; top: 790px; text-align: center; font: italic 400 48px "Fraunces", serif; letter-spacing: 0.01em; color: #e9e1cf; }}
+    .year {{ position: absolute; left: 0; right: 0; top: 806px; text-align: center; font: italic 500 116px/1 "Fraunces", serif; letter-spacing: -0.01em; color: #ece4d0; }}
+    .year.ink {{ color: #2a2622; }}
     .arcline {{ position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }}
-    .arcline text {{ font: 400 40px "Fraunces", serif; fill: #e9e1cf; letter-spacing: 0.01em; }}
-    .tag {{ position: absolute; font: 400 28px/1.2 "Inter", sans-serif; color: #e9e1cf; opacity: 0; }}
-    .tag::after {{ content: ""; position: absolute; top: 17px; width: 46px; height: 1px; background: #8a8474; }}
-    .tag.left::after {{ left: calc(100% + 12px); }}
-    .tag.right::after {{ right: calc(100% + 12px); }}
-    .chip {{ position: absolute; width: 80px; height: 80px; border-radius: 50%; background: #fcf8ef; display: grid; place-items: center; opacity: 0; }}
-    .chip img {{ width: 44px; height: 44px; object-fit: contain; }}
-    #opening-fine {{ position: absolute; left: 0; right: 0; top: 1010px; text-align: center; color: #8a8474; opacity: 0; }}
+    .arcline text {{ font: 500 72px "Fraunces", serif; fill: #ece4d0; letter-spacing: 0.005em; }}
+    .arcline.over text {{ paint-order: stroke; stroke: rgba(12, 10, 8, .42); stroke-width: 7px; stroke-linejoin: round; }}
+    .arcline .word {{ opacity: 0; }}
+    .tag {{ position: absolute; font: 400 30px/1.2 "Inter", sans-serif; color: #ece4d0; opacity: 0; }}
+    .tag::after {{ content: ""; position: absolute; top: 18px; width: 54px; height: 1px; background: #8a8474; }}
+    .tag.left::after {{ left: calc(100% + 14px); }}
+    .tag.right::after {{ right: calc(100% + 14px); }}
+    .chip {{ position: absolute; width: 84px; height: 84px; border-radius: 50%; background: #fcf8ef; display: grid; place-items: center; opacity: 0; }}
+    .chip img {{ width: 46px; height: 46px; object-fit: contain; }}
+    #opening-fine {{ position: absolute; left: 0; right: 0; top: 1022px; text-align: center; color: #8a8474; opacity: 0; }}
     #opening-ask, #opening-any {{ position: absolute; left: 0; right: 0; text-align: center; color: #232720; opacity: 0; }}
-    #opening-ask {{ top: 400px; font-size: 84px; }}
-    #opening-any {{ top: 540px; font-size: 60px; }}
+    #opening-ask {{ top: 390px; font-size: 100px; }}
+    #opening-any {{ top: 546px; font-size: 66px; }}
     #opening-ask em, #opening-any em {{ color: #b5401b; }}
+    #opening-vignette {{ position: absolute; inset: 0; z-index: 90; background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .46) 100%); }}
+    #opening-grain {{ position: absolute; inset: 0; z-index: 100; overflow: hidden; mix-blend-mode: overlay; }}
+    @keyframes opening-grain-noise {{ 0%, 100% {{ transform: translate(0, 0); }} 10% {{ transform: translate(-5%, -5%); }} 20% {{ transform: translate(-10%, 5%); }} 30% {{ transform: translate(5%, -10%); }} 40% {{ transform: translate(-5%, 15%); }} 50% {{ transform: translate(-10%, 5%); }} 60% {{ transform: translate(15%, 0); }} 70% {{ transform: translate(0, 10%); }} 80% {{ transform: translate(-15%, 0); }} 90% {{ transform: translate(10%, 5%); }} }}
+    #opening-grain .grain-texture {{ position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E"); background-size: 260px 260px; opacity: 0.55; animation: opening-grain-noise 0.5s steps(1) infinite; }}
 """,
     "\n".join(opening_body) + "\n",
     "\n".join(opening_script),
     ground="night",
 )
+
 # ---------------------------------------------------------------- the film: every scene in order, the music under it
 FILM = [("opening", 48), ("link", 8), ("live", 12), ("day", 16), ("forms", 24), ("clusters", 10), ("rules", 12), ("slow", 8), ("end", 6), ("file", 8), ("promises", 10), ("way", 10), ("lockup", 6)]
 MUSIC_FROM = 46

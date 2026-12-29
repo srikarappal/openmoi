@@ -16,19 +16,21 @@ Written 2026-12-29 from the review of the first cut. Nothing here is rendered ye
 
 ## Act 1: how the window got its shape (0:00 to 0:48)
 
-In the manner of the reference film: black, one circle in the middle of the frame (a window), a year or one short line curved under it in small italic serif, one voice a beat.
+In the manner of the reference film, measured from it: one round thing a beat at 63% of the frame's height, a year at 116 px or one line at 72 px on a shallow curve, a new ground with each beat, film grain and a vignette over all, real voices running across the cuts.
 
 | Time | You see | You hear | Words on screen | |
 |---|---|---|---|---|
-| 0:00 to 0:06 | The circle opens on a mountain at first light, then wildflowers moving in wind | Wind, no voice | "Nobody ranked the mountains." then "Nobody sorted the flowers.", curved under the circle | new |
-| 0:06 to 0:09 | A photograph of an early wooden mouse, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 1968 | new |
-| 0:09 to 0:12 | A photograph of the first Macintosh, its screen lit, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 1984 | new |
-| 0:12 to 0:15 | A photograph of the computer that served the first web page, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 1991 | new |
-| 0:15 to 0:18 | A photograph of a late 1990s screen with a search box, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 1998 | new |
-| 0:18 to 0:21 | A photograph of a first smartphone in a hand, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 2007 | new |
-| 0:21 to 0:24 | A photograph of a hand scrolling a feed, treated like the reference film's | A real archive voice of that moment, 2 to 4 seconds (see `cut2/SOURCES.md`) | 2016 | new |
-| 0:24 to 0:40 | The circle now holds a feed that never stops. Small tags attach to what passes: "ranked for time on site", "sponsored", "suggested for you". The marks of the platforms close in around the circle like a wall | No narration. Real voices from public hearings where a line fits (for example "Senator, we run ads.") | each spoken line, curved under the circle | new |
-| 0:40 to 0:48 | The wall dims. The circle empties to paper white and grows until it is the whole frame. The openMoi mark appears, small | The music enters | "What if the window were yours?" then "See anything. As anything." | new |
+| 0:00 to 0:03 | Sunrise over mountains, the whole frame | (a morning ambience, still to be found) | "Nobody ranked the mountains." | new |
+| 0:03 to 0:05.6 | Wildflowers in wind, the whole frame; in its last half second the picture closes into a disc: a window | Kennedy begins: "We choose to go to the moon." | "Nobody sorted the flowers." | new |
+| 0:05.6 | The round screen of a SAGE console | Kennedy, continuing | 1958 | new |
+| 0:07.8 | The first mouse, in wood | Kennedy: "Not because they are easy, but because they are hard." | 1964 | new |
+| 0:10 | The first Macintosh, on a pale ground | Kennedy, ending | 1984 | new |
+| 0:12.2 | A globe | (Clinton, 1996: "Now even my cat has his own web page", waiting on its source) | 1991 | new |
+| 0:14.4 | A magnifying glass | (Clinton, 1998: "millions of Americans surf the Net every day", waiting on its source) | 1998 | new |
+| 0:16.6 | The home button of the first iPhone | Obama, 2010: "Information becomes a distraction, a diversion, a form of entertainment" | 2007 | new |
+| 0:19.6 | An iris, close | Obama, ending | 2016 | new |
+| 0:23 to 0:40 | The disc now holds a feed that never stops and slowly shrinks while the platforms' marks close in around it. Small tags attach: "suggested for you", "ranked for time on site", "sponsored", "trending" | Tristan Harris: "I call it the race to the bottom of the brain stem." Sen. Hatch: "How do you sustain a business model in which users don't pay for your service?" Mark Zuckerberg: "Senator, we run ads." Frances Haugen: "They have put their astronomical profits before people." | "A few closed platforms decide what you see." "In what order." "With whose ads in between." "You never chose any of it.", each arriving word by word on the curve | new |
+| 0:40 to 0:48 | The marks fade. The disc turns to paper and grows until it is the whole frame | The music enters | "What if the window were yours?" then "See anything. As anything." | new |
 
 ## Act 2: openMoi, anything as anything (0:48 to 2:24)
 

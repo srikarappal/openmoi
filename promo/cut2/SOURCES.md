@@ -1,0 +1,52 @@
+# What in this film is not ours, where it came from and under what terms
+
+None of these files is in git. Fetch them again from the addresses below, then run `tools/treat.py` for the
+photographs. Rights were read at each source on 2026-12-29. Public domain covers copyright only: no voice here
+endorses openMoi, and the end credits should say so.
+
+## Photographs in the opening (`assets/img/opening/`)
+
+| Beat | What it shows | Author | License | File |
+|---|---|---|---|---|
+| 1958 | The round screen of a SAGE air defence console | Joi Ito | CC BY 2.0 | commons.wikimedia.org/wiki/File:SAGE_console.jpeg |
+| 1964 | Douglas Engelbart's prototype mouse, Computer History Museum | Michael Hicks | CC BY 2.0 | commons.wikimedia.org/wiki/File:Douglas_Engelbart%27s_prototype_mouse_-_Computer_History_Museum.jpg |
+| 1984 | A Macintosh 128K, January 1984 | Bernard Gotfryd (Library of Congress) | Public domain | commons.wikimedia.org/wiki/File:Macintosh_128k_computer,_January_1984,_by_Bernard_Gotfryd_-_(cropped_to_remove_individual).jpg |
+| 1991 | A globe | Commons contributor ("own work") | Public domain | commons.wikimedia.org/wiki/File:Old_globe_from_the_castle_museum.jpg |
+| 1998 | A magnifying glass over a stamp | Heptagon | Public domain | commons.wikimedia.org/wiki/File:Magnifying_glass2.jpg |
+| 2007 | The home button of a first iPhone | Paolo Neo | Public domain | commons.wikimedia.org/wiki/File:Iphone_switched_off.jpg |
+| 2016 | An iris, close | Matt Ming | CC BY 2.0 | commons.wikimedia.org/wiki/File:Iris_Macro,_Eye_close-up_(11622304153).jpg |
+
+Credits the CC BY photographs require: "Joi Ito, Michael Hicks, Matt Ming: CC BY 2.0".
+
+## Footage in the opening (`assets/video/`)
+
+| Shot | Source | License |
+|---|---|---|
+| Sunrise over mountains | Mixkit, "Beautiful sunrise landscape" (video 1944) | Mixkit Stock Video Free License |
+| Wildflowers in wind | Pexels, "Flowers Swaying on Wind" by Daejeung Kim (video 14215801) | Pexels License |
+
+## Voices in the opening (`assets/audio/opening/`)
+
+| File | Who, where, when | Words | Source | Rights |
+|---|---|---|---|---|
+| kennedy_moon, kennedy_hard | John F. Kennedy, Rice University, 12 Sep 1962 | "We choose to go to the moon." "Not because they are easy, but because they are hard." | JFK Library recording on Wikimedia Commons (Jfk_rice_university_we_choose_to_go_to_the_moon.ogg), from 8:37 and 8:52 | Public domain (National Archives) |
+| obama_distraction | Barack Obama, Hampton University, 9 May 2010 | "Information becomes a distraction, a diversion, a form of entertainment" | obamawhitehouse.archives.gov/videos/2010/May/050910_HamptonVA.mp3, from 8:15 | Not copyright protected (government produced) |
+| harris_brainstem | Tristan Harris, Senate Commerce subcommittee, 25 Jun 2019 | "I call it the race to the bottom of the brain stem." | The Senate's own recording (senate.gov, commerce062519), from 43:09 | Federal work, public information |
+| zuckerberg_ads | Sen. Orrin Hatch and Mark Zuckerberg, Senate Commerce and Judiciary, 10 Apr 2018 | "How do you sustain a business model in which users don't pay for your service?" "Senator, we run ads." | The Senate's own recording (senate.gov, commerce041018), from 1:31:54 | Federal work, public information |
+| haugen_profits | Frances Haugen, Senate Commerce subcommittee, 5 Oct 2021 | "They have put their astronomical profits before people." | The Senate's own recording (senate.gov, commerce100521), from 43:38 | Federal work, public information |
+
+Taken from the Senate's streams, never from C-SPAN, whose own footage needs a license.
+
+Not used, and why:
+
+* Apple's 1984 Macintosh introduction and 2007 iPhone keynote: Apple's copyright, whoever hosts a copy.
+* Douglas Engelbart's 1968 demo: SRI International's, by permission only.
+* Bill Clinton in 1996 ("Now even my cat has his own web page") and 1998 ("millions of Americans surf the Net every
+  day"): public domain, but the only official copies are on the Clinton Library's YouTube channel. Waiting for a
+  decision on fetching them from there. Credit if used: "Courtesy; William J. Clinton Presidential Library".
+
+## Elsewhere
+
+* Platform marks (`assets/logos/`): each owner's own file, through `hyperframes media-use resolve --type logo`.
+* Music (`assets/audio/bed.m4a`): Mixkit, "Better Times are Coming", Mixkit free license.
+* The painted landscape (`assets/img/morning.png`) and the type are openMoi's own; fonts under the SIL OFL.
