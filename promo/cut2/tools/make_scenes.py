@@ -31,8 +31,12 @@ FACES = (
 )
 
 
+FEED = '<svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg>'
+
+
 def site_mark(source: str) -> str:
-    return MAIL if source == "mail" else f'<img class="mark" src="assets/logos/{source}.svg" alt="" />'
+    """A source's own mark; Mail and a plain feed belong to no company, so theirs are drawn."""
+    return {"mail": MAIL, "feed": FEED}.get(source) or f'<img class="mark" src="assets/logos/{source}.svg" alt="" />'
 
 
 def card(card_id: str, person: str, source: str, words: str, x: int, y: int, more: str = "") -> str:
@@ -223,7 +227,7 @@ for person, top in ROW_Y.items():
     fold.append(f'      tl.to("#day-{person}", {{ x: 700, y: {470 - top - 88}, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }}, 2.7);')
 day_fold = "\n".join(fold)
 COMMAND = "/as my day, as a video"
-sources_row = "".join(site_mark(source) for source in ("x", "linkedin", "instagram", "youtube", "mail"))
+sources_row = "".join(site_mark(source) for source in ("x", "linkedin", "instagram", "youtube", "feed"))
 scene(
     "day",
     ROW_STYLE
@@ -246,7 +250,7 @@ scene(
       <div id="day-player">
         <video id="day-video" class="clip" data-start="3.6" data-duration="12" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true"></video>
       </div>
-      <div id="day-under"><span class="title">Your day</span><span class="long">two minutes</span>
+      <div id="day-under"><span class="title">Your Day in Brief</span><span class="long">47 seconds, made by openMoi</span>
         <div id="day-made">{sources_row}<span>Made from 5 sources</span></div>
       </div>
 """,
@@ -288,8 +292,8 @@ scene(
     f"""      <div id="forms-audio-card" class="clip" data-start="0" data-duration="5" data-track-index="1">
         <div class="cmd" id="forms-cmd">{typed("forms", AUDIO_COMMAND)}<span class="caret" id="forms-caret"></span></div>
         <div id="forms-player">
-          <div class="say title">Your morning, read to you</div>
-          <div class="sub">Four minutes. Everything that passed your rules.</div>
+          <div class="say title">Your day in brief</div>
+          <div class="sub">40 seconds. Seven posts from five sources, read to you.</div>
           <div class="wave">{bars}</div>
           <div class="wave" id="forms-played" style="clip-path: inset(0 100% 0 0);">{bars}</div>
           <div id="forms-made">{sources_row}<span>Made from 5 sources</span></div>
@@ -604,20 +608,43 @@ scene(
 # voices running across the cuts. The world is seen whole first, then closes into the disc: a window.
 CX, CY, DISC = 960, 450, 680
 NIGHT, TAUPE, STONE = "#050505", "#2b2724", "#cfc9bd"
-# (name, start, seconds, ground)
-YEARS = [("1958", 5.6, 2.2, NIGHT), ("1964", 7.8, 2.2, TAUPE), ("1984", 10.0, 2.2, STONE), ("1991", 12.2, 2.2, NIGHT), ("1998", 14.4, 2.2, TAUPE), ("2007", 16.6, 3.0, NIGHT), ("2016", 19.6, 3.4, NIGHT)]
-FEED_FROM, TURN = 23.0, 40.2
-# (start, seconds, words, over a picture)
-ARCS = [
-    (0.5, 2.2, "Nobody ranked the mountains.", True),
-    (3.2, 2.0, "Nobody sorted the flowers.", True),
-    (23.4, 3.3, "A few closed platforms decide what you see.", False),
-    (26.9, 2.9, "In what order.", False),
-    (33.7, 3.1, "With whose ads in between.", False),
-    (37.0, 3.1, "You never chose any of it.", False),
+# The timeline of who was in control: (year, start, seconds, ground, what you did, or what it did to you).
+# The year shows first, then the line takes its place.
+YEARS = [
+    ("1958", 5.6, 2.2, NIGHT, "You commanded."),
+    ("1964", 7.8, 2.2, TAUPE, "You pointed."),
+    ("1984", 10.0, 2.2, STONE, "You opened windows."),
+    ("1991", 12.2, 2.2, NIGHT, "You published."),
+    ("1998", 14.4, 2.2, TAUPE, "You searched."),
+    ("2007", 16.6, 3.0, NIGHT, "Then it followed you."),
+    ("2016", 19.6, 3.4, NIGHT, "Then it chose for you."),
 ]
-# (file, start, seconds): each cut from a public recording, see SOURCES.md
-VOICES = [("kennedy_moon", 5.0, 3.3), ("kennedy_hard", 8.4, 4.4), ("obama_distraction", 16.2, 6.8), ("harris_brainstem", 23.3, 2.2), ("zuckerberg_ads", 26.9, 7.7), ("haugen_profits", 35.4, 5.0)]
+YEAR_SHOWS = 0.8
+FEED_FROM, TURN = 23.0, 40.2
+# (start, seconds, words, how it is set: over a picture, on a pale ground, or plain)
+ARCS = [
+    (0.5, 2.2, "Nobody ranked the mountains.", "over"),
+    (3.2, 2.0, "Nobody sorted the flowers.", "over"),
+    *[(start + YEAR_SHOWS, seconds - YEAR_SHOWS, line, "ink" if ground == STONE else "") for _, start, seconds, ground, line in YEARS],
+    (23.4, 3.3, "A few closed platforms decide what you see.", ""),
+    (26.9, 2.9, "In what order.", ""),
+    (30.4, 3.0, "With whose ads in between.", ""),
+    (37.5, 2.7, "You never chose any of it.", ""),
+]
+# (file, start, seconds, volume): voices cut from public recordings, then the sounds of each age. See SOURCES.md.
+VOICES = [("kennedy_moon", 5.0, 3.3, 1), ("kennedy_hard", 8.4, 4.4, 1), ("obama_distraction", 16.2, 6.8, 1), ("harris_brainstem", 23.3, 2.2, 1), ("harris_slot", 27.2, 2.8, 1), ("harris_scrolling", 33.4, 4.0, 1)]
+SOUNDS = [
+    ("opening/birds", 0.0, 6.0, 0.9),
+    ("sfx/ping", 5.6, 1.3, 0.5), ("sfx/ping", 6.5, 1.3, 0.22),
+    ("sfx/click", 7.85, 0.36, 0.6), ("sfx/click-soft", 8.3, 0.36, 0.45),
+    ("sfx/key-press", 10.05, 0.43, 0.5), ("sfx/key-press", 10.4, 0.43, 0.4), ("sfx/key-press", 10.68, 0.43, 0.45),
+    ("opening/modem", 12.2, 2.3, 0.55),
+    ("sfx/typing", 14.45, 1.5, 0.45), ("sfx/click", 16.0, 0.36, 0.5),
+    ("sfx/notification", 16.75, 2.4, 0.4),
+    ("opening/swarm", 19.6, 17.8, 0.8),
+    ("sfx/whoosh-cinematic", 39.6, 5.5, 0.5),
+    ("sfx/impact-bass-1", 41.2, 2.1, 0.7),
+]
 TAGS = [(24.2, "left", 280, "suggested for you"), (27.4, "right", 250, "ranked for time on site"), (31.0, "left", 600, "sponsored"), (33.0, "right", 630, "trending")]
 RING = ["x", "facebook", "instagram", "youtube", "tiktok", "linkedin", "reddit"]
 
@@ -633,7 +660,7 @@ def mini_post(index: int) -> str:
 
 opening_body = [
     '      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 240 676.7 A 1150 1150 0 0 0 1680 676.7" /></defs></svg>',
-    *[f'      <div class="clip ground" id="opening-g{name}" data-start="{start}" data-duration="{seconds}" data-track-index="0" style="background: {ground};"></div>' for name, start, seconds, ground in YEARS if ground != NIGHT],
+    *[f'      <div class="clip ground" id="opening-g{name}" data-start="{start}" data-duration="{seconds}" data-track-index="0" style="background: {ground};"></div>' for name, start, seconds, ground, _ in YEARS if ground != NIGHT],
     '      <div class="clip" id="opening-cast" data-start="10" data-duration="2.2" data-track-index="0"></div>',
     '      <div id="opening-world">',
     '        <video id="opening-mountain" class="clip" data-start="0" data-duration="2.8" data-track-index="1" src="assets/video/mountain.mp4" muted playsinline></video>',
@@ -645,7 +672,7 @@ opening_script = [
     f'      gsap.set("#opening-world", {{ clipPath: "circle(1300px at {CX}px {CY}px)" }});',
     f'      tl.to("#opening-world", {{ clipPath: "circle({DISC // 2}px at {CX}px {CY}px)", duration: 0.55, ease: "power3.inOut" }}, 5.05);',
 ]
-for index, (name, start, seconds, ground) in enumerate(YEARS):
+for index, (name, start, seconds, ground, _) in enumerate(YEARS):
     turn = 1.6 if index % 2 else -1.6
     opening_body.append(f'        <div class="clip beat" id="opening-{name}" data-start="{start}" data-duration="{seconds}" data-track-index="1"><img id="opening-{name}-img" src="assets/img/opening/{name}.jpg" alt="" /></div>')
     opening_script.append(f'      tl.fromTo("#opening-{name}-img", {{ scale: 1.04, rotation: {-turn} }}, {{ scale: 1.12, rotation: {turn}, duration: {seconds}, ease: "none" }}, {start});')
@@ -655,17 +682,17 @@ opening_body += [
     '        <div id="opening-paper"></div>',
     "      </div>",
 ]
-for name, start, seconds, ground in YEARS:
+for name, start, seconds, ground, _ in YEARS:
     tone = " ink" if ground == STONE else ""
-    opening_body.append(f'      <div class="clip year{tone}" id="opening-y{name}" data-start="{start}" data-duration="{seconds}" data-track-index="2">{name}</div>')
-for index, (start, seconds, words, over_picture) in enumerate(ARCS):
+    opening_body.append(f'      <div class="clip year{tone}" id="opening-y{name}" data-start="{start}" data-duration="{YEAR_SHOWS}" data-track-index="2">{name}</div>')
+for index, (start, seconds, words, setting) in enumerate(ARCS):
     spans = "".join(f'<tspan id="opening-a{index + 1}w{position + 1}" class="word">{word}{" " if position < len(words.split()) - 1 else ""}</tspan>' for position, word in enumerate(words.split()))
     opening_body.append(
-        f'      <svg class="clip arcline{" over" if over_picture else ""}" id="opening-a{index + 1}" data-start="{start}" data-duration="{seconds}" data-track-index="3" viewBox="0 0 1920 1080">'
+        f'      <svg class="clip arcline{" " + setting if setting else ""}" id="opening-a{index + 1}" data-start="{start:g}" data-duration="{seconds:g}" data-track-index="3" viewBox="0 0 1920 1080">'
         f'<text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">{spans}</textPath></text></svg>'
     )
     for position in range(len(words.split())):
-        opening_script.append(f'      tl.to("#opening-a{index + 1}w{position + 1}", {{ opacity: 1, duration: 0.28, ease: "power1.out" }}, {start + 0.05 + position * 0.15:.2f});')
+        opening_script.append(f'      tl.to("#opening-a{index + 1}w{position + 1}", {{ opacity: 1, duration: 0.26, ease: "power1.out" }}, {start + 0.04 + position * 0.13:.2f});')
 for index, (start, side, top, words) in enumerate(TAGS):
     place = "right: 1420px; text-align: right;" if side == "left" else "left: 1420px;"
     opening_body.append(f'      <div class="tag {side}" id="opening-t{index + 1}" style="top: {top}px; {place}">{words}</div>')
@@ -676,8 +703,12 @@ for index, site in enumerate(RING):
     opening_body.append(f'      <div class="chip" id="opening-chip{index + 1}" style="left: {left:.0f}px; top: {top:.0f}px;"><img src="assets/logos/{site}.svg" alt="" /></div>')
     opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }}, {FEED_FROM + 0.5 + index * 0.4:.1f});')
     opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ x: {-56 * math.cos(angle):.0f}, y: {-56 * math.sin(angle):.0f}, duration: 13, ease: "none" }}, {FEED_FROM + 3.5});')
-for index, (name, start, seconds) in enumerate(VOICES):
-    opening_body.append(f'      <audio id="opening-v{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/{name}.m4a"></audio>')
+for index, (name, start, seconds, volume) in enumerate(VOICES):
+    opening_body.append(f'      <audio id="opening-v{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}" data-hf-media-start-basis="local" data-track-index="5" data-volume="{volume}" src="assets/audio/opening/{name}.m4a"></audio>')
+for index, (name, start, seconds, volume) in enumerate(SOUNDS):
+    kind = "m4a" if name.startswith("opening/") else "mp3"
+    basis = ' data-hf-media-start-basis="local"' if start else ""
+    opening_body.append(f'      <audio id="opening-s{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}"{basis} data-track-index="{7 + index % 2}" data-volume="{volume}" src="assets/audio/{name}.{kind}"></audio>')
 opening_body += [
     '      <div class="fine" id="opening-fine">Marks belong to their owners. openMoi is not affiliated with them.</div>',
     '      <div class="say" id="opening-ask">What if the window were <em>yours?</em></div>',
@@ -724,6 +755,7 @@ scene(
     #opening-paper {{ position: absolute; inset: 0; background: #fcf8ef; opacity: 0; }}
     .year {{ position: absolute; left: 0; right: 0; top: 806px; text-align: center; font: italic 500 116px/1 "Fraunces", serif; letter-spacing: -0.01em; color: #ece4d0; }}
     .year.ink {{ color: #2a2622; }}
+    .arcline.ink text {{ fill: #2a2622; }}
     .arcline {{ position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }}
     .arcline text {{ font: 500 72px "Fraunces", serif; fill: #ece4d0; letter-spacing: 0.005em; }}
     .arcline.over text {{ paint-order: stroke; stroke: rgba(12, 10, 8, .42); stroke-width: 7px; stroke-linejoin: round; }}
@@ -751,7 +783,7 @@ scene(
 
 # ---------------------------------------------------------------- the film: every scene in order, the music under it
 FILM = [("opening", 48), ("link", 8), ("live", 12), ("day", 16), ("forms", 24), ("clusters", 10), ("rules", 12), ("slow", 8), ("end", 6), ("file", 8), ("promises", 10), ("way", 10), ("lockup", 6)]
-MUSIC_FROM = 46
+MUSIC, MUSIC_FROM, MUSIC_SECONDS = "music_a_new_life.mp3", 42, 99.4
 hosts, starts, clock = [], {}, 0
 for index, (name, seconds) in enumerate(FILM):
     starts[name] = clock
@@ -761,10 +793,14 @@ for index, (name, seconds) in enumerate(FILM):
         f'      <div id="{name}" data-composition-id="{name}" data-composition-src="compositions/{name}.html" data-start="{clock}" data-duration="{held:g}" data-track-index="{1 + index % 2}" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: {index + 1};"></div>'
     )
     clock += seconds
-# The music steps out while openMoi's own video and audio are heard, and fades under the end card.
-quiet_from, quiet_to = starts["day"] + 3.0 - MUSIC_FROM, starts["forms"] + 5.0 - MUSIC_FROM
-envelope = [(0, 0), (1.5, 1), (quiet_from, 1), (quiet_from + 0.6, 0), (quiet_to - 0.2, 0), (quiet_to + 0.6, 1), (clock - MUSIC_FROM - 3.5, 1), (clock - MUSIC_FROM, 0)]
-points = ",".join(f'{{"t":{at:g},"v":{level}}}' for at, level in envelope)
+# It plays from its start at the turn, steps out for openMoi's own video and audio, and comes back so that its own
+# ending is the film's.
+quiet_from, quiet_to = starts["day"] + 3.2, starts["forms"] + 4.8
+back = round(MUSIC_SECONDS - (clock - quiet_to), 1)
+music = (
+    f'      <audio id="music-a" class="clip" data-start="{MUSIC_FROM}" data-duration="{quiet_from - MUSIC_FROM:g}" data-track-index="6" data-volume="0.85" data-fade-in="0.3" data-fade-out="0.9" src="assets/audio/{MUSIC}"></audio>\n'
+    f'      <audio id="music-b" class="clip" data-start="{quiet_to:g}" data-duration="{clock - quiet_to:g}" data-media-start="{back}" data-track-index="6" data-volume="0.85" data-fade-in="0.9" data-fade-out="0.6" src="assets/audio/{MUSIC}"></audio>'
+)
 (PROJECT / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
   <head>
@@ -780,7 +816,7 @@ points = ",".join(f'{{"t":{at:g},"v":{level}}}' for at, level in envelope)
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{clock}" data-width="1920" data-height="1080">
 {chr(10).join(hosts)}
-      <audio id="music" class="clip" data-start="{MUSIC_FROM}" data-duration="{clock - MUSIC_FROM}" data-track-index="6" data-volume="0.8" src="assets/audio/bed.m4a" data-automation='{{"version":1,"lanes":[{{"target":"volume","points":[{points}]}}]}}'></audio>
+{music}
     </div>
     <script>
       window.__timelines["main"] = gsap.timeline({{ paused: true }});

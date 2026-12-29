@@ -9,28 +9,36 @@ Written 2026-12-29 from the review of the first cut. Nothing here is rendered ye
 * **Cuts:** about 30 in 3:00 (the first cut had 78 in 2:30). Scenes change inside one screen where they can.
 * **Tone:** a new world opening, not a revolt. No red alarm act, no shouting words.
 * **Sources are named:** every card wears the small real mark of the site it came from.
-* **Sound:** real archive voices carry the years of the opening, one short clip a year, each checked for rights at its source. No synthetic narration anywhere. Music enters at the turn. Wherever openMoi's own audio or video plays, the music stops and the real sound is heard.
+* **Sound:** in the kind of the reference film: the sounds of each age, then real archive voices (each checked for rights at its source), then a warm film score from the turn. No synthetic narration. Wherever openMoi's own audio or video plays, the music stops and the real sound is heard.
 * **Screens of platforms** are not real screenshots: they are built to the same structure (a face, lines, a picture, "Sponsored") so the eye reads "a feed". Real marks are used small and unaltered, only to name a source, with a faint "not affiliated" line.
 * **The inventions** are photographs from free license collections, treated like the reference film's pictures (one tone, high contrast, grain, in the disc). Nothing is drawn.
 * **Made with HyperFrames** in `promo/cut2`. The first cut's files are not touched; the second cut renders to new names.
 
-## Act 1: how the window got its shape (0:00 to 0:48)
+## Act 1: who chose what you saw (0:00 to 0:48)
 
-In the manner of the reference film, measured from it: one round thing a beat at 63% of the frame's height, a year at 116 px or one line at 72 px on a shallow curve, a new ground with each beat, film grain and a vignette over all, real voices running across the cuts.
+The argument, in one line: for fifty years every new interface gave you one more verb, then in about ten years the verb changed hands. That is the problem openMoi answers, so the film's first act is a timeline of control.
 
-| Time | You see | You hear | Words on screen | |
+    nobody chose (the world) -> you commanded -> you pointed -> you opened -> you published -> you searched
+      -> then it followed you -> then it chose for you -> a few closed platforms decide -> what if the window were yours?
+
+The way of showing it is learned from the reference film, not taken from it: one round thing a beat, a year and then a line on a shallow curve, a new ground with each beat, grain, real voices and the sounds of each age. Every picture, line and sound here is our own choice.
+
+| Time | You see | The year, then the line | You hear | |
 |---|---|---|---|---|
-| 0:00 to 0:03 | Sunrise over mountains, the whole frame | (a morning ambience, still to be found) | "Nobody ranked the mountains." | new |
-| 0:03 to 0:05.6 | Wildflowers in wind, the whole frame; in its last half second the picture closes into a disc: a window | Kennedy begins: "We choose to go to the moon." | "Nobody sorted the flowers." | new |
-| 0:05.6 | The round screen of a SAGE console | Kennedy, continuing | 1958 | new |
-| 0:07.8 | The first mouse, in wood | Kennedy: "Not because they are easy, but because they are hard." | 1964 | new |
-| 0:10 | The first Macintosh, on a pale ground | Kennedy, ending | 1984 | new |
-| 0:12.2 | A globe | (Clinton, 1996: "Now even my cat has his own web page", waiting on its source) | 1991 | new |
-| 0:14.4 | A magnifying glass | (Clinton, 1998: "millions of Americans surf the Net every day", waiting on its source) | 1998 | new |
-| 0:16.6 | The home button of the first iPhone | Obama, 2010: "Information becomes a distraction, a diversion, a form of entertainment" | 2007 | new |
-| 0:19.6 | An iris, close | Obama, ending | 2016 | new |
-| 0:23 to 0:40 | The disc now holds a feed that never stops and slowly shrinks while the platforms' marks close in around it. Small tags attach: "suggested for you", "ranked for time on site", "sponsored", "trending" | Tristan Harris: "I call it the race to the bottom of the brain stem." Sen. Hatch: "How do you sustain a business model in which users don't pay for your service?" Mark Zuckerberg: "Senator, we run ads." Frances Haugen: "They have put their astronomical profits before people." | "A few closed platforms decide what you see." "In what order." "With whose ads in between." "You never chose any of it.", each arriving word by word on the curve | new |
-| 0:40 to 0:48 | The marks fade. The disc turns to paper and grows until it is the whole frame | The music enters | "What if the window were yours?" then "See anything. As anything." | new |
+| 0:00 | Sunrise over mountains, the whole frame | "Nobody ranked the mountains." | Birdsong | new |
+| 0:03 | Wildflowers in wind, the whole frame; in its last half second the picture closes into a disc: a window | "Nobody sorted the flowers." | Birdsong; Kennedy begins | new |
+| 0:05.6 | The round screen of a SAGE console | 1958, "You commanded." | A radar ping. Kennedy, 1962: "We choose to go to the moon." | new |
+| 0:07.8 | The first mouse, in wood | 1964, "You pointed." | A click. Kennedy: "Not because they are easy, but because they are hard." | new |
+| 0:10 | The first Macintosh, on a pale ground | 1984, "You opened windows." | Keys. Kennedy, ending | new |
+| 0:12.2 | A globe | 1991, "You published." | A modem's handshake | new |
+| 0:14.4 | A magnifying glass | 1998, "You searched." | Typing, a click | new |
+| 0:16.6 | A first iPhone in a hand | 2007, "Then it followed you." | One alert. Obama, 2010: "Information becomes a distraction, a diversion, a form of entertainment" | new |
+| 0:19.6 | An iris, close | 2016, "Then it chose for you." | Alerts begin to multiply. Obama, ending | new |
+| 0:23 | The disc holds a feed that never stops and slowly shrinks while marks close in around it. Tags attach: "suggested for you", "ranked for time on site", "sponsored", "trending" | "A few closed platforms decide what you see." "In what order." "With whose ads in between." | The swarm of alerts thickens. Tristan Harris to the Senate, 2019: "I call it the race to the bottom of the brain stem." "You pull to refresh your newsfeed that operates like a slot machine." "We naturally remove the stopping cues and this is what keeps people scrolling." | new |
+| 0:37.5 | The same, still | "You never chose any of it." | The swarm stops dead. Silence | new |
+| 0:40 to 0:48 | The marks fade. The disc turns to paper and grows until it is the whole frame | "What if the window were yours?" then "See anything. As anything." | A rise, a low hit, then the music: a warm film score | new |
+
+No voice names a company. Two clips that did were taken out.
 
 ## Act 2: openMoi, anything as anything (0:48 to 2:24)
 
@@ -38,7 +46,7 @@ In the manner of the reference film, measured from it: one round thing a beat at
 |---|---|---|---|---|
 | 0:48 to 0:56 | One calm screen of tiles with the real marks: Mail, Facebook, X, LinkedIn, YouTube, TikTok, Reddit, Instagram and "anything you log in to". Each lights as it is signed in | Music, a soft tick a tile | "Sign in once, as yourself." | new |
 | 0:56 to 1:08 | Posts arrive while you watch, each card wearing its source's mark. They settle into rows by person: one row holds what Maya said on LinkedIn, X and Instagram | Music | "Everyone you follow. One place. As it happens." | new |
-| 1:08 to 1:24 | The caret types `/as my day, as a video`. The cards fold into a player and the video openMoi made plays for ten seconds. Five small marks sit at the bottom right: the sources it was made from | The music stops. The video's own voice and sound | "Made from 5 sources." small, by the marks | new, real video |
+| 1:08 to 1:24 | The caret types `/as my day, as a video`. The cards fold into a player and the video openMoi really made from these posts plays for twelve seconds. Five small marks sit at the bottom right: the sources it was made from | The music stops. The video's own voice: Ava (Premium), reading the script the linked model wrote | "Made from 5 sources." small, by the marks | new, real video |
 | 1:24 to 1:48 | The forms of the first cut, each held longer: audio (its own sound plays), a poster, a newspaper, flashcards, a table, a comic, another language. Then the grid of every content against every form | Music returns after the audio | "Any content. Any form. Anything as anything." | kept |
 | 1:48 to 1:58 | One shot, no cut: the same cards slide into piles by topic ("The chip launch: 14 posts, 5 sites, one story"), then sort again into piles by person ("Maya: 3 sites, one person") | Music, cards landing | "By what it is about. Or by who said it." | new |
 | 1:58 to 2:10 | One screen. Four lines are typed one after another and each strikes its cards across every source: "No extreme politics." "No violence." "Nothing bleak tonight." "No unboxing." | Music, the pen strike | the typed lines themselves | new, the strike is kept |
