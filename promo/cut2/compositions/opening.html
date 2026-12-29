@@ -1,0 +1,148 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .night { position: absolute; inset: 0; background: #050505; color: #e9e1cf; font-family: "Inter", sans-serif; }
+    #opening-disc { position: absolute; left: 660px; top: 150px; width: 600px; height: 600px; border-radius: 50%; overflow: hidden; background: #0d0d0d; }
+    .beat { position: absolute; inset: 0; }
+    .beat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #opening-feed { position: absolute; inset: 0; background: #e9e6df; }
+    #opening-column { position: absolute; left: 90px; top: 30px; width: 420px; display: grid; gap: 16px; }
+    .mp { background: #fff; border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+    .mp-who { display: flex; align-items: center; gap: 10px; }
+    .mp-who i { width: 36px; height: 36px; border-radius: 50%; }
+    .mp-who b { width: 130px; height: 12px; border-radius: 6px; background: #3a3a3a; }
+    .mp-who s { width: 60px; height: 10px; border-radius: 5px; background: #c8c8c8; }
+    .mp-paid { font: 600 17px "Inter", sans-serif; color: #7a7a7a; }
+    .mp-line { height: 11px; border-radius: 6px; background: #d5d5d5; }
+    .mp-line.short { width: 62%; }
+    .mp-pic { height: 150px; border-radius: 8px; }
+    .mp-acts { display: flex; gap: 22px; }
+    .mp-acts u { width: 44px; height: 10px; border-radius: 5px; background: #dedede; }
+    #opening-paper { position: absolute; inset: 0; background: #fcf8ef; opacity: 0; }
+    .year { position: absolute; left: 0; right: 0; top: 790px; text-align: center; font: italic 400 48px "Fraunces", serif; letter-spacing: 0.01em; color: #e9e1cf; }
+    .arcline { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    .arcline text { font: 400 40px "Fraunces", serif; fill: #e9e1cf; letter-spacing: 0.01em; }
+    .tag { position: absolute; font: 400 28px/1.2 "Inter", sans-serif; color: #e9e1cf; opacity: 0; }
+    .tag::after { content: ""; position: absolute; top: 17px; width: 46px; height: 1px; background: #8a8474; }
+    .tag.left::after { left: calc(100% + 12px); }
+    .tag.right::after { right: calc(100% + 12px); }
+    .chip { position: absolute; width: 80px; height: 80px; border-radius: 50%; background: #fcf8ef; display: grid; place-items: center; opacity: 0; }
+    .chip img { width: 44px; height: 44px; object-fit: contain; }
+    #opening-fine { position: absolute; left: 0; right: 0; top: 1010px; text-align: center; color: #8a8474; opacity: 0; }
+    #opening-ask, #opening-any { position: absolute; left: 0; right: 0; text-align: center; color: #232720; opacity: 0; }
+    #opening-ask { top: 400px; font-size: 84px; }
+    #opening-any { top: 540px; font-size: 60px; }
+    #opening-ask em, #opening-any em { color: #b5401b; }
+  </style>
+  <div id="root" data-composition-id="opening" data-width="1920" data-height="1080">
+    <div class="night" id="opening-stage">
+    <div class="content" id="opening-content">
+      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 593 548 A 380 380 0 0 0 1327 548" /></defs></svg>
+      <div id="opening-disc">
+        <div class="clip beat" id="opening-mountain" data-start="0" data-duration="3" data-track-index="1"><img id="opening-mountain-img" src="assets/img/opening/mountain.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-flowers" data-start="3" data-duration="3" data-track-index="1"><img id="opening-flowers-img" src="assets/img/opening/flowers.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1968" data-start="6" data-duration="3" data-track-index="1"><img id="opening-1968-img" src="assets/img/opening/1968.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1984" data-start="9" data-duration="3" data-track-index="1"><img id="opening-1984-img" src="assets/img/opening/1984.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1991" data-start="12" data-duration="3" data-track-index="1"><img id="opening-1991-img" src="assets/img/opening/1991.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1998" data-start="15" data-duration="3" data-track-index="1"><img id="opening-1998-img" src="assets/img/opening/1998.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-2007" data-start="18" data-duration="3" data-track-index="1"><img id="opening-2007-img" src="assets/img/opening/2007.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-2016" data-start="21" data-duration="3" data-track-index="1"><img id="opening-2016-img" src="assets/img/opening/2016.jpg" alt="" /></div>
+        <div class="clip" id="opening-feed" data-start="24" data-duration="18.9" data-track-index="1"><div id="opening-column"><div class="mp"><div class="mp-who"><i style="background: #c9d6df;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #c9d6df;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e2c9b0;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #b9cbb5;"></i><b></b><s></s></div><div class="mp-paid">Sponsored</div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #b9cbb5;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #d8c3d6;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #d8c3d6;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e6d49a;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #c9d6df;"></i><b></b><s></s></div><div class="mp-paid">Suggested for you</div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #c9d6df;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e2c9b0;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #e2c9b0;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #b9cbb5;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #d8c3d6;"></i><b></b><s></s></div><div class="mp-paid">Sponsored</div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #d8c3d6;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e6d49a;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #e6d49a;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #c9d6df;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e2c9b0;"></i><b></b><s></s></div><div class="mp-paid">Promoted</div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #e2c9b0;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #b9cbb5;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #b9cbb5;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #d8c3d6;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #e6d49a;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #e6d49a;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div><div class="mp"><div class="mp-who"><i style="background: #c9d6df;"></i><b></b><s></s></div><div class="mp-line"></div><div class="mp-line short"></div><div class="mp-pic" style="background: #c9d6df;"></div><div class="mp-acts"><u></u><u></u><u></u></div></div></div></div>
+        <div id="opening-paper"></div>
+      </div>
+      <svg class="clip arcline" id="opening-n0" data-start="0.3" data-duration="2.6" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">Nobody ranked the mountains.</textPath></text></svg>
+      <svg class="clip arcline" id="opening-n3" data-start="3.3" data-duration="2.6" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">Nobody sorted the flowers.</textPath></text></svg>
+      <div class="clip year" id="opening-y1968" data-start="6" data-duration="3" data-track-index="2">1968</div>
+      <div class="clip year" id="opening-y1984" data-start="9" data-duration="3" data-track-index="2">1984</div>
+      <div class="clip year" id="opening-y1991" data-start="12" data-duration="3" data-track-index="2">1991</div>
+      <div class="clip year" id="opening-y1998" data-start="15" data-duration="3" data-track-index="2">1998</div>
+      <div class="clip year" id="opening-y2007" data-start="18" data-duration="3" data-track-index="2">2007</div>
+      <div class="clip year" id="opening-y2016" data-start="21" data-duration="3" data-track-index="2">2016</div>
+      <svg class="clip arcline" id="opening-l1" data-start="24.4" data-duration="3.9" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">A few closed platforms decide what you see.</textPath></text></svg>
+      <svg class="clip arcline" id="opening-l2" data-start="28.5" data-duration="3.5" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">In what order.</textPath></text></svg>
+      <svg class="clip arcline" id="opening-l3" data-start="32.2" data-duration="3.8" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">With whose ads in between.</textPath></text></svg>
+      <svg class="clip arcline" id="opening-l4" data-start="36.2" data-duration="3.8" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">You never chose any of it.</textPath></text></svg>
+      <div class="tag left" id="opening-t1" style="top: 300px; right: 1330px; text-align: right;">suggested for you</div>
+      <div class="tag right" id="opening-t2" style="top: 280px; left: 1330px;">ranked for time on site</div>
+      <div class="tag left" id="opening-t3" style="top: 560px; right: 1330px; text-align: right;">sponsored</div>
+      <div class="tag right" id="opening-t4" style="top: 590px; left: 1330px;">trending</div>
+      <div class="chip" id="opening-chip1" style="left: 510px; top: 410px;"><img src="assets/logos/x.svg" alt="" /></div>
+      <div class="chip" id="opening-chip2" style="left: 565px; top: 205px;"><img src="assets/logos/facebook.svg" alt="" /></div>
+      <div class="chip" id="opening-chip3" style="left: 715px; top: 55px;"><img src="assets/logos/instagram.svg" alt="" /></div>
+      <div class="chip" id="opening-chip4" style="left: 920px; top: 0px;"><img src="assets/logos/youtube.svg" alt="" /></div>
+      <div class="chip" id="opening-chip5" style="left: 1125px; top: 55px;"><img src="assets/logos/tiktok.svg" alt="" /></div>
+      <div class="chip" id="opening-chip6" style="left: 1275px; top: 205px;"><img src="assets/logos/linkedin.svg" alt="" /></div>
+      <div class="chip" id="opening-chip7" style="left: 1330px; top: 410px;"><img src="assets/logos/reddit.svg" alt="" /></div>
+      <div class="fine" id="opening-fine">Marks belong to their owners. openMoi is not affiliated with them.</div>
+      <div class="say" id="opening-ask">What if the window were <em>yours?</em></div>
+      <div class="say" id="opening-any">See anything. <em>As anything.</em></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#opening-mountain-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 0);
+      tl.fromTo("#opening-mountain", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0);
+      tl.fromTo("#opening-flowers-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 3);
+      tl.fromTo("#opening-flowers", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 3);
+      tl.fromTo("#opening-1968-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 6);
+      tl.fromTo("#opening-1968", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 6);
+      tl.fromTo("#opening-1984-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 9);
+      tl.fromTo("#opening-1984", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 9);
+      tl.fromTo("#opening-1991-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 12);
+      tl.fromTo("#opening-1991", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 12);
+      tl.fromTo("#opening-1998-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 15);
+      tl.fromTo("#opening-1998", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 15);
+      tl.fromTo("#opening-2007-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 18);
+      tl.fromTo("#opening-2007", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 18);
+      tl.fromTo("#opening-2016-img", { scale: 1.02 }, { scale: 1.12, duration: 3, ease: "none" }, 21);
+      tl.fromTo("#opening-2016", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 21);
+      tl.fromTo("#opening-n0", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.3);
+      tl.fromTo("#opening-n3", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 3.3);
+      tl.fromTo("#opening-y1968", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 6.05);
+      tl.fromTo("#opening-y1984", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 9.05);
+      tl.fromTo("#opening-y1991", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 12.05);
+      tl.fromTo("#opening-y1998", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 15.05);
+      tl.fromTo("#opening-y2007", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 18.05);
+      tl.fromTo("#opening-y2016", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 21.05);
+      tl.fromTo("#opening-l1", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 24.4);
+      tl.fromTo("#opening-l2", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 28.5);
+      tl.fromTo("#opening-l3", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 32.2);
+      tl.fromTo("#opening-l4", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 36.2);
+      tl.to("#opening-t1", { opacity: 1, duration: 0.4, ease: "power2.out" }, 25.4);
+      tl.to("#opening-t2", { opacity: 1, duration: 0.4, ease: "power2.out" }, 28.9);
+      tl.to("#opening-t3", { opacity: 1, duration: 0.4, ease: "power2.out" }, 32.5);
+      tl.to("#opening-t4", { opacity: 1, duration: 0.4, ease: "power2.out" }, 34.6);
+      tl.to("#opening-chip1", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 24.6);
+      tl.to("#opening-chip1", { x: 58, y: 0, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip2", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 25.0);
+      tl.to("#opening-chip2", { x: 50, y: 29, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip3", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 25.4);
+      tl.to("#opening-chip3", { x: 29, y: 50, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip4", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 25.8);
+      tl.to("#opening-chip4", { x: -0, y: 58, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip5", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 26.2);
+      tl.to("#opening-chip5", { x: -29, y: 50, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip6", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 26.6);
+      tl.to("#opening-chip6", { x: -50, y: 29, duration: 11.5, ease: "none" }, 28);
+      tl.to("#opening-chip7", { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 27.0);
+      tl.to("#opening-chip7", { x: -58, y: -0, duration: 11.5, ease: "none" }, 28);
+      gsap.set("#opening .chip", { scale: 0.6 });
+      tl.fromTo("#opening-column", { y: 0 }, { y: -2300, duration: 18.9, ease: "none" }, 24);
+      tl.to("#opening-fine", { opacity: 0.6, duration: 0.5 }, 25);
+      tl.to("#opening .chip, #opening .tag, #opening-fine", { opacity: 0, duration: 0.6, ease: "power1.in" }, 40.2);
+      tl.to("#opening-paper", { opacity: 1, duration: 0.9, ease: "power2.inOut" }, 40.4);
+      tl.to("#opening-disc", { scale: 4.3, duration: 1.7, ease: "power3.inOut" }, 41.2);
+      tl.fromTo("#opening-ask", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 43.0);
+      tl.fromTo("#opening-any", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 45.4);
+      window.__timelines["opening"] = tl;
+    })();
+  </script>
+</template>

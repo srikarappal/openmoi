@@ -1,0 +1,57 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+    #link-line { position: absolute; left: 130px; top: 360px; font-size: 92px; }
+    #link-sub { position: absolute; left: 134px; top: 600px; width: 560px; }
+    #link-fine { position: absolute; left: 134px; top: 980px; }
+    #link-grid { position: absolute; left: 850px; top: 132px; width: 950px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; }
+    .tile { height: 250px; border-radius: 20px; background: var(--panel); border: 1.5px solid var(--line); display: grid; justify-items: center; align-content: center; gap: 14px; box-shadow: 0 10px 28px rgba(35, 39, 32, .06); }
+    .tile img, .tile svg { width: 76px; height: 76px; object-fit: contain; }
+    .tile .name { font: 600 30px "Inter", sans-serif; }
+    .tile .state { position: relative; height: 32px; width: 100%; font: 400 25px "Inter", sans-serif; }
+    .tile .state span { position: absolute; inset: 0; text-align: center; }
+    .tile .todo { color: var(--muted); }
+    .tile .done { color: var(--rust); font-weight: 600; opacity: 0; }
+    .tile.any { border-style: dashed; background: transparent; box-shadow: none; }
+    .tile.any .plus { font: 300 70px/66px "Inter", sans-serif; color: var(--muted); height: 66px; }
+  </style>
+  <div id="root" data-composition-id="link" data-width="1920" data-height="1080">
+    <div class="paper" id="link-stage">
+    <div id="link-line" class="say">Sign in once,<br /><em>as yourself.</em></div>
+    <div id="link-sub" class="sub">openMoi reads what your own logins already show you. Nothing more.</div>
+    <div id="link-fine" class="fine">Marks belong to their owners. openMoi is not affiliated with them.</div>
+    <div id="link-grid">
+      <div class="tile" id="link-mail">
+        <svg viewBox="0 0 66 66" fill="none" stroke="#232720" stroke-width="3.4" stroke-linejoin="round"><rect x="7" y="15" width="52" height="38" rx="6" /><path d="m9 19 24 19 24-19" /></svg>
+        <div class="name">Mail</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div>
+      </div>
+      <div class="tile" id="link-x"><img src="assets/logos/x.svg" alt="" /><div class="name">X</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-facebook"><img src="assets/logos/facebook.svg" alt="" /><div class="name">Facebook</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-linkedin"><img src="assets/logos/linkedin.svg" alt="" /><div class="name">LinkedIn</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-youtube"><img src="assets/logos/youtube.svg" alt="" /><div class="name">YouTube</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-tiktok"><img src="assets/logos/tiktok.svg" alt="" /><div class="name">TikTok</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-reddit"><img src="assets/logos/reddit.svg" alt="" /><div class="name">Reddit</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile" id="link-instagram"><img src="assets/logos/instagram.svg" alt="" /><div class="name">Instagram</div><div class="state"><span class="todo">sign in</span><span class="done">signed in as you</span></div></div>
+      <div class="tile any" id="link-any"><div class="plus">+</div><div class="name">Anything else</div><div class="state"><span class="todo">you log in to</span><span class="done">you log in to</span></div></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const tiles = ["mail", "x", "facebook", "linkedin", "youtube", "tiktok", "reddit", "instagram"];
+    tl.fromTo("#link-line", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.15);
+    tl.fromTo("#link-sub", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0.7);
+    tl.fromTo("#link-grid .tile", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: 0.07 }, 0.25);
+    tiles.forEach((name, index) => {
+      const at = 1.7 + index * 0.52;
+      tl.to(`#link-${name} .todo`, { opacity: 0, duration: 0.18, ease: "power1.in" }, at);
+      tl.to(`#link-${name} .done`, { opacity: 1, duration: 0.25, ease: "power2.out" }, at + 0.1);
+      tl.fromTo(`#link-${name}`, { borderColor: "#ded9c9" }, { borderColor: "#b5401b", duration: 0.25, ease: "power2.out" }, at);
+      tl.fromTo(`#link-${name} img, #link-${name} svg`, { scale: 1 }, { scale: 1.12, duration: 0.16, ease: "power2.out", yoyo: true, repeat: 1 }, at);
+    });
+    tl.fromTo("#link-fine", { opacity: 0 }, { opacity: 0.75, duration: 0.6 }, 1.2);
+    window.__timelines["link"] = tl;
+  </script>
+</template>

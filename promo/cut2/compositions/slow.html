@@ -1,0 +1,56 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .topline { position: absolute; left: 150px; top: 84px; font-size: 62px; }
+    #slow-card { left: 300px; top: 330px; width: 760px; padding: 30px 34px 34px; }
+    #slow-card .words { font-size: 40px; line-height: 1.24; }
+    #slow-tag { font: 700 24px "Inter", sans-serif; letter-spacing: .08em; color: var(--rust); margin-bottom: 10px; }
+    #slow-fix { position: absolute; left: 300px; top: 690px; width: 760px; padding: 22px 30px; border-left: 6px solid var(--rust); background: var(--soft); border-radius: 0 14px 14px 0; font: 400 30px/1.35 "Inter", sans-serif; }
+    #slow-fix b { font-weight: 600; }
+    #slow-dial { position: absolute; left: 1240px; top: 330px; width: 340px; height: 340px; }
+    #slow-dial svg { position: absolute; inset: 0; }
+    #slow-ring { stroke-dasharray: 100 120; stroke-dashoffset: 100; }
+    #slow-hours, #slow-now { position: absolute; left: 0; right: 0; top: 112px; text-align: center; font: 400 84px/1 "Fraunces", serif; letter-spacing: -0.03em; }
+    #slow-line, #slow-fix, #slow-now { opacity: 0; }
+    #slow-held { position: absolute; left: 0; right: 0; top: 214px; text-align: center; font: 400 28px "Inter", sans-serif; color: var(--muted); }
+  </style>
+  <div id="root" data-composition-id="slow" data-width="1920" data-height="1080">
+    <div class="paper" id="slow-stage">
+    <div class="content" id="slow-content">
+      <div class="say topline" id="slow-line">Yesterday's news, <em>with today's corrections.</em></div>
+      <div class="card" id="slow-card">
+        <div id="slow-tag">BREAKING</div>
+        <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="words">City to ban all cars downtown by Friday.</div>
+      </div>
+      <div id="slow-fix"><b>Corrected that evening:</b> one street, for one day, as a trial.</div>
+      <div id="slow-dial">
+        <svg viewBox="0 0 340 340" fill="none"><circle cx="170" cy="170" r="150" stroke="#ded9c9" stroke-width="12" /><circle id="slow-ring" cx="170" cy="170" r="150" stroke="#b5401b" stroke-width="12" stroke-linecap="round" pathLength="100" transform="rotate(-90 170 170)" /></svg>
+        <div id="slow-hours">24 h</div><div id="slow-now">today</div><div id="slow-held">held for a day</div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#slow-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+      tl.to("#slow-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 7.6);
+      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 0.42, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+      tl.fromTo("#slow-dial", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 0.4);
+      tl.to("#slow-ring", { strokeDashoffset: 0, autoRound: false, duration: 3.1, ease: "none" }, 1.0);
+      tl.to("#slow-hours, #slow-held", { opacity: 0, duration: 0.2 }, 4.1);
+      tl.to("#slow-now", { opacity: 1, duration: 0.3 }, 4.25);
+      tl.to("#slow-card", { opacity: 1, duration: 0.45, ease: "power2.out" }, 4.3);
+      tl.fromTo("#slow-fix", { opacity: 0, y: -26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.7);
+      tl.fromTo("#slow-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 5.4);
+      window.__timelines["slow"] = tl;
+    })();
+  </script>
+</template>

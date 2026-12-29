@@ -1,0 +1,27 @@
+/* The film's shared kit: openMoi's own paper, ink and rust, its faces and the card every scene uses. */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("../fonts/Fraunces_normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("../fonts/Fraunces_italic.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("../fonts/Inter_normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("../fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+
+.paper { position: absolute; inset: 0; --paper: #fcf8ef; --panel: #fffdf7; --ink: #232720; --muted: #646458; --line: #ded9c9; --rust: #b5401b; --soft: #f5ecdc; background: var(--paper); color: var(--ink); font-family: "Inter", sans-serif; }
+.content { position: absolute; inset: 0; }
+.say { font-family: "Fraunces", serif; font-weight: 400; letter-spacing: -0.028em; word-spacing: 0.07em; line-height: 1.06; color: var(--ink); }
+.say em { font-style: italic; color: var(--rust); }
+.sub { font: 400 30px/1.4 "Inter", sans-serif; color: var(--muted); }
+.fine { font: 400 20px/1.4 "Inter", sans-serif; color: var(--muted); opacity: .75; }
+
+/* A post as openMoi shows it: who said it, where it came from, the words. */
+.card { position: absolute; width: 430px; padding: 20px 22px 22px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(35, 39, 32, .08); }
+.card .who { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card .face { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 600 22px "Inter", sans-serif; color: #fffdf7; }
+.card .name { font: 600 24px/1.2 "Inter", sans-serif; }
+.card .handle { font: 400 20px/1.2 "Inter", sans-serif; color: var(--muted); }
+.card .mark { margin-left: auto; width: 30px; height: 30px; object-fit: contain; }
+.card .words { font: 400 26px/1.36 "Inter", sans-serif; }
+.card .pic { margin-top: 14px; height: 150px; border-radius: 10px; }
+.maya { background: #b5401b; } .dev { background: #2f5d50; } .lena { background: #3d4f7a; } .tomas { background: #8a6d1f; } .ada { background: #6b3f5e; } .news { background: #232720; }
+
+/* The line you type to openMoi. */
+.cmd { position: absolute; display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 28px; border-radius: 38px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(35, 39, 32, .08); font: 400 30px "JetBrains Mono", monospace; color: var(--ink); white-space: pre; }
+.cmd .caret { width: 3px; height: 38px; background: var(--rust); }

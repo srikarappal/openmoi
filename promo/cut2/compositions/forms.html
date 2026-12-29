@@ -1,0 +1,63 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #forms-audio-card, #forms-any { position: absolute; inset: 0; }
+    #forms-cmd { left: 560px; top: 150px; width: 800px; }
+    .typed { display: inline-block; }
+    #forms-player { position: absolute; left: 260px; top: 310px; width: 1400px; height: 470px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(35, 39, 32, .1); padding: 48px 56px; }
+    #forms-player .title { font-size: 58px; }
+    #forms-player .sub { margin-top: 10px; }
+    .wave { position: absolute; left: 56px; right: 56px; bottom: 96px; height: 190px; display: flex; align-items: center; gap: 8px; }
+    .wave i { flex: 1; border-radius: 6px; background: var(--line); }
+    #forms-played i { background: var(--rust); }
+    #forms-made { position: absolute; left: 56px; bottom: 38px; display: flex; align-items: center; gap: 12px; font: 400 28px "Inter", sans-serif; color: var(--muted); }
+    #forms-made .mark { width: 36px; height: 36px; object-fit: contain; }
+    #forms-kept { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; z-index: 3; }
+    #forms-any { z-index: 4; background: var(--paper); }
+    #forms-any-a, #forms-any-b { position: absolute; left: 200px; font-size: 118px; }
+    #forms-any-a { top: 330px; }
+    #forms-any-b { top: 500px; }
+  </style>
+  <div id="root" data-composition-id="forms" data-width="1920" data-height="1080">
+    <div class="paper" id="forms-stage">
+    <div class="content" id="forms-content">
+      <div id="forms-audio-card" class="clip" data-start="0" data-duration="5" data-track-index="1">
+        <div class="cmd" id="forms-cmd"><span class="typed" id="forms-typed" style="clip-path: inset(0 100% 0 0);">/as audio, for my run</span><span class="caret" id="forms-caret"></span></div>
+        <div id="forms-player">
+          <div class="say title">Your morning, read to you</div>
+          <div class="sub">Four minutes. Everything that passed your rules.</div>
+          <div class="wave"><i style="height: 112px"></i><i style="height: 60px"></i><i style="height: 103px"></i><i style="height: 108px"></i><i style="height: 44px"></i><i style="height: 122px"></i><i style="height: 58px"></i><i style="height: 69px"></i><i style="height: 133px"></i><i style="height: 35px"></i><i style="height: 130px"></i><i style="height: 73px"></i><i style="height: 69px"></i><i style="height: 106px"></i><i style="height: 33px"></i><i style="height: 133px"></i><i style="height: 92px"></i><i style="height: 66px"></i><i style="height: 131px"></i><i style="height: 43px"></i><i style="height: 90px"></i><i style="height: 76px"></i><i style="height: 60px"></i><i style="height: 160px"></i><i style="height: 56px"></i><i style="height: 92px"></i><i style="height: 96px"></i><i style="height: 42px"></i><i style="height: 105px"></i><i style="height: 72px"></i><i style="height: 92px"></i><i style="height: 119px"></i><i style="height: 34px"></i><i style="height: 114px"></i><i style="height: 66px"></i><i style="height: 62px"></i><i style="height: 145px"></i><i style="height: 35px"></i><i style="height: 119px"></i><i style="height: 83px"></i><i style="height: 60px"></i><i style="height: 114px"></i><i style="height: 40px"></i><i style="height: 121px"></i><i style="height: 103px"></i><i style="height: 56px"></i><i style="height: 141px"></i><i style="height: 52px"></i><i style="height: 82px"></i><i style="height: 83px"></i><i style="height: 48px"></i><i style="height: 149px"></i><i style="height: 66px"></i><i style="height: 83px"></i><i style="height: 105px"></i><i style="height: 34px"></i><i style="height: 98px"></i><i style="height: 84px"></i><i style="height: 81px"></i><i style="height: 130px"></i><i style="height: 34px"></i><i style="height: 105px"></i><i style="height: 74px"></i><i style="height: 55px"></i><i style="height: 158px"></i><i style="height: 47px"></i><i style="height: 108px"></i><i style="height: 92px"></i><i style="height: 52px"></i><i style="height: 122px"></i><i style="height: 47px"></i><i style="height: 109px"></i></div>
+          <div class="wave" id="forms-played" style="clip-path: inset(0 100% 0 0);"><i style="height: 112px"></i><i style="height: 60px"></i><i style="height: 103px"></i><i style="height: 108px"></i><i style="height: 44px"></i><i style="height: 122px"></i><i style="height: 58px"></i><i style="height: 69px"></i><i style="height: 133px"></i><i style="height: 35px"></i><i style="height: 130px"></i><i style="height: 73px"></i><i style="height: 69px"></i><i style="height: 106px"></i><i style="height: 33px"></i><i style="height: 133px"></i><i style="height: 92px"></i><i style="height: 66px"></i><i style="height: 131px"></i><i style="height: 43px"></i><i style="height: 90px"></i><i style="height: 76px"></i><i style="height: 60px"></i><i style="height: 160px"></i><i style="height: 56px"></i><i style="height: 92px"></i><i style="height: 96px"></i><i style="height: 42px"></i><i style="height: 105px"></i><i style="height: 72px"></i><i style="height: 92px"></i><i style="height: 119px"></i><i style="height: 34px"></i><i style="height: 114px"></i><i style="height: 66px"></i><i style="height: 62px"></i><i style="height: 145px"></i><i style="height: 35px"></i><i style="height: 119px"></i><i style="height: 83px"></i><i style="height: 60px"></i><i style="height: 114px"></i><i style="height: 40px"></i><i style="height: 121px"></i><i style="height: 103px"></i><i style="height: 56px"></i><i style="height: 141px"></i><i style="height: 52px"></i><i style="height: 82px"></i><i style="height: 83px"></i><i style="height: 48px"></i><i style="height: 149px"></i><i style="height: 66px"></i><i style="height: 83px"></i><i style="height: 105px"></i><i style="height: 34px"></i><i style="height: 98px"></i><i style="height: 84px"></i><i style="height: 81px"></i><i style="height: 130px"></i><i style="height: 34px"></i><i style="height: 105px"></i><i style="height: 74px"></i><i style="height: 55px"></i><i style="height: 158px"></i><i style="height: 47px"></i><i style="height: 108px"></i><i style="height: 92px"></i><i style="height: 52px"></i><i style="height: 122px"></i><i style="height: 47px"></i><i style="height: 109px"></i></div>
+          <div id="forms-made"><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /><svg class="mark" viewBox="0 0 66 66" fill="none" stroke="#232720" stroke-width="4" stroke-linejoin="round"><rect x="7" y="15" width="52" height="38" rx="6" /><path d="m9 19 24 19 24-19" /></svg><span>Made from 5 sources</span></div>
+        </div>
+      </div>
+      <audio id="forms-audio" class="clip" data-start="1" data-duration="4" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/morning.m4a"></audio>
+      <video id="forms-kept" class="clip" data-start="5" data-duration="14.5" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/kept_forms.mp4" muted playsinline></video>
+      <div id="forms-any" class="clip" data-start="19.5" data-duration="4.5" data-track-index="1">
+        <div class="say" id="forms-any-a">Any content. Any form.</div>
+        <div class="say" id="forms-any-b"><em>Anything as anything.</em></div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#forms-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+      tl.fromTo("#forms-cmd", { opacity: 0, y: -24 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.05);
+      tl.to("#forms-typed", { clipPath: "inset(0 0% 0 0)", duration: 0.75, ease: "steps(21)" }, 0.2);
+      tl.fromTo("#forms-caret", { x: -392 }, { x: -14, duration: 0.75, ease: "steps(21)" }, 0.2);
+      tl.fromTo("#forms-player", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.55);
+      tl.to("#forms-played", { clipPath: "inset(0 38% 0 0)", duration: 4, ease: "none" }, 1);
+      tl.fromTo("#forms-any-a", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 19.7);
+      tl.fromTo("#forms-any-b", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 21.2);
+      window.__timelines["forms"] = tl;
+    })();
+  </script>
+</template>

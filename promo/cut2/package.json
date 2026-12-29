@@ -1,0 +1,11 @@
+{
+  "name": "cut2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.80 preview",
+    "check": "npx --yes hyperframes@0.10.80 check",
+    "render": "npx --yes hyperframes@0.10.80 render",
+    "share": "npx --yes hyperframes@0.10.80 share"
+  }
+}
