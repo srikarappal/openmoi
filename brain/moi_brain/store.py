@@ -9,10 +9,10 @@ from pathlib import Path
 from moi_brain.enrich import with_judged_rage
 from moi_brain.items import JUDGED_PREFIX, MAIL_ORDERS, Event, Item
 
-ITEM_TTL = timedelta(days=30)
 ITEM_COLUMNS = "item_id, source_id, url, published_at, fetched_at, seen_at, item_json"
 # An item is one URL per source, so the same article in two sources is stored for both (a view shows it once).
-# listed_at is the last time a source still listed it; items expire a month after that, not after first being seen.
+# listed_at is the last time a source still listed it; when you chose to delete after some days, they count from then,
+# not from first being seen.
 ITEMS_TABLE = """
 CREATE TABLE IF NOT EXISTS items (
     item_id TEXT PRIMARY KEY,
@@ -102,12 +102,27 @@ CREATE TABLE IF NOT EXISTS entity_links (
 MENTION_CHECKS_TABLE = "CREATE TABLE IF NOT EXISTS mention_checks (item_id TEXT NOT NULL, target_source_id TEXT NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY (item_id, target_source_id))"
 FOLLOW_TTL = timedelta(days=30)
 HISTORY_PREFIX = "history:"
+# What you never lose to the Keep setting: your own history and any item you opened or keep in a collection.
+HELD = (
+    f"(source_id LIKE '{HISTORY_PREFIX}%' OR item_id IN (SELECT item_id FROM events WHERE event_kind = 'open' AND item_id IS NOT NULL) "
+    "OR item_id IN (SELECT item_id FROM collections))"
+)
+# What it deletes: an item no source has listed since a moment that is not held.
+EXPIRED = f"COALESCE(listed_at, fetched_at) < ? AND NOT {HELD}"
+# Rows that belong to an item, gone with it.
+ITEM_TABLES = ("items_search", "vectors", "entity_links", "mention_checks")
 SEARCH_WORD = re.compile(r"[^\W_]+", re.UNICODE)
 UNTAGGED = "COALESCE(json_extract(item_json, '$.tagged'), 0) = 0"
 INDEXES = (
     f"CREATE INDEX IF NOT EXISTS items_to_tag ON items (COALESCE(published_at, fetched_at) DESC) WHERE seen_at IS NULL AND {UNTAGGED}",
     "CREATE INDEX IF NOT EXISTS items_by_url ON items (url)",
-    "CREATE INDEX IF NOT EXISTS items_by_source ON items (source_id, published_at)",
+    # Kept forever, the store only grows: what is asked all day (a view's last days, what came in lately, what has
+    # passed the days you chose to keep) walks an index, never every item ever read.
+    "DROP INDEX IF EXISTS items_by_source",
+    "CREATE INDEX IF NOT EXISTS items_by_source_time ON items (source_id, COALESCE(published_at, fetched_at))",
+    "CREATE INDEX IF NOT EXISTS items_by_time ON items (COALESCE(published_at, fetched_at))",
+    "CREATE INDEX IF NOT EXISTS items_by_fetched ON items (fetched_at)",
+    "CREATE INDEX IF NOT EXISTS items_by_listed ON items (COALESCE(listed_at, fetched_at))",
     "CREATE INDEX IF NOT EXISTS events_by_item ON events (item_id)",
     "CREATE INDEX IF NOT EXISTS events_by_time ON events (ts, event_kind, item_id)",
     "CREATE INDEX IF NOT EXISTS prices_by_product ON prices (product_key, seen_at)",
@@ -126,6 +141,11 @@ def rewritten(source_id: str) -> bool:
 def like_prefix(text: str) -> str:
     """Text for a LIKE pattern that matches only itself: its % and _ escaped."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def placeholders(values: list[str]) -> str:
+    """A question mark for each value of an IN list."""
+    return ", ".join("?" for _ in values)
 
 
 def iso(moment: datetime | None) -> str | None:
@@ -267,15 +287,14 @@ class Store:
     def items_with_seen(self, source_ids: list[str], since: datetime) -> list[tuple[Item, datetime | None]]:
         """Items from these sources published (or fetched) after since, each with when you saw it. Your own history
         (from data exports) is old by nature and always counts."""
-        if not source_ids:
-            return []
-        marks = ", ".join("?" for _ in source_ids)
+        recent = [source_id for source_id in source_ids if not source_id.startswith(HISTORY_PREFIX)]
+        whole = [source_id for source_id in source_ids if source_id.startswith(HISTORY_PREFIX)]
         query = (
-            f"SELECT item_json, seen_at FROM items WHERE source_id IN ({marks}) "
-            f"AND (COALESCE(published_at, fetched_at) >= ? OR source_id LIKE '{HISTORY_PREFIX}%')"
+            f"SELECT item_json, seen_at FROM items WHERE source_id IN ({placeholders(recent)}) AND COALESCE(published_at, fetched_at) >= ? "
+            f"UNION ALL SELECT item_json, seen_at FROM items WHERE source_id IN ({placeholders(whole)})"
         )
         with self.lock:
-            rows = self.connection.execute(query, (*source_ids, iso(since))).fetchall()
+            rows = self.connection.execute(query, (*recent, iso(since), *whole)).fetchall()
         return [(Item.model_validate_json(item_json), datetime.fromisoformat(seen_at) if seen_at else None) for item_json, seen_at in rows]
 
     def recent_items(self, since: datetime, limit: int = -1, untagged_only: bool = False, seen_too: bool = False) -> list[Item]:
@@ -449,18 +468,43 @@ class Store:
                 [(iso(now), event.item_id) for event in events if event.event_kind == "seen" and event.item_id],
             )
 
-    def expire(self, now: datetime) -> int:
-        """Drop items no source has listed for a month, unless you opened them or keep them in a collection; your own
+    def expire(self, now: datetime, keep_for: timedelta) -> int:
+        """Drop items no source has listed for keep_for, unless you opened them or keep them in a collection; your own
         history stays."""
         with self.lock, self.connection:
-            cursor = self.connection.execute(
-                f"DELETE FROM items WHERE COALESCE(listed_at, fetched_at) < ? AND source_id NOT LIKE '{HISTORY_PREFIX}%' AND item_id NOT IN "
-                "(SELECT item_id FROM events WHERE event_kind = 'open' AND item_id IS NOT NULL) AND item_id NOT IN (SELECT item_id FROM collections)",
-                (iso(now - ITEM_TTL),),
-            )
-            self.connection.execute("DELETE FROM items_search WHERE item_id NOT IN (SELECT item_id FROM items)")
-            self.connection.execute("DELETE FROM vectors WHERE item_id NOT IN (SELECT item_id FROM items)")
+            cursor = self.connection.execute(f"DELETE FROM items WHERE {EXPIRED}", (iso(now - keep_for),))
+            if cursor.rowcount:
+                for table in ITEM_TABLES:
+                    self.connection.execute(f"DELETE FROM {table} WHERE item_id NOT IN (SELECT item_id FROM items)")
         return cursor.rowcount
+
+    def expirable(self, now: datetime, keep_for: timedelta) -> int:
+        """How many items expire would drop."""
+        with self.lock:
+            return self.connection.execute(f"SELECT COUNT(*) FROM items WHERE {EXPIRED}", (iso(now - keep_for),)).fetchone()[0]
+
+    def used_bytes(self) -> int:
+        """What the stored rows and their indexes take, apart from the space SQLite holds free and its journal."""
+        with self.lock:
+            pages, free, page_size = (self.connection.execute(f"PRAGMA {name}").fetchone()[0] for name in ("page_count", "freelist_count", "page_size"))
+        return (pages - free) * page_size
+
+    def compact(self) -> None:
+        """Gives the space deleted rows took back to the disk; the search index is merged first, which is where it
+        drops what it kept of them."""
+        with self.lock:
+            with self.connection:
+                self.connection.execute("INSERT INTO items_search (items_search) VALUES ('optimize')")
+            self.connection.execute("VACUUM")
+            self.connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def kept(self, since: datetime) -> tuple[int, int, int, datetime | None]:
+        """How many items are stored, how many of them are held whatever the Keep setting, how many were first read
+        since a moment and when the oldest was read."""
+        with self.lock:
+            total, recent, oldest = self.connection.execute("SELECT COUNT(*), COALESCE(SUM(fetched_at >= ?), 0), MIN(fetched_at) FROM items", (iso(since),)).fetchone()
+            held = self.connection.execute(f"SELECT COUNT(*) FROM items WHERE {HELD}").fetchone()[0]
+        return total, held, recent, datetime.fromisoformat(oldest) if oldest else None
 
     def save_vectors(self, vectors: dict[str, tuple[str, bytes]]) -> None:
         with self.lock, self.connection:
@@ -488,16 +532,24 @@ class Store:
         terms = list(dict.fromkeys(f'"{word}"' for word in SEARCH_WORD.findall(words.lower())))
         if not terms:
             return []
-        within, values = "", []
-        if family is not None:
-            within = " AND (items.source_id = ? OR items.source_id LIKE ? ESCAPE '\\' OR items.source_id LIKE ? ESCAPE '\\' OR items.source_id LIKE ? ESCAPE '\\')"
-            values = [family, *(f"{like_prefix(family)}{separator}%" for separator in (":", "/", "?"))]
+        match = " OR ".join(terms)
+        if family is None:
+            # Ranked inside the index and cut to the limit before any item is read, so years of items answer as fast
+            # as a month of them.
+            query = (
+                "SELECT items.item_json, best.score FROM (SELECT item_id, rank AS score FROM items_search WHERE items_search MATCH ? ORDER BY rank LIMIT ?) AS best "
+                "JOIN items ON items.item_id = best.item_id ORDER BY best.score"
+            )
+            values = [match, limit]
+        else:
+            query = (
+                "SELECT items.item_json, bm25(items_search) FROM items_search JOIN items ON items.item_id = items_search.item_id WHERE items_search MATCH ? "
+                "AND (items.source_id = ? OR items.source_id LIKE ? ESCAPE '\\' OR items.source_id LIKE ? ESCAPE '\\' OR items.source_id LIKE ? ESCAPE '\\') "
+                "ORDER BY bm25(items_search) LIMIT ?"
+            )
+            values = [match, family, *(f"{like_prefix(family)}{separator}%" for separator in (":", "/", "?")), limit]
         with self.lock:
-            found = self.connection.execute(
-                "SELECT items.item_json, bm25(items_search) FROM items_search JOIN items ON items.item_id = items_search.item_id "
-                f"WHERE items_search MATCH ?{within} ORDER BY bm25(items_search) LIMIT ?",
-                (" OR ".join(terms), *values, limit),
-            ).fetchall()
+            found = self.connection.execute(query, values).fetchall()
         return [(Item.model_validate_json(item_json), -score) for item_json, score in found]
 
     def add_follows(self, list_url: str, accounts: list[tuple[str, str]], now: datetime) -> int:

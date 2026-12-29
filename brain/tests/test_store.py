@@ -2,6 +2,7 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from helpers import MONTH
 
 from moi_brain.items import Event, normalize
 from moi_brain.store import Store
@@ -86,7 +87,7 @@ def test_expire_keeps_items_you_opened(tmp_path):
     recent = make_item("x", "3")
     store.upsert_items([stale, opened, recent])
     store.add_events([Event(view_id="feed", item_id=opened.item_id, event_kind="open")], NOW)
-    assert store.expire(NOW) == 1
+    assert store.expire(NOW, MONTH) == 1
     assert store.get_item(stale.item_id) is None
     assert store.get_item(opened.item_id) is not None
     assert store.get_item(recent.item_id) is not None
@@ -127,10 +128,10 @@ def test_an_item_still_listed_does_not_expire_or_come_back_as_new(tmp_path):
     store.upsert_items([undated])
     relisted = undated.model_copy(update={"fetched_at": NOW})
     assert store.upsert_items([relisted]) == []
-    assert store.expire(NOW) == 0
+    assert store.expire(NOW, MONTH) == 0
     assert store.get_item(undated.item_id) is not None
     store.upsert_items([make_item("rss:a", "2", fetched=NOW - timedelta(days=40))])
-    assert store.expire(NOW) == 1
+    assert store.expire(NOW, MONTH) == 1
 
 
 def test_recent_items_come_newest_first(tmp_path):
@@ -163,7 +164,8 @@ def test_a_database_from_before_keeps_its_items_and_seen_state(tmp_path):
     assert store.upsert_items([make_item("rss:b", "9", url=item.url)])
     assert store.stats()["events"] == {"open": 1}
     indexes = {row[1] for row in store.connection.execute("PRAGMA index_list(items)")}
-    assert {"items_by_source", "items_by_url"} <= indexes
+    assert {"items_by_source_time", "items_by_time", "items_by_fetched", "items_by_listed", "items_by_url"} <= indexes
+    assert "items_by_source" not in indexes
     assert Store(path).get_item(item.item_id) == item
 
 

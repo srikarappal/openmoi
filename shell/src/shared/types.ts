@@ -569,6 +569,43 @@ export interface ModelInfo {
   cloud_features: CloudFeature[]
 }
 
+// How long what openMoi read is kept: forever (null) unless you choose one of these numbers of days.
+export type KeepDays = 90 | 60 | 30 | 7
+
+export interface KeepChoice {
+  days: KeepDays | null
+  // About what the items take with this choice: a year from now when nothing is deleted, else once the days are full.
+  settles_at: number
+  // Items choosing it deletes right away.
+  removes: number
+}
+
+export interface StorageReport {
+  keep_days: KeepDays | null
+  read_bytes: number
+  made_bytes: number
+  other_bytes: number
+  items: number
+  held: number
+  oldest: string | null
+  bytes_a_day: number
+  choices: KeepChoice[]
+}
+
+// What changing the Keep setting did: how many items it deleted there and then, and the report after.
+export interface Kept {
+  removed: number
+  report: StorageReport
+}
+
+// The Keep setting while it is open: the brain's report, what the built in browser's own cache takes and the stop
+// the slider starts on.
+export interface StorageSheet {
+  report: StorageReport
+  browser_bytes: number
+  pick: KeepDays | null
+}
+
 export interface Overview {
   home: string
   view_id: string
@@ -577,6 +614,7 @@ export interface Overview {
   memory: Record<string, string>
   model: ModelInfo
   relay: { connected: boolean }
+  storage: StorageReport
 }
 
 export interface ChatEntry {
@@ -663,6 +701,8 @@ export interface ShellState {
   omnibox: Omnibox | null
   // An action waiting for you to confirm the exact text, target and site.
   confirm: ActionDecision | null
+  // The Keep setting, while it is open.
+  storage: StorageSheet | null
 }
 
 export type ShellCommand =
@@ -674,6 +714,9 @@ export type ShellCommand =
   | { type: "open_tab"; url: string }
   | { type: "open_link"; url: string }
   | { type: "close_player" }
+  | { type: "open_storage" }
+  | { type: "close_storage" }
+  | { type: "keep_for"; days: KeepDays | null }
   | { type: "omnibox"; text: string }
   | { type: "confirm_action"; request_id: string }
   | { type: "decline_action"; request_id: string }

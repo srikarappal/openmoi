@@ -1,10 +1,11 @@
 // The chrome UI: view and web tabs, the address bar and the side panel.
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type MouseEvent } from "react"
 import type { SetupReply, SetupRequest } from "../shared/onboarding"
 import { Brand, Setup } from "./setup"
 import { createRoot } from "react-dom/client"
 import { linked_parts, matching_commands } from "../shared/commands"
-import type { ActionDecision, Activity, AgentRun, ChatEntry, GateChoice, OmniHit, ShellCommand, ShellState, StopScreen } from "../shared/types"
+import { KEEP_STOPS, keep_action, keep_effects, keep_label, keep_now, keep_size, size_words } from "../shared/storage"
+import type { ActionDecision, Activity, AgentRun, ChatEntry, GateChoice, OmniHit, ShellCommand, ShellState, StopScreen, StorageSheet } from "../shared/types"
 
 interface ShellBridge {
   setup(request: SetupRequest): Promise<SetupReply>
@@ -362,6 +363,7 @@ function Chat({ state }: { state: ShellState }) {
         <button onClick={() => draft("/feed ")}>Filter what I see <span aria-hidden="true">↗</span></button>
         <button onClick={() => draft("/sources ")}>Change sources <span aria-hidden="true">↗</span></button>
         <button onClick={() => draft("/as ")} title="Audio, a video, a poster or a digest of this view">Hear or watch it <span aria-hidden="true">↗</span></button>
+        <button onClick={() => send({ type: "open_storage" })} title="How long openMoi keeps what it read and what that takes on this Mac">What openMoi keeps <span aria-hidden="true">↗</span></button>
         {feed && <div className="layout_presets" aria-label="Quick layouts">
           <button onClick={() => draft("/layout list")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h16M1 9h16M1 15h16"/></svg>List</button>
           <button onClick={() => draft("/layout grid")}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h6v6H1zM11 1h6v6h-6zM1 11h6v6H1zM11 11h6v6h-6z"/></svg>Grid</button>
@@ -551,6 +553,70 @@ function ConfirmCard({ decision }: { decision: ActionDecision }) {
   )
 }
 
+function stop_of(sheet: StorageSheet): number {
+  return Math.max(0, KEEP_STOPS.indexOf(sheet.pick))
+}
+
+// How long openMoi keeps what it read. Moving the slider only shows what a choice would hold and cost you; the
+// button under it is what changes anything.
+function KeepSheet({ sheet }: { sheet: StorageSheet }) {
+  const { report } = sheet
+  const [stop, set_stop] = useState(stop_of(sheet))
+  useEffect(() => set_stop(stop_of(sheet)), [sheet.pick, report.keep_days])
+  const choice = report.choices[stop]
+  const last = KEEP_STOPS.length - 1
+  const sizes: Array<[string, number]> = [
+    ["Read from your sites and apps", report.read_bytes],
+    ["Audio and video made for you", report.made_bytes],
+    ["Your rules, memory and layouts", report.other_bytes],
+    ["The built in browser's cache, which it trims itself", sheet.browser_bytes],
+  ]
+  return (
+    <section className="keep_sheet" aria-label="How long openMoi keeps what it read">
+      <div className="keep_heading">
+        <span>What openMoi keeps</span>
+        <button onClick={() => send({ type: "close_storage" })}>Close</button>
+      </div>
+      <h2>{keep_label(choice.days)}</h2>
+      <div className="keep_slider">
+        {KEEP_STOPS.map((days, index) => <i key={String(days)} style={{ "--at": index / last } as CSSProperties} />)}
+        <input
+          type="range" min={0} max={last} step={1} value={stop}
+          aria-label="Keep what openMoi read for" aria-valuetext={keep_label(choice.days)}
+          onChange={(event) => set_stop(Number(event.target.value))}
+        />
+        <div className="keep_stops" aria-hidden="true">
+          {KEEP_STOPS.map((days, index) => (
+            <button key={String(days)} tabIndex={-1} className={index === stop ? "on" : ""} style={{ "--at": index / last } as CSSProperties} onClick={() => set_stop(index)}>
+              {days === null ? "Forever" : index === 1 ? `${days} days` : days}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="keep_size">{keep_size(report, choice)}</p>
+      <ul className="keep_effects">
+        {keep_effects(report, choice).map((line) => <li key={line}>{line}</li>)}
+      </ul>
+      {choice.days === report.keep_days ? (
+        <p className="keep_now">This is what openMoi does now.</p>
+      ) : (
+        <>
+          <p className="keep_now">{keep_now(choice)}</p>
+          <button className={choice.days === null ? "keep_apply" : "keep_apply deletes"} onClick={() => send({ type: "keep_for", days: choice.days })}>
+            {keep_action(choice)}
+          </button>
+        </>
+      )}
+      <dl className="keep_sizes">
+        {sizes.filter(([, bytes]) => bytes > 0).map(([label, bytes]) => (
+          <div key={label}><dt>{label}</dt><dd>{size_words(bytes)}</dd></div>
+        ))}
+        <div className="total"><dt>On this Mac now</dt><dd>{size_words(sizes.reduce((total, [, bytes]) => total + bytes, 0))}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
 function PlayerBar({ state }: { state: ShellState }) {
   if (!state.player) return null
   return (
@@ -573,6 +639,7 @@ function SidePanel({ state }: { state: ShellState }) {
     <aside className="side">
       <StatusLine activities={state.activities} />
       <ConfirmSheet state={state} />
+      {state.storage && <KeepSheet sheet={state.storage} />}
       <OmniboxResults state={state} />
       <PlayerBar state={state} />
       <section className="notices">

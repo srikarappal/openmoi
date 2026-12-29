@@ -8,7 +8,7 @@ import httpx
 import pytest
 from conftest import TOKEN
 from fastapi.testclient import TestClient
-from helpers import FixedClock, Recorder
+from helpers import MONTH, FixedClock, Recorder
 
 from moi_brain.api import create_app
 from moi_brain.brain import Brain
@@ -100,7 +100,7 @@ def test_search_follows_replaced_and_expired_items_and_old_databases_are_indexed
     store.replace_item(item("watch:x", "w", "Price list", "Widget costs 12 dollars").model_copy(update={"item_id": "newer"}))
     assert [found.text for found, _ in store.search("widget", 10)] == ["Widget costs 12 dollars"]
     store.save_vectors({"newer": (HASHED, b"\0\0\0\0")})
-    store.expire(NOW + timedelta(days=60))
+    store.expire(NOW + timedelta(days=60), MONTH)
     assert store.search("widget", 10) == [] and store.vectors_of(["newer"], HASHED) == {}
     store.upsert_items([item("rss:a", "1", "Garden tomatoes ripen early")])
     store.connection.execute("DROP TABLE items_search")

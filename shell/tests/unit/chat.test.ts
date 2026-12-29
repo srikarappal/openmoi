@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { BrainError, type BrainClient } from "../../src/main/brain"
 import { ChatController, explain } from "../../src/main/chat"
 import type { ModelInfo, Overview, Proposal } from "../../src/shared/types"
+import { REPORT } from "./storage_report"
 import { Tracked } from "./tracked"
 
 function proposal(fields: Partial<Proposal> = {}): Proposal {
@@ -24,6 +25,7 @@ const OVERVIEW: Overview = {
   memory: { "dislikes.md": "* crypto" },
   model: MODEL_INFO,
   relay: { connected: true },
+  storage: REPORT,
 }
 
 function make_chat(brain: Partial<BrainClient>) {
@@ -38,6 +40,7 @@ function make_chat(brain: Partial<BrainClient>) {
     everything_deleted: vi.fn(async () => {}),
     model_changed: vi.fn(),
     open_folder: vi.fn(),
+    open_storage: vi.fn(async () => {}),
     set_background: vi.fn((on: boolean) => (on ? "on now" : "off now")),
     show_file: vi.fn(),
     open_external: vi.fn(),
@@ -254,8 +257,25 @@ describe("chat commands", () => {
     expect(overview).toHaveBeenCalledWith("feed")
     expect(last_reply(chat)).toContain("Settings for views/feed.md")
     expect(last_reply(chat)).toContain("memory/dislikes.md:\n* crypto")
+    expect(last_reply(chat)).toContain("Kept forever: 3.1 MB read so far, 464 items (change with /keep)")
     await chat.send("/settings open")
     expect(hooks.open_folder).toHaveBeenCalledWith("/Users/me/openMoi")
+  })
+
+  it("opens the Keep setting on the stop you named and changes nothing by itself", async () => {
+    const keep = vi.fn()
+    const { chat, hooks } = make_chat({ keep })
+    await chat.send("/keep")
+    expect(hooks.open_storage).toHaveBeenLastCalledWith(undefined)
+    expect(last_reply(chat)).toBe("The Keep setting is open above. Nothing changes until you press its button.")
+    await chat.send("/keep 30")
+    expect(hooks.open_storage).toHaveBeenLastCalledWith(30)
+    await chat.send("/keep forever")
+    expect(hooks.open_storage).toHaveBeenLastCalledWith(null)
+    await chat.send("/keep 45")
+    expect(last_reply(chat)).toBe("Usage: /keep [forever|90|60|30|7]")
+    expect(hooks.open_storage).toHaveBeenCalledTimes(3)
+    expect(keep).not.toHaveBeenCalled()
   })
 
   it("answers help, usage mistakes and unknown commands without the brain", async () => {

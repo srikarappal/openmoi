@@ -14,6 +14,7 @@ import type {
   Omnibox,
   GateChoice,
   Item,
+  KeepDays,
   LensKind,
   LensToHost,
   MineRequestEvent,
@@ -24,12 +25,14 @@ import type {
   ShellCommand,
   ShellState,
   StopScreen,
+  StorageSheet,
   ViewInfo,
   ViewSchedule,
   WatchAlert,
 } from "../shared/types"
 import type { BrainClient } from "./brain"
 import { format_mirror } from "../shared/commands"
+import { keep_done } from "../shared/storage"
 import { ChatController, explain } from "./chat"
 import { ElectronDriver } from "./drivers"
 import type { ViewHost } from "./host"
@@ -114,6 +117,7 @@ export class Shell implements ViewHost {
   readonly actions: ActionController
   readonly agents: AgentWatcher
   private omnibox: Omnibox | null = null
+  private storage: StorageSheet | null = null
   private omnibox_ticket = 0
   readonly electron: ElectronDriver
   readonly relay: RelayLink
@@ -192,6 +196,7 @@ export class Shell implements ViewHost {
         desktop.openPath(folder).catch(ignore)
       },
       set_background: (on) => this.set_background(on),
+      open_storage: (pick) => this.open_storage(pick),
       show_file: (file) => desktop.showItemInFolder(file),
       open_external: (url) => {
         if (url.startsWith("https://")) desktop.openExternal(url).catch(ignore)
@@ -734,6 +739,20 @@ export class Shell implements ViewHost {
     if (context) await this.views.refresh(context, true)
   }
 
+  // The Keep setting: what openMoi takes on this Mac and how long it keeps what it read, with the slider on the stop
+  // asked for or on the one in force.
+  private async open_storage(pick?: KeepDays | null): Promise<void> {
+    const report = await this.brain.storage()
+    this.storage = { report, browser_bytes: await this.browser_bytes(), pick: pick === undefined ? report.keep_days : pick }
+    this.push_state()
+  }
+
+  // What the built in browser's own cache takes; Chromium trims it by itself.
+  private async browser_bytes(): Promise<number> {
+    const sizes = await Promise.all([WEB_PARTITION, LENS_PARTITION, PLAYER_PARTITION].map((name) => session.fromPartition(name).getCacheSize()))
+    return sizes.reduce((total, size) => total + size, 0)
+  }
+
   // After you deleted everything: openMoi's own browser forgets its sign ins and pages, every tab and lens closes,
   // and the first view of the fresh start opens once the new brain answers.
   private async start_over(old_boot: string): Promise<void> {
@@ -850,6 +869,21 @@ export class Shell implements ViewHost {
       case "close_player":
         this.player.close()
         return
+      case "open_storage":
+        await this.open_storage()
+        return
+      case "close_storage":
+        this.storage = null
+        this.push_state()
+        return
+      case "keep_for": {
+        // Days delete at once, which on a store of years takes a while: the status line says so meanwhile.
+        const kept = await (command.days === null ? this.brain.keep(null) : this.activity.track(`Deleting what is older than ${command.days} days`, () => this.brain.keep(command.days)))
+        this.chat.say(keep_done(kept))
+        this.storage = { report: kept.report, browser_bytes: await this.browser_bytes(), pick: kept.report.keep_days }
+        this.push_state()
+        return
+      }
       case "omnibox":
         await this.search_reality(command.text)
         return
@@ -970,6 +1004,7 @@ export class Shell implements ViewHost {
       stop: this.stop,
       player: this.player.playing,
       omnibox: this.omnibox,
+      storage: this.storage,
       confirm: this.actions.pending,
     }
   }

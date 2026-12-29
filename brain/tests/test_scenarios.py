@@ -13,7 +13,7 @@ import httpx
 import pytest
 from conftest import TOKEN, fixture_view, wait_until_refreshed
 from fastapi.testclient import TestClient
-from helpers import EXTENSION_ID, FakeExtension
+from helpers import EXTENSION_ID, MONTH, FakeExtension
 
 from moi_brain.api import create_app
 from moi_brain.brain import Brain
@@ -383,7 +383,7 @@ def test_an_undated_post_a_feed_keeps_listing_never_expires_or_comes_back_as_new
     for day in (10, 20, 29, 38):
         clock.moment = MORNING + timedelta(days=day)
         client.post("/ingest", json={"source_id": "rss:blog", "records": undated})
-        brain.store.expire(clock.moment)
+        brain.store.expire(clock.moment, MONTH)
     assert brain.store.get_item(stored["item_id"]) is not None
     [(_, seen_at)] = brain.store.items_with_seen(["rss:blog"], MORNING - timedelta(days=1))
     assert seen_at is not None

@@ -27,7 +27,10 @@ import type {
   ModelChange,
   ModelInfo,
   MomentKind,
+  KeepDays,
+  Kept,
   Overview,
+  StorageReport,
   PageSource,
   PeopleReply,
   Proposal,
@@ -183,6 +186,15 @@ export class BrainClient {
 
   update_model(change: ModelChange): Promise<ModelInfo> {
     return this.request("POST", "/model", change)
+  }
+
+  storage(): Promise<StorageReport> {
+    return this.request("GET", "/storage")
+  }
+
+  // Keep what was read forever (null) or for a number of days; days delete what is already older at once.
+  keep(keep_days: KeepDays | null): Promise<Kept> {
+    return this.request("POST", "/storage", { keep_days })
   }
 
   overview(view_id: string): Promise<Overview> {

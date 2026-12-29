@@ -1,7 +1,7 @@
 // The chat panel: slash commands for each kind of setting, free form for everything else.
 // Every change to your .md files is a proposed edit you confirm or discard; /model, /settings and /help answer directly.
 import { format_answer, format_collections, format_mirror, format_model, format_overview, format_search, help_text, parse_chat, type ChatCommand } from "../shared/commands"
-import type { AgentRun, ChatEntry, EditScope, Proposal } from "../shared/types"
+import type { AgentRun, ChatEntry, EditScope, KeepDays, Proposal } from "../shared/types"
 import type { Track } from "./activity"
 import { sleep } from "../shared/timing"
 import { BrainError, type BrainClient } from "./brain"
@@ -23,6 +23,8 @@ export interface ChatHooks {
   // deleted, given by its boot) answers.
   everything_deleted(boot: string): Promise<void>
   open_folder(path: string): void
+  // Opens the Keep setting, its slider on the stop asked for when one was.
+  open_storage(pick?: KeepDays | null): Promise<void>
   // Turns reading in the background on or off; the reply says what that means.
   set_background(on: boolean): string
   show_file(path: string): void
@@ -115,6 +117,10 @@ export class ChatController {
         this.say(command.open ? `Opened ${overview.home}.` : format_overview(overview))
         return
       }
+      case "keep":
+        await this.hooks.open_storage(command.pick)
+        this.say("The Keep setting is open above. Nothing changes until you press its button.")
+        return
       case "background":
         this.say(this.hooks.set_background(command.on))
         return

@@ -71,6 +71,11 @@ CLOUD_FEATURES: dict[str, tuple[str, ...]] = {
 CloudFeature = Literal["summaries", "agents", "answers", "tagging", "edits"]
 
 
+# How long what openMoi read is kept. Nothing is deleted unless you choose one of these numbers of days.
+KeepDays = Literal[90, 60, 30, 7]
+KEEP_CHOICES: tuple[KeepDays | None, ...] = (None, 90, 60, 30, 7)
+
+
 class Settings(BaseModel):
     fast: Slot = Field(default_factory=local_slot)
     smart: Slot = Field(default_factory=local_slot)
@@ -88,6 +93,8 @@ class Settings(BaseModel):
     # Where signed packs of specs and site policy come from; none means no pack updates. The signature is what makes a
     # pack trusted; http is allowed only to this machine, for testing a channel.
     pack_url: str | None = Field(default=None, pattern=PACK_URL_PATTERN)
+    # Items no source has listed for this many days are deleted, unless you opened or saved them; none means forever.
+    keep_days: KeepDays | None = None
 
 
 class ModelChange(BaseModel):

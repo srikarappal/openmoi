@@ -44,7 +44,7 @@ from moi_brain.apps import (
 )
 from moi_brain.collections import READ_LATER, collection_name, collection_title, export_json, export_markdown, is_collection_name
 from moi_brain.content import ContentSummary, caption_allowed, is_video, offline_blocks, summary_extra, summary_prompt, transcript_text
-from moi_brain.config import ModelChange, ModelInfo, Paths, Settings, apply_model_change, ensure_home, model_info, pack_channel, save_settings
+from moi_brain.config import KEEP_CHOICES, KeepDays, ModelChange, ModelInfo, Paths, Settings, apply_model_change, ensure_home, model_info, pack_channel, save_settings
 from moi_brain.editions import LEAD, LOCAL_LEAD, Edition, EditionBook
 from moi_brain.enrich import enriched
 from moi_brain.edits import VIEW_SECTIONS, EditScope, Editor, Proposal
@@ -104,6 +104,7 @@ from moi_brain.policy import Mode, load_policy, policy_for
 from moi_brain.rank import PAGE_SIZE, Circles, Order, applies, kept_share, rank
 from moi_brain.ranker import Ranker, features
 from moi_brain.relay import RelayHub
+from moi_brain.storage import PACE_WINDOW, KeepChoice, Kept, StorageReport, folder_bytes, pace, settles_at
 from moi_brain.store import Store, rewritten
 from moi_brain.tag import Tagger, is_judged, rule_topics, watch_judgments, watch_list
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
@@ -334,6 +335,7 @@ class Overview(BaseModel):
     memory: dict[str, str]
     model: ModelInfo
     relay: dict[str, Any]
+    storage: StorageReport
 
 
 # (source id, the feed or channel it reads, the reader): two feeds on one site share a source id but not a reader.
@@ -484,9 +486,11 @@ class Brain:
         return self.page_sources(compiled)
 
     def refresh_feeds(self, view_id: str, compiled: CompiledView, force: bool) -> None:
-        """Drops expired items, then reads every feed source not read in the last few minutes."""
+        """Drops items past the days you chose to keep (none by default), then reads every feed source not read in the
+        last few minutes."""
         try:
-            self.store.expire(self.clock())
+            if keep_days := self.gateway.settings.keep_days:
+                self.store.expire(self.clock(), timedelta(days=keep_days))
             self.roll_up_journal()
             interest = self.store.source_interest(self.clock() - timedelta(days=7))
             readers = sorted(self.feed_readers(compiled), key=lambda entry: -interest.get(entry[0], 0))
@@ -2127,6 +2131,43 @@ class Brain:
         self.tagger.retry_now()
         return model_info(settings)
 
+    def storage(self) -> StorageReport:
+        """What openMoi takes on this Mac, your pace and what each stop of the Keep setting would hold and delete."""
+        now = self.clock()
+        items, held, recent, oldest = self.store.kept(now - PACE_WINDOW)
+        read_bytes, made_bytes = self.store.used_bytes(), folder_bytes(self.paths.renditions)
+        items_a_day, item_bytes = pace(read_bytes, items, recent, oldest, now)
+        choices = [
+            KeepChoice(
+                days=days,
+                settles_at=settles_at(days, read_bytes, held, items_a_day, item_bytes),
+                removes=self.store.expirable(now, timedelta(days=days)) if days else 0,
+            )
+            for days in KEEP_CHOICES
+        ]
+        return StorageReport(
+            keep_days=self.gateway.settings.keep_days,
+            read_bytes=read_bytes,
+            made_bytes=made_bytes,
+            other_bytes=max(0, folder_bytes(self.paths.home) - read_bytes - made_bytes),
+            items=items,
+            held=held,
+            oldest=oldest,
+            bytes_a_day=round(items_a_day * item_bytes),
+            choices=choices,
+        )
+
+    def keep(self, keep_days: KeepDays | None) -> Kept:
+        """Keep what was read forever (none) or for a number of days. Days take effect now: what is already older is
+        deleted and its space given back; forever deletes nothing and brings nothing back."""
+        settings = self.gateway.settings.model_copy(update={"keep_days": keep_days})
+        save_settings(self.paths, settings)
+        self.gateway.settings = settings
+        removed = self.store.expire(self.clock(), timedelta(days=keep_days)) if keep_days else 0
+        if removed:
+            self.store.compact()
+        return Kept(removed=removed, report=self.storage())
+
     def overview(self, view_id: str) -> Overview:
         _, sections = parse_sections(self.compiler.view_text(view_id))
         return Overview(
@@ -2137,6 +2178,7 @@ class Brain:
             memory={name: self.memory.topic_text(name) for name in TOPIC_FILES},
             model=self.model_settings(),
             relay=self.relay_status(),
+            storage=self.storage(),
         )
 
     def apply_edit(self, proposal_id: str) -> Proposal:

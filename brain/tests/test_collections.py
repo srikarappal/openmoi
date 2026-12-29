@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from conftest import TOKEN
 from fastapi.testclient import TestClient
-from helpers import FixedClock
+from helpers import MONTH, FixedClock
 
 from moi_brain.api import create_app
 from moi_brain.brain import Brain
@@ -49,10 +49,10 @@ def test_the_store_keeps_collections_and_never_expires_what_you_saved(tmp_path):
     assert [item.title for item, _, _ in store.collection_items(["read_later", "watch_later"])] == ["Other", "Old"]
     assert store.collections_of([old.item_id, other.item_id, "ghost"]) == {old.item_id: ["read_later"], other.item_id: ["read_later", "watch_later"]}
     assert store.collection_counts() == {"read_later": 2, "watch_later": 1}
-    store.expire(NOW)
+    store.expire(NOW, MONTH)
     assert set(store.get_items([old.item_id, other.item_id])) == {old.item_id, other.item_id}
     assert store.remove_from_collection("read_later", old.item_id) and not store.remove_from_collection("read_later", old.item_id)
-    store.expire(NOW)
+    store.expire(NOW, MONTH)
     assert store.get_item(old.item_id) is None and store.collection_items([]) == [] and store.collections_of([]) == {}
 
 

@@ -17,7 +17,7 @@ from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
 from moi_brain.compile import BadInput, ViewInfo, check_view_id
-from moi_brain.config import ModelChange, ModelInfo
+from moi_brain.config import KeepDays, ModelChange, ModelInfo
 from moi_brain.edits import EditScope, Proposal, StaleProposal
 from moi_brain.extractors import ExtractorSpec
 from moi_brain.actions import ActionDecision, ActionRequest, ActionResult
@@ -32,6 +32,7 @@ from moi_brain.onboarding import Connection, Filter, Onboarding, Preview, SaveVi
 from moi_brain.forms import MAX_SCENES
 from moi_brain.relay import CALL_TIMEOUT_SECONDS, RelayError
 from moi_brain.renditions import Rendition
+from moi_brain.storage import Kept, StorageReport
 from moi_brain.tools import TOOLS, ToolError, install
 
 router = APIRouter()
@@ -57,6 +58,12 @@ def check_token(request: Request, x_moi_token: Annotated[str | None, Header()] =
 
 
 BrainDep = Annotated[Brain, Depends(get_brain)]
+
+
+class KeepRequest(BaseModel):
+    """How long what was read is kept: a number of days, or none for forever."""
+
+    keep_days: KeepDays | None
 
 
 class RefreshRequest(BaseModel):
@@ -272,6 +279,16 @@ def model_settings(brain: BrainDep) -> ModelInfo:
 @router.post("/model")
 def update_model(body: ModelChange, brain: BrainDep) -> ModelInfo:
     return brain.update_model(body)
+
+
+@router.get("/storage")
+def storage(brain: BrainDep) -> StorageReport:
+    return brain.storage()
+
+
+@router.post("/storage")
+def keep(body: KeepRequest, brain: BrainDep) -> Kept:
+    return brain.keep(body.keep_days)
 
 
 @router.get("/overview/{view_id}")

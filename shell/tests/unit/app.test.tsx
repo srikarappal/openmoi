@@ -1,6 +1,7 @@
 import { act } from "react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { ChatEntry, ShellCommand, ShellState } from "../../src/shared/types"
+import { REPORT } from "./storage_report"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -24,6 +25,7 @@ const BASE: ShellState = {
   player: null,
   omnibox: null,
   confirm: null,
+  storage: null,
 }
 
 // The preload bridge as the UI sees it: commands are recorded, states are pushed by the test.
@@ -393,6 +395,67 @@ describe("the confirm sheet", () => {
     expect((query(".confirm_actions .confirm") as HTMLButtonElement).disabled).toBe(true)
     await show({ confirm: null })
     expect(query(".confirm_sheet")).toBeNull()
+  })
+})
+
+describe("the Keep setting", () => {
+  const sheet = { report: REPORT, browser_bytes: 300_000_000, pick: null }
+
+  it("opens from the side panel and shows that everything is kept, with what it takes", async () => {
+    await show({})
+    expect(query(".keep_sheet")).toBeNull()
+    await click(Array.from(document.querySelectorAll(".customize > button")).find((node) => node.textContent?.startsWith("What openMoi keeps")) ?? null)
+    expect(last_sent()).toEqual({ type: "open_storage" })
+    await show({ storage: sheet })
+    expect(query(".keep_sheet h2")?.textContent).toBe("Forever")
+    expect(texts(".keep_stops button")).toEqual(["Forever", "90 days", "60", "30", "7"])
+    expect(query(".keep_size")?.textContent).toBe("About 23 MB a year from now: 20 MB more each year at your pace.")
+    expect(texts(".keep_effects li")[0]).toBe("Nothing is deleted.")
+    expect(query(".keep_now")?.textContent).toBe("This is what openMoi does now.")
+    expect(query(".keep_apply")).toBeNull()
+    expect(texts(".keep_sizes div")).toEqual([
+      "Read from your sites and apps3.1 MB",
+      "Audio and video made for you1.4 MB",
+      "Your rules, memory and layouts5.2 MB",
+      "The built in browser's cache, which it trims itself300 MB",
+      "On this Mac now310 MB",
+    ])
+  })
+
+  it("only shows what a choice would delete until you press its button", async () => {
+    await show({ storage: sheet })
+    const slider = query(".keep_slider input") as HTMLInputElement
+    const sent = bridge.sent.length
+    await type_into(slider, "3")
+    expect(query(".keep_sheet h2")?.textContent).toBe("30 days")
+    expect(slider.getAttribute("aria-valuetext")).toBe("30 days")
+    expect(query(".keep_size")?.textContent).toBe("Holds about 1.7 MB.")
+    expect(texts(".keep_effects li")[0]).toBe("Whatever no site has listed for 30 days is deleted for good. It cannot be brought back.")
+    expect(query(".keep_now")?.textContent).toBe("212 items older than that go now.")
+    expect(bridge.sent.length).toBe(sent)
+    await click(query(".keep_stops button:last-child"))
+    expect(query(".keep_sheet h2")?.textContent).toBe("7 days")
+    expect(bridge.sent.length).toBe(sent)
+    await click(query(".keep_apply.deletes"))
+    expect(query(".keep_apply")?.textContent).toBe("Delete after 7 days")
+    expect(last_sent()).toEqual({ type: "keep_for", days: 7 })
+  })
+
+  it("goes back to forever, starts on the stop you asked for and closes", async () => {
+    const kept_a_month = { ...sheet, report: { ...REPORT, keep_days: 30 as const }, pick: 30 as const }
+    await show({ storage: kept_a_month })
+    expect(query(".keep_sheet h2")?.textContent).toBe("30 days")
+    expect(query(".keep_now")?.textContent).toBe("This is what openMoi does now.")
+    await type_into(query(".keep_slider input"), "0")
+    expect(query(".keep_apply")?.textContent).toBe("Keep everything forever")
+    expect(query(".keep_apply.deletes")).toBeNull()
+    await click(query(".keep_apply"))
+    expect(last_sent()).toEqual({ type: "keep_for", days: null })
+    await show({ storage: { ...sheet, pick: 90 } })
+    expect(query(".keep_sheet h2")?.textContent).toBe("90 days")
+    expect(query(".keep_now")?.textContent).toBe("Nothing is old enough to go yet.")
+    await click(query(".keep_heading button"))
+    expect(last_sent()).toEqual({ type: "close_storage" })
   })
 })
 

@@ -57,6 +57,10 @@ describe("parse_chat", () => {
     ["/model openrouter some/model", { kind: "model", change: { slot: "both", provider: "openrouter", model: "some/model" } }],
     ["/settings", { kind: "settings", open: false }],
     ["/settings open", { kind: "settings", open: true }],
+    ["/keep", { kind: "keep" }],
+    ["/keep forever", { kind: "keep", pick: null }],
+    ["/keep 7", { kind: "keep", pick: 7 }],
+    ["/KEEP 90", { kind: "keep", pick: 90 }],
     ["/help", { kind: "help" }],
   ])("%s", (typed, expected) => {
     expect(parse_chat(typed)).toEqual(expected)
@@ -73,6 +77,8 @@ describe("parse_chat", () => {
     ["/model privacy local summaries", `Usage: ${COMMANDS.find((command) => command.name === "/model")?.usage}`],
     ["/model fast openrouter", `Usage: ${COMMANDS.find((command) => command.name === "/model")?.usage}`],
     ["/settings delete", "Usage: /settings [open]"],
+    ["/keep 45", "Usage: /keep [forever|90|60|30|7]"],
+    ["/keep 30 days", "Usage: /keep [forever|90|60|30|7]"],
     ["/allow contacts", "Usage: /allow [calendar|mail|inbox|notes|files]"],
     ["/delete", "Usage: /delete everything [confirm]"],
     ["/delete views", "Usage: /delete everything [confirm]"],

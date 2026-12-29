@@ -3,13 +3,17 @@
 import json
 import secrets
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
 from moi_brain.relay import EXTENSION_PROOF, HUB_PROOF, proof
+
+
+# The days of keeping most expiry tests choose.
+MONTH = timedelta(days=30)
 
 
 def ok_reply(content: str) -> httpx.Response:

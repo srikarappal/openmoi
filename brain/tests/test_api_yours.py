@@ -120,12 +120,15 @@ def test_opening_an_item_writes_the_journal_that_chat_edits_see(client, paths, s
     assert request["recent_journal"][-1].endswith(line)
 
 
-def test_a_refresh_drops_expired_items_you_never_opened(client, brain):
+def test_a_refresh_drops_old_items_you_never_opened_only_once_you_chose_days(client, brain):
     stale = {"native_id": "old", "url": "https://x.com/z/status/9", "text": "Ancient post", "published_at": "2026-11-01T00:00:00Z"}
     [item] = client.post("/ingest", json={"source_id": "x", "records": [stale]}).json()["items"]
     forty_days_ago = (brain.clock() - timedelta(days=40)).isoformat()
     with brain.store.lock, brain.store.connection:
         brain.store.connection.execute("UPDATE items SET fetched_at = ?, listed_at = ? WHERE item_id = ?", (forty_days_ago, forty_days_ago, item["item_id"]))
+    refreshed_page(client)
+    assert brain.store.get_item(item["item_id"]) is not None
+    brain.gateway.settings = brain.gateway.settings.model_copy(update={"keep_days": 30})
     refreshed_page(client)
     assert brain.store.get_item(item["item_id"]) is None
 

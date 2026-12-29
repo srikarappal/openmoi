@@ -117,6 +117,17 @@ export interface Item {
   extra: Record<string, string>
 }
 
+export interface KeepChoice {
+  days: 90 | 60 | 30 | 7 | null
+  settles_at: number
+  removes: number
+}
+
+export interface Kept {
+  removed: number
+  report: StorageReport
+}
+
 export interface LookupStart {
   view_id: string
   entity: string
@@ -227,6 +238,18 @@ export interface ShortlistEntry {
   title: string
   url: string
   why: string
+}
+
+export interface StorageReport {
+  keep_days: 90 | 60 | 30 | 7 | null
+  read_bytes: number
+  made_bytes: number
+  other_bytes: number
+  items: number
+  held: number
+  oldest: string | null
+  bytes_a_day: number
+  choices: Array<KeepChoice>
 }
 
 export interface ToolNeed {

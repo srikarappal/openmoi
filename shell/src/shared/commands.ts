@@ -1,6 +1,7 @@
 // Chat commands: "/memory", "/feed", "/sources", "/layout", "/settings", "/newview", "/model", "/help".
 // Anything without a slash stays free form and openMoi works out from context what to change.
-import type { AgentKind, Answer, CloudFeature, CollectionInfo, EditScope, Mirror, ModelChange, ModelInfo, Overview, PrivacyMode, SearchHit, SlotInfo, SourceMirror, ViewMirror } from "./types"
+import { keep_summary, parse_keep } from "./storage"
+import type { AgentKind, Answer, CloudFeature, CollectionInfo, EditScope, KeepDays, Mirror, ModelChange, ModelInfo, Overview, PrivacyMode, SearchHit, SlotInfo, SourceMirror, ViewMirror } from "./types"
 
 export interface CommandHelp {
   name: string
@@ -17,6 +18,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/newview", usage: "/newview <name> [what it should be]", summary: "create views/<name>.md as a new tab" },
   { name: "/model", usage: "/model [fast|smart|both] [ollama|openrouter|openai] <model>  or  /model privacy local|hybrid|cloud [summaries agents answers tagging edits]", summary: "show or change models and what hosted models may see" },
   { name: "/settings", usage: "/settings [open]", summary: "show this view's settings, memory and models; open the folder" },
+  { name: "/keep", usage: "/keep [forever|90|60|30|7]", summary: "how long openMoi keeps what it read and what that takes on this Mac" },
   { name: "/background", usage: "/background on|off", summary: "keep reading on schedule with the window closed, and start at login" },
   { name: "/mirror", usage: "/mirror [days]", summary: "what each source showed you and how much passed your rules" },
   { name: "/search", usage: "/search <words>", summary: "find items you were shown, by their words and by meaning" },
@@ -46,6 +48,7 @@ export type ChatCommand =
   | { kind: "new_view"; view_id: string; title: string; description: string }
   | { kind: "model"; change: ModelChange | null }
   | { kind: "settings"; open: boolean }
+  | { kind: "keep"; pick?: KeepDays | null }
   | { kind: "background"; on: boolean }
   | { kind: "mirror"; days: number }
   | { kind: "search"; query: string }
@@ -120,6 +123,11 @@ export function parse_chat(input: string): ChatCommand {
   }
   if (command === "/model") return parse_model(words)
   if (command === "/settings") return words[0] && words[0] !== "open" ? usage_error(command) : { kind: "settings", open: words[0] === "open" }
+  if (command === "/keep") {
+    const pick = parse_keep(words[0])
+    if (words.length === 0) return { kind: "keep" }
+    return pick === undefined || words.length > 1 ? usage_error(command) : { kind: "keep", pick }
+  }
   if (command === "/background") return words[0] === "on" || words[0] === "off" ? { kind: "background", on: words[0] === "on" } : usage_error(command)
   if (command === "/mirror") {
     const days = words[0] === undefined ? 7 : Number(words[0])
@@ -201,6 +209,7 @@ export function format_overview(overview: Overview): string {
     ...memory,
     "Models (change with /model):",
     format_model(overview.model),
+    keep_summary(overview.storage),
     `Chrome: ${overview.relay.connected ? "connected" : "not connected"}`,
     `Files: ${overview.home} (type /settings open to open the folder)`,
   ].join("\n")

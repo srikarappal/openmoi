@@ -3,6 +3,8 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+from helpers import MONTH
+
 from moi_brain.exports import amazon_orders, facebook_events, facebook_posts, fixed_text, iso_time, read_export
 
 POSTS = [
@@ -73,7 +75,7 @@ def test_your_history_never_expires(client):
     client.post("/history", json={"name": "your_posts_1.json", "text": json.dumps(POSTS)})
     store = client.app.state.brain.store
     later = datetime.now(UTC) + timedelta(days=90)
-    assert store.expire(later) == 0
+    assert store.expire(later, MONTH) == 0
     assert store.stats()["items"] == {"history:facebook": 2}
 
 
