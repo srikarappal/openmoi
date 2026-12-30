@@ -334,7 +334,7 @@ cluster_cards, to_topic, to_person = [], [], []
 topic_seen, person_seen = {name: 0 for name in TOPICS}, {name: 0 for name in WHO}
 for card_id, person, source, words, topic, (column, row) in CLUSTER:
     x, y = SCATTER_X[column], SCATTER_Y[row]
-    cluster_cards.append(card(f"clusters-{card_id}", person, source, words, x, y, " width: 400px;"))
+    cluster_cards.append(card(f"clusters-{card_id}", person, source, words, x, y, " width: 400px;").replace('<div class="card"', '<div class="card" data-layout-allow-occlusion').replace('<div class="words">', '<div class="words" data-layout-allow-overlap>'))
     depth = topic_seen[topic]
     topic_seen[topic] += 1
     to_topic.append((card_id, PILE_X[TOPICS.index(topic)] + depth * 18 - x, 250 + depth * 62 - y, (depth - 1) * 2.4, depth))
@@ -686,7 +686,7 @@ for name, start, seconds, ground, _ in YEARS:
     tone = " ink" if ground == STONE else ""
     opening_body.append(f'      <div class="clip year{tone}" id="opening-y{name}" data-start="{start}" data-duration="{YEAR_SHOWS}" data-track-index="2">{name}</div>')
 for index, (start, seconds, words, setting) in enumerate(ARCS):
-    spans = "".join(f'<tspan id="opening-a{index + 1}w{position + 1}" class="word">{word}{" " if position < len(words.split()) - 1 else ""}</tspan>' for position, word in enumerate(words.split()))
+    spans = "".join(f'<tspan id="opening-a{index + 1}w{position + 1}" class="word" data-layout-allow-overlap>{word}{" " if position < len(words.split()) - 1 else ""}</tspan>' for position, word in enumerate(words.split()))
     opening_body.append(
         f'      <svg class="clip arcline{" " + setting if setting else ""}" id="opening-a{index + 1}" data-start="{start:g}" data-duration="{seconds:g}" data-track-index="3" viewBox="0 0 1920 1080">'
         f'<text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle">{spans}</textPath></text></svg>'
