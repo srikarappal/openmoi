@@ -68,7 +68,7 @@ test("the film's day, made into a video and audio by openMoi with the Ava voice"
     const sources = new Set(page.items.map((entry) => entry.item.source_id))
     console.log(`ITEMS ${page.items.length} in the view from ${sources.size} sources: ${[...sources].join(", ")}`)
     expect(sources.size).toBe(5)
-    for (const [form, asked_as] of [["video", "/as a one minute video of my day"], ["audio", "/as a one minute audio of my day"]] as const) {
+    for (const [form, asked_as] of [["video", "/as a 20 second video of my day"], ["audio", "/as a 30 second audio of my day"]] as const) {
       const asked = Date.now()
       await harness.chrome.locator(".composer input").fill(asked_as)
       await harness.chrome.locator(".composer input").press("Enter")

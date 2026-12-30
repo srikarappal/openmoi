@@ -6,7 +6,7 @@ Written 2026-12-29 from the review of the first cut. Nothing here is rendered ye
 
 * **Type:** about 40% of the first cut's size. One line on screen at a time.
 * **Reading time:** a line stays at least 2 seconds plus half a second a word, so it can be read twice.
-* **Cuts:** about 30 in 3:00 (the first cut had 78 in 2:30). Scenes change inside one screen where they can.
+* **Cuts:** about 30 in 2:54 (the first cut had 78 in 2:30). Scenes change inside one screen where they can.
 * **Tone:** a new world opening, not a revolt. No red alarm act, no shouting words.
 * **Sources are named:** every card wears the small real mark of the site it came from.
 * **Sound:** in the kind of the reference film: the sounds of each age, then real archive voices (each checked for rights at its source), then a warm film score from the turn. No synthetic narration. Wherever openMoi's own audio or video plays, the music stops and the real sound is heard.
@@ -40,33 +40,33 @@ The way of showing it is learned from the reference film, not taken from it: one
 
 No voice names a company. Two clips that did were taken out.
 
-## Act 2: openMoi, anything as anything (0:48 to 2:24)
+## Act 2: openMoi, anything as anything (0:48 to 2:20)
 
 | Time | You see | You hear | Words on screen | |
 |---|---|---|---|---|
 | 0:48 to 0:56 | One calm screen of tiles with the real marks: Mail, Facebook, X, LinkedIn, YouTube, TikTok, Reddit, Instagram and "anything you log in to". Each lights as it is signed in | Music, a soft tick a tile | "Sign in once, as yourself." | new |
 | 0:56 to 1:08 | Posts arrive while you watch, each card wearing its source's mark. They settle into rows by person: one row holds what Maya said on LinkedIn, X and Instagram | Music | "Everyone you follow. One place. As it happens." | new |
-| 1:08 to 1:24 | The caret types `/as my day, as a video`. The cards fold into a player and the video openMoi really made from these posts plays for twelve seconds. Five small marks sit at the bottom right: the sources it was made from | The music stops. The video's own voice: Ava (Premium), reading the script the linked model wrote | "Made from 5 sources." small, by the marks | new, real video |
-| 1:24 to 1:48 | The forms of the first cut, each held longer: audio (its own sound plays), a poster, a newspaper, flashcards, a table, a comic, another language. Then the grid of every content against every form | Music returns after the audio | "Any content. Any form. Anything as anything." | kept |
-| 1:48 to 1:58 | One shot, no cut: the same cards slide into piles by topic ("The chip launch: 14 posts, 5 sites, one story"), then sort again into piles by person ("Maya: 3 sites, one person") | Music, cards landing | "By what it is about. Or by who said it." | new |
-| 1:58 to 2:10 | One screen. Four lines are typed one after another and each strikes its cards across every source: "No extreme politics." "No violence." "Nothing bleak tonight." "No unboxing." | Music, the pen strike | the typed lines themselves | new, the strike is kept |
-| 2:10 to 2:18 | A card marked "breaking" waits behind a 24 hour dial. It arrives a day later with its correction attached | Music, a clock tick | "Yesterday's news, with today's corrections." | new, vision |
-| 2:18 to 2:24 | The list reaches its last card, then the receipt: "X showed you 600. 12 passed your rules." | Music thins | "You're caught up." | new, built in the app |
+| 1:08 to 1:20 | The caret types `/as my day, as a video`. The cards fold into a player and the video openMoi really made from these posts plays its first sentence, about eight seconds. Five small marks sit at the bottom right: the sources it was made from | The music stops. The video's own voice: Ava (Premium), reading the script the linked model wrote | "Made from 5 sources." small, by the marks | new, real video |
+| 1:20 to 1:44 | The forms of the first cut, each held longer: audio (its own sound plays), a poster, a newspaper, flashcards, a table, a comic, another language. Then the grid of every content against every form | Music returns after the audio | "Any content. Any form. Anything as anything." | kept |
+| 1:44 to 1:54 | One shot, no cut: the same cards slide into piles by topic ("The chip launch: 14 posts, 5 sites, one story"), then sort again into piles by person ("Maya: 3 sites, one person") | Music, cards landing | "By what it is about. Or by who said it." | new |
+| 1:54 to 2:06 | One screen. Four lines are typed one after another and each strikes its cards across every source: "No extreme politics." "No violence." "Nothing bleak tonight." "No unboxing." | Music, the pen strike | the typed lines themselves | new, the strike is kept |
+| 2:06 to 2:14 | A card marked "breaking" waits behind a 24 hour dial. It arrives a day later with its correction attached | Music, a clock tick | "Yesterday's news, with today's corrections." | new, vision |
+| 2:14 to 2:20 | The list reaches its last card, then the receipt: "X showed you 600. 12 passed your rules." | Music thins | "You're caught up." | new, built in the app |
 
-## Act 3: what it is (2:24 to 2:44)
-
-| Time | You see | You hear | Words on screen | |
-|---|---|---|---|---|
-| 2:24 to 2:34 | The text file shot of the first cut (its 0:55 to 1:05), unchanged | Music low, typing | "You just say it." then "Your algorithm is a text file. Read it. Edit it. Delete it. It's yours." | kept |
-| 2:34 to 2:44 | One slide. Three lines arrive one at a time | Music | "Open source." "No endless scroll." "You see what you want to see." | new |
-
-## Ending (2:44 to 3:00)
+## Act 3: what it is (2:20 to 2:38)
 
 | Time | You see | You hear | Words on screen | |
 |---|---|---|---|---|
-| 2:44 to 2:50 | The card of the first cut at 2:12, with the painted landscape | Music holds one chord | "The web was meant to be read your way." | kept |
-| 2:50 to 2:54 | The painting grows to fill the frame: the mountain of the first shot, now yours | The music's last phrase, no voice | "See the reality you want to see." | new |
-| 2:54 to 3:00 | Paper white. The mark, openMoi, "Open source. On your Mac.", the address. The rust caret blinks after it, waiting for you | The last note, then the caret's tick | as listed | kept, without the four flashing words before it |
+| 2:20 to 2:28 | The text file shot of the first cut (its 0:55 to 1:05), unchanged | Music low, typing | "You just say it." then "Your algorithm is a text file. Read it. Edit it. Delete it. It's yours." | kept |
+| 2:28 to 2:38 | One slide. Three lines arrive one at a time | Music | "Open source." "No endless scroll." "You see what you want to see." | new |
+
+## Ending (2:38 to 2:54)
+
+| Time | You see | You hear | Words on screen | |
+|---|---|---|---|---|
+| 2:38 to 2:44 | The card of the first cut at 2:12, with the painted landscape | Music holds one chord | "The web was meant to be read your way." | kept |
+| 2:44 to 2:48 | The painting grows to fill the frame: the mountain of the first shot, now yours | The music's last phrase, no voice | "See the reality you want to see." | new |
+| 2:48 to 2:54 | Paper white. The mark, openMoi, "Open source. On your Mac.", the address. The rust caret blinks after it, waiting for you | The last note, then the caret's tick | as listed | kept, without the four flashing words before it |
 
 The four fast words that came before the tagline in the first cut ("Less bragging." "An end." "as a table." "Yours.") are gone.
 

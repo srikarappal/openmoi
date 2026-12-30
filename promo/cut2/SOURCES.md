@@ -56,5 +56,5 @@ Not used:
 ## Elsewhere
 
 * Platform marks (`assets/logos/`): each owner's own file, through `hyperframes media-use resolve --type logo`.
-* Music (`assets/audio/music_a_new_life.mp3`): Mixkit, "A New Life", Mixkit free license.
+* Music (`assets/audio/music_drawing_the_sky.mp3`): Mixkit, "Drawing the Sky", Mixkit free license.
 * The painted landscape (`assets/img/morning.png`) and the type are openMoi's own; fonts under the SIL OFL.

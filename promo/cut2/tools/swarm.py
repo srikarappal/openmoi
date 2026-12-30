@@ -25,23 +25,27 @@ def main() -> None:
     folder, target = Path(sys.argv[1]), sys.argv[2]
     sounds = [decoded(folder / f"{name}.mp3") for name in SOUNDS]
     mix = np.zeros((int(SECONDS * RATE), 2))
-    at, gap, count = 0.0, 1.7, 0
-    while at < SECONDS - 0.2:
+    at, gap, count = 0.0, 1.5, 0
+    while at < SECONDS - 0.1:
         progress = at / SECONDS
-        sound = sounds[count % len(sounds)][: int(1.2 * RATE)]
-        level = 0.16 + 0.42 * progress**1.4
-        left = 0.5 + 0.38 * (1 if count % 2 else -1) * min(1.0, 0.3 + progress)
+        # The ringing alerts carry the wall; the short ticks only fill between them.
+        sound = sounds[0 if count % 3 != 2 else 1 + count % 3][: int(1.4 * RATE)]
+        level = 0.3 + 0.7 * progress
+        left = 0.5 + 0.4 * (1 if count % 2 else -1) * min(1.0, 0.3 + progress)
         start = int(at * RATE)
-        piece = sound[: len(mix) - start] * level * np.array([1 - left + 0.5, left + 0.5]) / 1.5
+        piece = sound[: len(mix) - start] * level * np.array([1.5 - left, 0.5 + left]) / 1.5
         mix[start : start + len(piece)] += piece
         at += gap
-        gap = max(0.11, gap * 0.9)
+        gap = max(0.07, gap * 0.9)
         count += 1
+    # Pressed together until the last five seconds sit at a steady level, loud enough to be a wall.
+    late = mix[-5 * RATE :]
+    mix = np.tanh(mix * (0.13 / (np.sqrt(np.mean(late**2)) + 1e-9)) * 1.6) / 1.6 * 1.25
     fade = int(0.03 * RATE)
     mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    mix *= 0.7 / max(0.7, np.abs(mix).max())
     soundfile.write(target, mix.astype(np.float32), RATE)
-    print(f"{target}: {count} alerts in {SECONDS} s, peak {np.abs(mix).max():.2f}")
+    late = mix[-5 * RATE :]
+    print(f"{target}: {count} alerts in {SECONDS} s, peak {np.abs(mix).max():.2f}, last five seconds at {20 * np.log10(np.sqrt(np.mean(late**2))):.0f} dB")
 
 
 if __name__ == "__main__":

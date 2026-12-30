@@ -42,12 +42,12 @@
       const tl = gsap.timeline({ paused: true });
       tl.fromTo("#slow-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
       tl.to("#slow-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 7.6);
-      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 0.42, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
       tl.fromTo("#slow-dial", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 0.4);
       tl.to("#slow-ring", { strokeDashoffset: 0, autoRound: false, duration: 3.1, ease: "none" }, 1.0);
       tl.to("#slow-hours, #slow-held", { opacity: 0, duration: 0.2 }, 4.1);
       tl.to("#slow-now", { opacity: 1, duration: 0.3 }, 4.25);
-      tl.to("#slow-card", { opacity: 1, duration: 0.45, ease: "power2.out" }, 4.3);
+      tl.to("#slow-card", { y: -10, duration: 0.45, ease: "power2.out" }, 4.3);
       tl.fromTo("#slow-fix", { opacity: 0, y: -26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.7);
       tl.fromTo("#slow-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 5.4);
       window.__timelines["slow"] = tl;

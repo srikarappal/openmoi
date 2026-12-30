@@ -65,9 +65,9 @@
       </div>
       <div class="cmd" id="day-cmd"><span class="typed" id="day-typed" style="clip-path: inset(0 100% 0 0);">/as my day, as a video</span><span class="caret" id="day-caret"></span></div>
       <div id="day-player">
-        <video id="day-video" class="clip" data-start="3.6" data-duration="12" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true"></video>
+        <video id="day-video" class="clip" data-start="3.3" data-duration="8.6" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="0.75"></video>
       </div>
-      <div id="day-under"><span class="title">Your Day in Brief</span><span class="long">47 seconds, made by openMoi</span>
+      <div id="day-under"><span class="title">Your day</span><span class="long">24 seconds, made by openMoi</span>
         <div id="day-made"><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg><span>Made from 5 sources</span></div>
       </div>
     </div>
@@ -76,7 +76,7 @@
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
-      tl.to("#day-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 15.6);
+      tl.to("#day-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 11.6);
       tl.to("#day-line", { opacity: 0, duration: 0.4, ease: "power1.in" }, 0.2);
       tl.fromTo("#day-cmd", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.25);
       tl.to("#day-typed", { clipPath: "inset(0 0% 0 0)", duration: 1.5, ease: "steps(22)" }, 0.8);
@@ -95,7 +95,7 @@
       tl.to("#day-lena", { x: 700, y: -338, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.7);
       tl.to("#day-cmd", { opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }, 2.9);
       tl.fromTo("#day-player", { opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 3.05);
-      tl.fromTo("#day-under", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 3.9);
+      tl.fromTo("#day-under", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 3.6);
       window.__timelines["day"] = tl;
     })();
   </script>

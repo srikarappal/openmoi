@@ -52,7 +52,7 @@ def card(card_id: str, person: str, source: str, words: str, x: int, y: int, mor
 # How each scene arrives: through an opening circle (the window of the first act, at a point on screen), pushed up like
 # a page, faded through the paper, or cut. A scene that is pushed away leaves upward in its last moments.
 ENTER = {"link": "soft", "live": "iris 1325 540", "day": "cut", "forms": "push", "clusters": "iris 960 520", "rules": "push", "slow": "push", "end": "push", "file": "cut", "promises": "cut", "way": "iris 1400 490", "lockup": "fade", "opening": "cut"}
-LEAVES_UP = {"day": 16, "clusters": 10, "rules": 12, "slow": 8}
+LEAVES_UP = {"day": 12, "clusters": 10, "rules": 12, "slow": 8}
 OVERLAP = 0.9
 
 
@@ -248,9 +248,9 @@ scene(
 {day_cards}
       <div class="cmd" id="day-cmd">{typed("day", COMMAND)}<span class="caret" id="day-caret"></span></div>
       <div id="day-player">
-        <video id="day-video" class="clip" data-start="3.6" data-duration="12" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true"></video>
+        <video id="day-video" class="clip" data-start="3.3" data-duration="8.6" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="0.75"></video>
       </div>
-      <div id="day-under"><span class="title">Your Day in Brief</span><span class="long">47 seconds, made by openMoi</span>
+      <div id="day-under"><span class="title">Your day</span><span class="long">24 seconds, made by openMoi</span>
         <div id="day-made">{sources_row}<span>Made from 5 sources</span></div>
       </div>
 """,
@@ -262,7 +262,7 @@ scene(
 {day_fold}
       tl.to("#day-cmd", {{ opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }}, 2.9);
       tl.fromTo("#day-player", {{ opacity: 0, scale: 0.86 }}, {{ opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }}, 3.05);
-      tl.fromTo("#day-under", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }}, 3.9);
+      tl.fromTo("#day-under", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }}, 3.6);
 """,
 )
 
@@ -289,19 +289,19 @@ scene(
     #forms-any-a { top: 330px; }
     #forms-any-b { top: 500px; }
 """,
-    f"""      <div id="forms-audio-card" class="clip" data-start="0" data-duration="5" data-track-index="1">
+    f"""      <div id="forms-audio-card" class="clip" data-start="0" data-duration="5.8" data-track-index="1">
         <div class="cmd" id="forms-cmd">{typed("forms", AUDIO_COMMAND)}<span class="caret" id="forms-caret"></span></div>
         <div id="forms-player">
           <div class="say title">Your day in brief</div>
-          <div class="sub">40 seconds. Seven posts from five sources, read to you.</div>
+          <div class="sub">35 seconds. Seven posts from five sources, read to you.</div>
           <div class="wave">{bars}</div>
           <div class="wave" id="forms-played" style="clip-path: inset(0 100% 0 0);">{bars}</div>
           <div id="forms-made">{sources_row}<span>Made from 5 sources</span></div>
         </div>
       </div>
-      <audio id="forms-audio" class="clip" data-start="1" data-duration="4" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/morning.m4a"></audio>
-      <video id="forms-kept" class="clip" data-start="5" data-duration="14.5" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/kept_forms.mp4" muted playsinline></video>
-      <div id="forms-any" class="clip" data-start="19.5" data-duration="4.5" data-track-index="1">
+      <audio id="forms-audio" class="clip" data-start="1" data-duration="4.6" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.75" src="assets/audio/morning.m4a"></audio>
+      <video id="forms-kept" class="clip" data-start="5.8" data-duration="14.5" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/kept_forms.mp4" muted playsinline></video>
+      <div id="forms-any" class="clip" data-start="20.3" data-duration="3.7" data-track-index="1">
         <div class="say" id="forms-any-a">Any content. Any form.</div>
         <div class="say" id="forms-any-b"><em>Anything as anything.</em></div>
       </div>
@@ -310,9 +310,9 @@ scene(
       tl.to("#forms-typed", {{ clipPath: "inset(0 0% 0 0)", duration: 0.75, ease: "steps({len(AUDIO_COMMAND)})" }}, 0.2);
       tl.fromTo("#forms-caret", {{ x: {-18 * len(AUDIO_COMMAND) - 14} }}, {{ x: -14, duration: 0.75, ease: "steps({len(AUDIO_COMMAND)})" }}, 0.2);
       tl.fromTo("#forms-player", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }}, 0.55);
-      tl.to("#forms-played", {{ clipPath: "inset(0 38% 0 0)", duration: 4, ease: "none" }}, 1);
-      tl.fromTo("#forms-any-a", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, 19.7);
-      tl.fromTo("#forms-any-b", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, 21.2);
+      tl.to("#forms-played", {{ clipPath: "inset(0 38% 0 0)", duration: 4.6, ease: "none" }}, 1);
+      tl.fromTo("#forms-any-a", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, 20.45);
+      tl.fromTo("#forms-any-b", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, 21.7);
 """,
 )
 
@@ -472,12 +472,12 @@ scene(
         <div id="slow-hours">24 h</div><div id="slow-now">today</div><div id="slow-held">held for a day</div>
       </div>
 """,
-    """      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 0.42, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+    """      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
       tl.fromTo("#slow-dial", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 0.4);
       tl.to("#slow-ring", { strokeDashoffset: 0, autoRound: false, duration: 3.1, ease: "none" }, 1.0);
       tl.to("#slow-hours, #slow-held", { opacity: 0, duration: 0.2 }, 4.1);
       tl.to("#slow-now", { opacity: 1, duration: 0.3 }, 4.25);
-      tl.to("#slow-card", { opacity: 1, duration: 0.45, ease: "power2.out" }, 4.3);
+      tl.to("#slow-card", { y: -10, duration: 0.45, ease: "power2.out" }, 4.3);
       tl.fromTo("#slow-fix", { opacity: 0, y: -26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.7);
       tl.fromTo("#slow-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 5.4);
 """,
@@ -639,11 +639,11 @@ SOUNDS = [
     ("sfx/click", 7.85, 0.36, 0.6), ("sfx/click-soft", 8.3, 0.36, 0.45),
     ("sfx/key-press", 10.05, 0.43, 0.5), ("sfx/key-press", 10.4, 0.43, 0.4), ("sfx/key-press", 10.68, 0.43, 0.45),
     ("opening/modem", 12.2, 2.3, 0.55),
-    ("sfx/typing", 14.45, 1.5, 0.45), ("sfx/click", 16.0, 0.36, 0.5),
+    ("sfx/typing", 14.45, 1.5, 2.6), ("sfx/click", 16.0, 0.36, 0.9),
     ("sfx/notification", 16.75, 2.4, 0.4),
-    ("opening/swarm", 19.6, 17.8, 0.8),
-    ("sfx/whoosh-cinematic", 39.6, 5.5, 0.5),
-    ("sfx/impact-bass-1", 41.2, 2.1, 0.7),
+    ("opening/swarm", 19.6, 17.8, 0.6),
+    ("sfx/whoosh-cinematic", 39.6, 5.5, 0.16),
+    ("sfx/impact-bass-1", 41.2, 2.1, 0.22),
 ]
 TAGS = [(24.2, "left", 280, "suggested for you"), (27.4, "right", 250, "ranked for time on site"), (31.0, "left", 600, "sponsored"), (33.0, "right", 630, "trending")]
 RING = ["x", "facebook", "instagram", "youtube", "tiktok", "linkedin", "reddit"]
@@ -782,8 +782,8 @@ scene(
 )
 
 # ---------------------------------------------------------------- the film: every scene in order, the music under it
-FILM = [("opening", 48), ("link", 8), ("live", 12), ("day", 16), ("forms", 24), ("clusters", 10), ("rules", 12), ("slow", 8), ("end", 6), ("file", 8), ("promises", 10), ("way", 10), ("lockup", 6)]
-MUSIC, MUSIC_FROM, MUSIC_SECONDS = "music_a_new_life.mp3", 42, 99.4
+FILM = [("opening", 48), ("link", 8), ("live", 12), ("day", 12), ("forms", 24), ("clusters", 10), ("rules", 12), ("slow", 8), ("end", 6), ("file", 8), ("promises", 10), ("way", 10), ("lockup", 6)]
+MUSIC, MUSIC_FROM, MUSIC_ENDS = "music_drawing_the_sky.mp3", 42, 190
 hosts, starts, clock = [], {}, 0
 for index, (name, seconds) in enumerate(FILM):
     starts[name] = clock
@@ -795,11 +795,11 @@ for index, (name, seconds) in enumerate(FILM):
     clock += seconds
 # It plays from its start at the turn, steps out for openMoi's own video and audio, and comes back so that its own
 # ending is the film's.
-quiet_from, quiet_to = starts["day"] + 3.2, starts["forms"] + 4.8
-back = round(MUSIC_SECONDS - (clock - quiet_to), 1)
+quiet_from, quiet_to = starts["day"] + 2.9, starts["forms"] + 5.6
+back = round(MUSIC_ENDS - (clock - quiet_to), 1)
 music = (
-    f'      <audio id="music-a" class="clip" data-start="{MUSIC_FROM}" data-duration="{quiet_from - MUSIC_FROM:g}" data-track-index="6" data-volume="0.85" data-fade-in="0.3" data-fade-out="0.9" src="assets/audio/{MUSIC}"></audio>\n'
-    f'      <audio id="music-b" class="clip" data-start="{quiet_to:g}" data-duration="{clock - quiet_to:g}" data-media-start="{back}" data-track-index="6" data-volume="0.85" data-fade-in="0.9" data-fade-out="0.6" src="assets/audio/{MUSIC}"></audio>'
+    f'      <audio id="music-a" class="clip" data-start="{MUSIC_FROM}" data-duration="{quiet_from - MUSIC_FROM:g}" data-media-start="4" data-track-index="6" data-volume="0.75" data-fade-in="0.6" data-fade-out="0.9" src="assets/audio/{MUSIC}"></audio>\n'
+    f'      <audio id="music-b" class="clip" data-start="{quiet_to:g}" data-duration="{clock - quiet_to:g}" data-media-start="{back}" data-track-index="6" data-volume="0.6" data-fade-in="0.9" data-fade-out="0.4" src="assets/audio/{MUSIC}"></audio>'
 )
 (PROJECT / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
