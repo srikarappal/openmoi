@@ -27,7 +27,7 @@ every cut, measurements and transcripts. Nobody has watched it in motion or list
 
 ## Not happy yet with
 
-* **The two clips kept from the first cut** (the forms, 14.5 s, and the text file, 8 s): darker, larger type, a cut
+* **The two clips kept from the first cut** (the forms for 14.5 s and the text file for 8 s): darker, larger type, a cut
   every 2.5 s and taken from the old master, so they clash with everything around them. They should be rebuilt in
   this project at the new pace.
 * **openMoi's own video** is one still card with a voice: true to the product and the dullest eight seconds.
