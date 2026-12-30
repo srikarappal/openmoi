@@ -21,9 +21,9 @@ CROPS = {
     "1964": ("mouse.jpg", 560, 900, 2500, 0.9),
     "1984": ("mac.jpg", 330, 0, 2106, 1.0),
     "1991": ("globe_a.jpg", 453, 162, 1760, 0.95),
-    "1998": ("lens.jpg", 843, 65, 2000, 1.0),
-    "2007": ("iphone.jpg", 0, 800, 1584, 1.0),
-    "2016": ("eye_a.jpg", 762, 0, 2150, 0.95),
+    # The whole glass with its rim, so the picture reads as looking for something and not as a stamp.
+    "1998": ("lens.jpg", 576, 0, 2304, 1.0),
+    "2009": ("iphone.jpg", 0, 800, 1584, 1.0),
 }
 WARM = np.array([1.035, 1.0, 0.94])
 

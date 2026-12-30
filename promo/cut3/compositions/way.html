@@ -18,7 +18,7 @@
   <div id="root" data-composition-id="way" data-width="1920" data-height="1080">
     <div class="paper" id="way-stage">
     <div class="content" id="way-content">
-      <div class="say" id="way-text">The web was meant<br />to be read<br /><em>your way.</em></div>
+      <div class="say" id="way-text">The web was meant<br />to be read<br />your way.</div>
       <div id="way-pic"><img id="way-img" src="assets/img/morning.png" alt="" /></div>
       <div id="way-scrim"></div>
       <div class="say" id="way-tag">See the reality<br /><em>you want to see.</em></div>
@@ -34,10 +34,10 @@
       tl.fromTo("#way-rim", { opacity: 1 }, { opacity: 0, duration: 0.2, ease: "power1.in" }, 0.6000000000000001);
       tl.fromTo("#way-pic", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 0.1);
       tl.fromTo("#way-text", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.3);
-      tl.to("#way-text", { opacity: 0, duration: 0.4, ease: "power1.in" }, 5.3);
-      tl.to("#way-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.5, ease: "power3.inOut" }, 5.5);
-      tl.to("#way-scrim", { opacity: 1, duration: 0.7 }, 6.5);
-      tl.fromTo("#way-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 7.0);
+      tl.to("#way-text", { opacity: 0, duration: 0.4, ease: "power1.in" }, 4.0);
+      tl.to("#way-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.5, ease: "power3.inOut" }, 4.2);
+      tl.to("#way-scrim", { opacity: 1, duration: 0.7 }, 5.1);
+      tl.fromTo("#way-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 5.5);
       window.__timelines["way"] = tl;
     })();
   </script>

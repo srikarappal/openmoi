@@ -12,9 +12,8 @@
     #lockup-ring { stroke-dasharray: 100 120; stroke-dashoffset: 110; }
     #lockup-name { font-size: 190px; line-height: 1; }
     #lockup-sub { position: absolute; left: 0; right: 0; top: 610px; text-align: center; font: italic 400 46px "Fraunces", serif; color: var(--ink); }
-    #lockup-url { position: absolute; left: 0; right: 0; top: 720px; display: flex; justify-content: center; align-items: center; font: 400 30px "JetBrains Mono", monospace; color: var(--muted); }
-    #lockup-caret { width: 3px; height: 36px; margin-left: 8px; background: var(--rust); opacity: 0; }
-    #lockup-sub { opacity: 0; }
+    #lockup-url { position: absolute; left: 0; right: 0; top: 716px; text-align: center; font: 400 38px "JetBrains Mono", monospace; color: var(--ink); }
+    #lockup-sub, #lockup-url { opacity: 0; }
   </style>
   <div id="root" data-composition-id="lockup" data-width="1920" data-height="1080">
     <div class="paper" id="lockup-stage">
@@ -24,7 +23,7 @@
         <div class="say" id="lockup-name" style="clip-path: inset(0 100% 0 0);">openMoi</div>
       </div>
       <div id="lockup-sub">Open source. On your Mac.</div>
-      <div id="lockup-url"><span id="lockup-address" style="clip-path: inset(0 100% 0 0);">github.com/srikarappal/openmoi</span><span id="lockup-caret"></span></div>
+      <div id="lockup-url">github.com/srikarappal/openmoi</div>
     </div>
     </div>
   </div>
@@ -35,11 +34,8 @@
       tl.fromTo("#lockup-body", { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.6, ease: "back.out(1.7)" }, 0.25);
       tl.to("#lockup-ring", { strokeDashoffset: 0, autoRound: false, duration: 0.8, ease: "power2.inOut" }, 0.55);
       tl.to("#lockup-name", { clipPath: "inset(0 0% 0 0)", duration: 0.8, ease: "power3.inOut" }, 0.7);
-      tl.to("#lockup-sub", { opacity: 1, duration: 0.6, ease: "power2.out" }, 1.8);
-      tl.set("#lockup-caret", { opacity: 1 }, 2.3);
-      tl.to("#lockup-address", { clipPath: "inset(0 0% 0 0)", duration: 1.0, ease: "steps(30)" }, 2.4);
-      tl.fromTo("#lockup-caret", { x: -548 }, { x: 0, duration: 1.0, ease: "steps(30)" }, 2.4);
-      tl.to("#lockup-caret", { opacity: 0, duration: 0.01, repeat: 5, repeatDelay: 0.45, yoyo: true }, 3.6);
+      tl.to("#lockup-sub", { opacity: 1, duration: 0.6, ease: "power2.out" }, 1.6);
+      tl.to("#lockup-url", { opacity: 1, duration: 0.6, ease: "power2.out" }, 2.0);
       window.__timelines["lockup"] = tl;
     })();
   </script>

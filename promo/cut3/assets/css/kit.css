@@ -23,5 +23,5 @@
 .maya { background: #b5401b; } .dev { background: #2f5d50; } .lena { background: #3d4f7a; } .tomas { background: #8a6d1f; } .ada { background: #6b3f5e; } .news { background: #232720; }
 
 /* The line you type to openMoi. */
-.cmd { position: absolute; display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 28px; border-radius: 38px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(35, 39, 32, .08); font: 400 30px "JetBrains Mono", monospace; color: var(--ink); white-space: pre; }
-.cmd .caret { width: 3px; height: 38px; background: var(--rust); }
+.cmd { position: absolute; display: flex; align-items: center; gap: 14px; height: 88px; padding: 0 32px; border-radius: 44px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(35, 39, 32, .08); font: 400 36px "JetBrains Mono", monospace; color: var(--ink); white-space: pre; }
+.cmd .caret { width: 3px; height: 44px; background: var(--rust); }

@@ -1,4 +1,4 @@
-"""Writes the second cut's scenes and its root timeline as plain HyperFrames files:
+"""Writes the third cut's scenes and its root timeline as plain HyperFrames files:
 
     python3 tools/make_scenes.py .
 
@@ -52,9 +52,12 @@ def card(card_id: str, person: str, source: str, words: str, x: int, y: int, mor
 # How each scene arrives: through an opening circle (the window of the first act, at a point on screen), pushed up like
 # a page, faded through the paper, or cut. A scene that is pushed away leaves upward in its last moments.
 ENTER = {"link": "soft", "live": "iris 1325 540", "day": "cut", "forms": "push", "clusters": "push", "rules": "push", "slow": "push", "end": "push", "file": "push", "promises": "push", "way": "iris 1400 490", "lockup": "fade", "opening": "cut"}
-SECONDS = {"link": 8, "live": 12, "day": 12, "forms": 31.5, "clusters": 10, "rules": 12, "slow": 8, "end": 6, "file": 12, "promises": 9, "way": 10, "lockup": 6}
-LEAVES_UP = ("day", "forms", "clusters", "rules", "slow", "end", "file")
-OVERLAP = 0.9
+SECONDS = {"link": 6.5, "live": 10.5, "day": 14.3, "forms": 29.8, "clusters": 8.6, "rules": 12.5, "slow": 8, "end": 6.5, "file": 10.5, "promises": 7.2, "way": 8.5, "lockup": 6}
+LEAVES_UP = ("opening", "day", "forms", "clusters", "rules", "slow", "end", "file")
+# A scene stays this long under the one that opens or fades over it, or blends into the one pushed in after it.
+OVERLAP, BLEND = 0.9, 0.4
+# The line you type is set in a fixed width face: this is how far the caret moves a letter.
+CHAR = 21.6
 
 
 def arrival(scene_id: str) -> str:
@@ -68,9 +71,11 @@ def arrival(scene_id: str) -> str:
     if how[0] == "fade":
         lines.append(f'      tl.fromTo("#{scene_id}-stage", {{ opacity: 0 }}, {{ opacity: 1, duration: {OVERLAP}, ease: "power2.inOut" }}, 0);')
     if how[0] == "push":
-        lines.append(f'      tl.fromTo("#{scene_id}-content", {{ y: 80, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }}, 0);')
+        # The scene before is still leaving underneath while this one comes up, so the frame is never empty.
+        lines.append(f'      tl.fromTo("#{scene_id}-stage", {{ opacity: 0 }}, {{ opacity: 1, duration: {BLEND}, ease: "none" }}, 0);')
+        lines.append(f'      tl.fromTo("#{scene_id}-content", {{ y: 80 }}, {{ y: 0, duration: 0.55, ease: "power3.out" }}, 0);')
     if scene_id in LEAVES_UP:
-        lines.append(f'      tl.to("#{scene_id}-content", {{ y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }}, {SECONDS[scene_id] - 0.4:g});')
+        lines.append(f'      tl.to("#{scene_id}-content", {{ y: -80, opacity: 0, duration: {BLEND + 0.05:g}, ease: "power2.in" }}, {SECONDS[scene_id] - 0.05:g});')
     return "\n".join(lines)
 
 
@@ -196,10 +201,10 @@ scene(
 {reading}
         </div>
       </div>
-      <div class="say topline" id="live-line">Everyone you follow. <em>One place.</em> As it happens.</div>
+      <div class="say topline" id="live-line">Everyone you follow. One place. As it happens.</div>
 {row_labels("live")}
 {live_cards}
-{chr(10).join(sound(f"live-s{index + 1}", "pop", 0.55 + index * 0.5, 0.7, 0.16, 8 + index % 2) for index in range(len(LIVE)))}
+{chr(10).join(sound(f"live-s{index + 1}", "pop", 0.55 + index * 0.42, 0.7, 0.16, 8 + index % 2) for index in range(len(LIVE)))}
 """,
     "\n".join(
         [
@@ -208,19 +213,19 @@ scene(
                 line
                 for index, (card_id, _, _) in enumerate(live_moves)
                 for line in (
-                    f'      tl.fromTo("#{card_id}", {{ opacity: 0, y: 34, scale: 0.95 }}, {{ opacity: 1, y: 0, scale: 1, duration: 0.42, ease: "power3.out" }}, {0.5 + index * 0.5:.2f});',
-                    f'      tl.fromTo("#live-r{index + 1}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.12 }}, {0.42 + index * 0.5:.2f});',
-                    f'      tl.to("#live-r{index + 1}", {{ opacity: 0, duration: 0.1 }}, {0.42 + (index + 1) * 0.5 - 0.1:.2f});' if index < 7 else "",
+                    f'      tl.fromTo("#{card_id}", {{ opacity: 0, y: 34, scale: 0.95 }}, {{ opacity: 1, y: 0, scale: 1, duration: 0.42, ease: "power3.out" }}, {0.5 + index * 0.42:.2f});',
+                    f'      tl.fromTo("#live-r{index + 1}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.12 }}, {0.42 + index * 0.42:.2f});',
+                    f'      tl.to("#live-r{index + 1}", {{ opacity: 0, duration: 0.1 }}, {0.42 + (index + 1) * 0.42 - 0.1:.2f});' if index < 7 else "",
                 )
                 if line
             ],
             *[
-                f'      tl.to("#{card_id}", {{ x: {dx}, y: {dy}, duration: 1.05, ease: "power3.inOut" }}, {5.0 + index * 0.04:.2f});'
+                f'      tl.to("#{card_id}", {{ x: {dx}, y: {dy}, duration: 1.05, ease: "power3.inOut" }}, {4.3 + index * 0.04:.2f});'
                 for index, (card_id, dx, dy) in enumerate(live_moves)
             ],
-            '      tl.to(".live-label", { opacity: 1, duration: 0.5, ease: "power2.out", stagger: 0.12 }, 5.7);',
-            '      tl.to("#live-status", { opacity: 0, duration: 0.35, ease: "power1.in" }, 7.2);',
-            '      tl.fromTo("#live-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 7.6);',
+            '      tl.to(".live-label", { opacity: 1, duration: 0.5, ease: "power2.out", stagger: 0.12 }, 5.0);',
+            '      tl.to("#live-status", { opacity: 0, duration: 0.35, ease: "power1.in" }, 6.1);',
+            '      tl.fromTo("#live-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 6.5);',
         ]
     ),
 )
@@ -231,9 +236,9 @@ fold, seen_in_row = [], {"maya": 0, "dev": 0, "lena": 0}
 for index, (person, _, _) in enumerate(LIVE):
     left, top = ROW_X[seen_in_row[person]], ROW_Y[person]
     seen_in_row[person] += 1
-    fold.append(f'      tl.to("#day-c{index + 1}", {{ x: {960 - left - 215}, y: {470 - top - 118}, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }}, {2.7 + index * 0.025:.3f});')
+    fold.append(f'      tl.to("#day-c{index + 1}", {{ x: {960 - left - 215}, y: {470 - top - 118}, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }}, {3.7 + index * 0.025:.3f});')
 for person, top in ROW_Y.items():
-    fold.append(f'      tl.to("#day-{person}", {{ x: 700, y: {470 - top - 88}, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }}, 2.7);')
+    fold.append(f'      tl.to("#day-{person}", {{ x: 700, y: {470 - top - 88}, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }}, 3.7);')
 day_fold = "\n".join(fold)
 COMMAND = "/as my day, as a video"
 sources_row = "".join(site_mark(source) for source in ("x", "linkedin", "instagram", "youtube", "feed"))
@@ -241,46 +246,48 @@ scene(
     "day",
     ROW_STYLE
     + """
-    #day-cmd { left: 560px; top: 940px; width: 800px; z-index: 5; }
+    #day-cmd { left: 560px; top: 962px; width: 800px; z-index: 5; }
     #day-player, #day-under { opacity: 0; }
     .typed { display: inline-block; }
     #day-player { position: absolute; left: 320px; top: 110px; width: 1280px; height: 720px; border-radius: 22px; overflow: hidden; background: #232720; box-shadow: 0 30px 80px rgba(35, 39, 32, .28); }
-    #day-video { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; object-fit: cover; }
+    #day-video, .still { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; object-fit: cover; }
     #day-under { position: absolute; left: 320px; top: 858px; width: 1280px; display: flex; align-items: center; gap: 14px; }
     #day-under .title { font: 600 32px "Inter", sans-serif; }
     #day-under .long { font: 400 28px "Inter", sans-serif; color: var(--muted); }
     #day-made { margin-left: auto; display: flex; align-items: center; gap: 12px; font: 400 28px "Inter", sans-serif; color: var(--muted); }
     #day-made .mark { width: 36px; height: 36px; object-fit: contain; }
 """,
-    f"""      <div class="say topline" id="day-line">Everyone you follow. <em>One place.</em> As it happens.</div>
+    f"""      <div class="say topline" id="day-line">Everyone you follow. One place. As it happens.</div>
 {row_labels("day")}
 {day_cards}
       <div class="cmd" id="day-cmd">{typed("day", COMMAND)}<span class="caret" id="day-caret"></span></div>
       <div id="day-player">
-        <video id="day-video" class="clip" data-start="3.3" data-duration="8.6" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="0.75"></video>
+        <img class="clip still" id="day-first" data-start="0" data-duration="4.45" data-track-index="3" src="assets/img/day/first.jpg" alt="" />
+        <video id="day-video" class="clip" data-start="4.4" data-duration="9.85" data-media-start="7.95" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="1.45"></video>
+        <img class="clip still" id="day-last" data-start="14.2" data-duration="{BLEND + 0.1:g}" data-track-index="3" src="assets/img/day/last.jpg" alt="" />
       </div>
 {sound("day-s1", "typing", 0.8, 1.5, 1.4)}
 {sound("day-s2", "click", 2.5, 0.36, 0.45)}
-      <div id="day-under"><span class="title">Your day</span><span class="long">24 seconds, made by openMoi</span>
+      <div id="day-under"><span class="title">Your day</span><span class="long">23 seconds, made by openMoi</span>
         <div id="day-made">{sources_row}<span>Made from 5 sources</span></div>
       </div>
 """,
     f"""      tl.to("#day-line", {{ opacity: 0, duration: 0.4, ease: "power1.in" }}, 0.2);
       tl.fromTo("#day-cmd", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }}, 0.25);
       tl.to("#day-typed", {{ clipPath: "inset(0 0% 0 0)", duration: 1.5, ease: "steps({len(COMMAND)})" }}, 0.8);
-      tl.fromTo("#day-caret", {{ x: {-18 * len(COMMAND) - 14} }}, {{ x: -14, duration: 1.5, ease: "steps({len(COMMAND)})" }}, 0.8);
+      tl.fromTo("#day-caret", {{ x: {-CHAR * len(COMMAND) - 14:.1f} }}, {{ x: -14, duration: 1.5, ease: "steps({len(COMMAND)})" }}, 0.8);
       tl.fromTo("#day-cmd", {{ borderColor: "#ded9c9" }}, {{ borderColor: "#b5401b", duration: 0.2 }}, 2.5);
 {day_fold}
-      tl.to("#day-cmd", {{ opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }}, 2.9);
-      tl.fromTo("#day-player", {{ opacity: 0, scale: 0.86 }}, {{ opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }}, 3.05);
-      tl.fromTo("#day-under", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }}, 3.6);
+      tl.to("#day-cmd", {{ opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }}, 3.9);
+      tl.fromTo("#day-player", {{ opacity: 0, scale: 0.86 }}, {{ opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }}, 4.05);
+      tl.fromTo("#day-under", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }}, 4.6);
 """,
 )
 
 # ---------------------------------------------------------------- forms: the same day, in every form
 # One stage. The day that was just a video is asked for again and again, and the same posts take each shape.
-FORMS = [("audio", "audio", 0.0), ("paper", "a newspaper", 5.9), ("table", "a table", 9.6), ("cards", "flashcards", 13.0), ("comic", "a comic", 16.7), ("lang", "Spanish", 20.3), ("poster", "a poster", 23.8)]
-ANY_FROM = 27.3
+FORMS = [("audio", "audio", 0.0), ("paper", "a newspaper", 5.4), ("table", "a table", 8.9), ("cards", "flashcards", 12.4), ("comic", "a comic", 15.9), ("lang", "Spanish", 19.4), ("poster", "a poster", 22.9)]
+ANY_FROM = 26.4
 SWAP = 0.4
 bars = "".join(f'<i style="height: {30 + int(150 * abs(((index * 37) % 23) / 23 - 0.5) * 2 * (0.55 + 0.45 * ((index * 13) % 7) / 7))}px"></i>' for index in range(72))
 
@@ -300,7 +307,7 @@ TABLE = [
 ARTS = {
     "audio": f"""        <div id="forms-audio-art" class="art">
           <div class="say title">Your day in brief</div>
-          <div class="sub">35 seconds. Seven posts from five sources, read to you.</div>
+          <div class="sub">26 seconds. Seven posts from five sources, read to you.</div>
           <div class="wave">{bars}</div>
           <div class="wave" id="forms-played" style="clip-path: inset(0 100% 0 0);">{bars}</div>
         </div>""",
@@ -351,32 +358,32 @@ for index, (name, asked, start) in enumerate(FORMS):
     # The line that asks for it is typed just before the day takes that shape.
     forms_script.append(f'      tl.set("#forms-t{index + 1}", {{ opacity: 1 }}, {start + 0.02:g});')
     forms_script.append(f'      tl.to("#forms-t{index + 1}", {{ clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps({len(asked)})" }}, {start + 0.04:g});')
-    forms_script.append(f'      tl.fromTo("#forms-caret", {{ x: 0 }}, {{ x: {18 * len(asked)}, duration: 0.4, ease: "steps({len(asked)})", immediateRender: {"true" if index == 0 else "false"} }}, {start + 0.04:g});')
+    forms_script.append(f'      tl.fromTo("#forms-caret", {{ x: 0 }}, {{ x: {CHAR * len(asked):.1f}, duration: 0.4, ease: "steps({len(asked)})", immediateRender: {"true" if index == 0 else "false"} }}, {start + 0.04:g});')
     if index + 1 < len(FORMS):
         forms_script.append(f'      tl.set("#forms-t{index + 1}", {{ opacity: 0 }}, {FORMS[index + 1][2]:g});')
     forms_body.append(f'      <audio id="forms-k{index + 1}" class="clip" data-start="{start + 0.05:g}" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>')
 typed_spans = "".join(f'<span class="typedrule" id="forms-t{index + 1}" style="clip-path: inset(0 100% 0 0);">{asked}</span>' for index, (_, asked, _) in enumerate(FORMS))
 forms_body += [
-    '      <audio id="forms-audio-clip" class="clip" data-start="1" data-duration="4.6" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.75" src="assets/audio/morning.m4a"></audio>',
+    '      <audio id="forms-audio-clip" class="clip" data-start="0.8" data-duration="4.45" data-hf-media-start-basis="local" data-track-index="5" data-volume="1.45" data-fade-out="0.15" src="assets/audio/morning.m4a"></audio>',
     f'      <div class="cmd" id="forms-cmd"><b>/as&nbsp;</b><div class="slot">{typed_spans}<span class="caret" id="forms-caret"></span></div></div>',
-    f'      <div id="forms-any" class="clip" data-start="{ANY_FROM}" data-duration="{SECONDS["forms"] - ANY_FROM:g}" data-track-index="1">',
+    f'      <div id="forms-any" class="clip" data-start="{ANY_FROM}" data-duration="{SECONDS["forms"] - ANY_FROM + BLEND + 0.1:g}" data-track-index="1">',
     '        <div class="say" id="forms-any-a">Any content. Any form.</div>',
     '        <div class="say" id="forms-any-b"><em>Anything as anything.</em></div>',
     "      </div>",
 ]
 flip_at, spanish_at = FORMS[3][2] + SWAP + 1.5, FORMS[5][2] + SWAP + 1.3
 forms_script += [
-    '      tl.to("#forms-played", { clipPath: "inset(0 38% 0 0)", duration: 4.6, ease: "none" }, 1);',
+    '      tl.to("#forms-played", { clipPath: "inset(0 38% 0 0)", duration: 4.45, ease: "none" }, 0.8);',
     f'      tl.fromTo("#forms-table-art .row", {{ opacity: 0, y: 22 }}, {{ opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: 0.09 }}, {FORMS[2][2] + SWAP + 0.15:g});',
     f'      tl.to("#forms-flip", {{ rotationY: 180, duration: 0.65, ease: "power2.inOut" }}, {flip_at:g});',
     *[f'      tl.fromTo("#forms-p{number}", {{ opacity: 0, scale: 0.7, rotation: {turn} }}, {{ opacity: 1, scale: 1, rotation: {turn}, duration: 0.45, ease: "back.out(1.5)" }}, {FORMS[4][2] + SWAP + 0.1 + (number - 1) * 0.32:g});' for number, turn in ((1, -2), (2, 1.5), (3, -1))],
     f'      tl.to("#forms-en", {{ opacity: 0, y: -46, duration: 0.45, ease: "power2.in" }}, {spanish_at:g});',
-    f'      tl.fromTo("#forms-es", {{ opacity: 0, y: 46 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }}, {spanish_at + 0.3:g});',
-    f'      tl.to("#forms-es-note", {{ opacity: 1, duration: 0.4 }}, {spanish_at + 0.6:g});',
+    f'      tl.fromTo("#forms-es", {{ opacity: 0, y: 46 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }}, {spanish_at + 0.45:g});',
+    f'      tl.to("#forms-es-note", {{ opacity: 1, duration: 0.4 }}, {spanish_at + 0.8:g});',
     *[f'      tl.fromTo("#forms-po{number}", {{ y: 900, rotation: {turn * 0.4} }}, {{ y: 0, rotation: {turn}, duration: 0.8, ease: "expo.out" }}, {FORMS[6][2] + SWAP + 0.02 + (number - 1) * 0.09:g});' for number, turn in ((1, -9), (2, 6), (3, -2))],
     f'      tl.to("#forms-cmd, #forms-of", {{ opacity: 0, duration: 0.3, ease: "power1.in" }}, {ANY_FROM - 0.3:g});',
     f'      tl.fromTo("#forms-any-a", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, {ANY_FROM + 0.2:g});',
-    f'      tl.fromTo("#forms-any-b", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, {ANY_FROM + 1.5:g});',
+    f'      tl.fromTo("#forms-any-b", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }}, {ANY_FROM + 1.2:g});',
 ]
 scene(
     "forms",
@@ -388,9 +395,9 @@ scene(
     .form { position: absolute; inset: 0; }
     #forms-cmd { left: 560px; top: 958px; width: 800px; z-index: 5; }
     #forms-cmd b { color: var(--rust); font-weight: 500; }
-    #forms-cmd .slot { position: relative; height: 40px; flex: 1; }
-    .typedrule { position: absolute; left: 0; top: 0; line-height: 40px; opacity: 0; }
-    #forms-cmd .caret { position: absolute; left: 0; top: 1px; }
+    #forms-cmd .slot { position: relative; height: 48px; flex: 1; }
+    .typedrule { position: absolute; left: 0; top: 0; line-height: 48px; opacity: 0; }
+    #forms-cmd .caret { position: absolute; left: 0; top: 2px; }
     #forms-audio-art { position: absolute; left: 260px; top: 300px; width: 1400px; height: 430px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(35, 39, 32, .1); padding: 48px 56px; }
     #forms-audio-art .title { font-size: 58px; }
     #forms-audio-art .sub { margin-top: 10px; }
@@ -491,13 +498,13 @@ scene(
     "clusters",
     """
     .topline { position: absolute; left: 150px; top: 54px; font-size: 60px; }
-    .pilelabel { position: absolute; top: 700px; width: 436px; }
+    .pilelabel { position: absolute; top: 606px; width: 436px; }
     .pilename { font: 500 44px/1.15 "Fraunces", serif; letter-spacing: -0.02em; }
     .pilemeta { margin-top: 6px; font: 400 28px/1.3 "Inter", sans-serif; color: var(--muted); }
     #clusters-line-a, #clusters-line-b, .pilelabel { opacity: 0; }
 """,
     f"""      <div class="say topline" id="clusters-line-a">Sorted by what it is about.</div>
-      <div class="say topline" id="clusters-line-b">Or by <em>who said it.</em></div>
+      <div class="say topline" id="clusters-line-b">Or by who said it.</div>
 {topic_labels}
 {person_labels}
 {chr(10).join(cluster_cards)}
@@ -505,79 +512,86 @@ scene(
     "\n".join(
         [
             '      tl.fromTo(".card", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power2.out", stagger: 0.04 }, 0.05);',
-            '      tl.to("#clusters-line-a", { opacity: 1, duration: 0.5, ease: "power2.out" }, 1.0);',
+            '      tl.to("#clusters-line-a", { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.5);',
             *[
-                f'      tl.to("#clusters-{card_id}", {{ x: {dx}, y: {dy}, rotation: {turn}, zIndex: {depth + 1}, duration: 1.1, ease: "power3.inOut" }}, {1.5 + index * 0.03:.2f});'
+                f'      tl.to("#clusters-{card_id}", {{ x: {dx}, y: {dy}, rotation: {turn}, zIndex: {depth + 1}, duration: 1.1, ease: "power3.inOut" }}, {1.1 + index * 0.03:.2f});'
                 for index, (card_id, dx, dy, turn, depth) in enumerate(to_topic)
             ],
-            '      tl.to(".pilelabel.topic", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 2.5);',
-            '      tl.to(".pilelabel.topic, #clusters-line-a", { opacity: 0, duration: 0.3, ease: "power1.in" }, 5.5);',
-            '      tl.to("#clusters-line-b", { opacity: 1, duration: 0.5, ease: "power2.out" }, 5.9);',
+            '      tl.to(".pilelabel.topic", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 2.0);',
+            '      tl.to(".pilelabel.topic, #clusters-line-a", { opacity: 0, duration: 0.3, ease: "power1.in" }, 4.7);',
+            '      tl.to("#clusters-line-b", { opacity: 1, duration: 0.5, ease: "power2.out" }, 5.1);',
             *[
-                f'      tl.to("#clusters-{card_id}", {{ x: {dx}, y: {dy}, rotation: {turn}, zIndex: {depth + 1}, duration: 1.1, ease: "power3.inOut" }}, {5.8 + index * 0.03:.2f});'
+                f'      tl.to("#clusters-{card_id}", {{ x: {dx}, y: {dy}, rotation: {turn}, zIndex: {depth + 1}, duration: 1.1, ease: "power3.inOut" }}, {5.0 + index * 0.03:.2f});'
                 for index, (card_id, dx, dy, turn, depth) in enumerate(to_person)
             ],
-            '      tl.to(".pilelabel.person", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 6.9);',
+            '      tl.to(".pilelabel.person", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 6.0);',
         ]
     ),
 )
 
 # ---------------------------------------------------------------- rules: say what you do not want, on every source at once
-GRID_X, GRID_Y = [75, 520, 965, 1410], [200, 500]
+GRID_X, GRID_Y, KEPT_X = [75, 520, 965, 1410], [200, 500], [300, 745, 1190]
+SAID = ["No extreme politics.", "No violence.", "Nothing bleak tonight.", "No unboxing."]
+# (card, who, where, words, the rule that takes it out or None). The first rule strikes posts on two sites at once.
 RULES = [
-    ("r1", "ada", "x", "They are LYING to you about the election. Wake up.", "No extreme politics."),
-    ("r2", "dev", "x", "The new chip does in 9 watts what took 40 last year.", ""),
-    ("r3", "news", "youtube", "Street fight caught on camera. Graphic.", "No violence."),
-    ("r4", "maya", "linkedin", "First week at the tide lab. I love it here.", ""),
-    ("r5", "tomas", "reddit", "Nothing matters and it never will.", "Nothing bleak tonight."),
-    ("r6", "lena", "facebook", "Marathon training, week 9. Twenty miles.", ""),
-    ("r7", "tomas", "tiktok", "Unboxing the phone everyone is fighting about.", "No unboxing."),
-    ("r8", "ada", "instagram", "Tide pools at dawn, six photographs.", ""),
+    ("r1", "ada", "x", "They are lying to you about the election.", 0),
+    ("r2", "dev", "x", "The new chip does in 9 watts what took 40 last year.", None),
+    ("r3", "news", "youtube", "Street fight caught on camera.", 1),
+    ("r4", "maya", "linkedin", "First week at the tide lab. I love it here.", None),
+    ("r5", "tomas", "reddit", "Nothing matters and it never will.", 2),
+    ("r6", "lena", "facebook", "Marathon training, week 9. Twenty miles.", None),
+    ("r7", "tomas", "tiktok", "Unboxing the phone everyone is fighting about.", 3),
+    ("r8", "news", "facebook", "The other side wants to ruin this country. Share now.", 0),
 ]
+RULE_EVERY, RULES_DONE = 2.3, 9.9
 rule_cards = "\n".join(
     card(f"rules-{card_id}", person, source, words, GRID_X[index % 4], GRID_Y[index // 4], " height: 250px;").replace(
         '        <div class="words">', '        <div class="pen"></div>\n        <div class="words">'
     )
     for index, (card_id, person, source, words, _) in enumerate(RULES)
 )
-said = [(card_id, rule) for card_id, _, _, _, rule in RULES if rule]
 rule_script = ['      tl.fromTo(".card", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.03 }, 0.05);', '      tl.fromTo("#rules-cmd", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.2);']
-for index, (card_id, rule) in enumerate(said):
-    at = 0.7 + index * 2.5
+for index, rule in enumerate(SAID):
+    at = 0.7 + index * RULE_EVERY
+    struck = ", ".join(f"#rules-{card_id}" for card_id, _, _, _, by in RULES if by == index)
+    inside = ", ".join(f"#rules-{card_id} .who, #rules-{card_id} .words" for card_id, _, _, _, by in RULES if by == index)
+    pens = ", ".join(f"#rules-{card_id} .pen" for card_id, _, _, _, by in RULES if by == index)
     rule_script += [
         f'      tl.set("#rules-t{index + 1}", {{ opacity: 1 }}, {at:.2f});',
         f'      tl.to("#rules-t{index + 1}", {{ clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps({len(rule)})" }}, {at:.2f});',
-        f'      tl.fromTo("#rules-caret", {{ x: 0 }}, {{ x: {18 * len(rule)}, duration: 0.9, ease: "steps({len(rule)})", immediateRender: {"true" if index == 0 else "false"} }}, {at:.2f});',
-        f'      tl.to("#rules-{card_id} .pen", {{ scaleX: 1, duration: 0.32, ease: "power2.inOut" }}, {at + 1.1:.2f});',
-        f'      tl.to("#rules-{card_id} .who, #rules-{card_id} .words", {{ opacity: 0.28, duration: 0.4, ease: "power1.out" }}, {at + 1.2:.2f});',
-        f'      tl.to("#rules-{card_id}", {{ backgroundColor: "#f3eee2", duration: 0.4 }}, {at + 1.2:.2f});',
+        f'      tl.fromTo("#rules-caret", {{ x: 0 }}, {{ x: {CHAR * len(rule):.1f}, duration: 0.9, ease: "steps({len(rule)})", immediateRender: {"true" if index == 0 else "false"} }}, {at:.2f});',
+        f'      tl.to("{pens}", {{ scaleX: 1, duration: 0.32, ease: "power2.inOut" }}, {at + 1.1:.2f});',
+        f'      tl.to("{inside}", {{ opacity: 0.28, duration: 0.4, ease: "power1.out" }}, {at + 1.2:.2f});',
+        f'      tl.to("{struck}", {{ backgroundColor: "#f3eee2", duration: 0.4 }}, {at + 1.2:.2f});',
         f'      tl.to("#rules-l{index + 1}", {{ opacity: 1, duration: 0.35, ease: "power2.out" }}, {at + 1.15:.2f});',
-        f'      tl.to("#rules-t{index + 1}", {{ opacity: 0, duration: 0.2 }}, {at + 2.1:.2f});',
-        f'      tl.set("#rules-caret", {{ x: 0 }}, {at + 2.3:.2f});',
+        f'      tl.to("#rules-t{index + 1}", {{ opacity: 0, duration: 0.2 }}, {at + 1.9:.2f});',
+        f'      tl.set("#rules-caret", {{ x: 0 }}, {at + 2.1:.2f});',
     ]
-kept_cards = [(card_id, index) for index, (card_id, _, _, _, rule) in enumerate(RULES) if not rule]
-rule_script += ['      tl.to("#rules-cmd", { opacity: 0, y: 30, duration: 0.3, ease: "power1.in" }, 10.6);']
-rule_script += [f'      tl.to("#rules-{card_id}", {{ opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }}, 10.6);' for card_id, _ in said]
+gone = ", ".join(f"#rules-{card_id}" for card_id, _, _, _, by in RULES if by is not None)
+kept_cards = [(card_id, index) for index, (card_id, _, _, _, by) in enumerate(RULES) if by is None]
+rule_script += [f'      tl.to("#rules-cmd", {{ opacity: 0, y: 30, duration: 0.3, ease: "power1.in" }}, {RULES_DONE});', f'      tl.to("{gone}", {{ opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }}, {RULES_DONE});']
+# What is left is the three people you follow, in one row.
 rule_script += [
-    f'      tl.to("#rules-{card_id}", {{ x: {GRID_X[slot] - GRID_X[index % 4]}, y: {350 - GRID_Y[index // 4]}, duration: 0.8, ease: "power3.inOut" }}, 10.8);'
+    f'      tl.to("#rules-{card_id}", {{ x: {KEPT_X[slot] - GRID_X[index % 4]}, y: {350 - GRID_Y[index // 4]}, duration: 0.8, ease: "power3.inOut" }}, {RULES_DONE + 0.2:g});'
     for slot, (card_id, index) in enumerate(kept_cards)
 ]
+rule_sounds = "\n".join(sound(f"rules-s{index * 2 + 1}", "typing", 0.7 + index * RULE_EVERY, 0.9, 1.4) + "\n" + sound(f"rules-s{index * 2 + 2}", "click", 1.8 + index * RULE_EVERY, 0.36, 0.4) for index in range(len(SAID)))
 scene(
     "rules",
     """
     .card .pen { position: absolute; left: 22px; right: 22px; top: 150px; height: 5px; border-radius: 3px; background: var(--rust); transform-origin: left center; }
     #rules-file { position: absolute; left: 75px; top: 70px; display: flex; align-items: baseline; gap: 34px; font: 400 28px "JetBrains Mono", monospace; }
     #rules-file .name { color: var(--rust); font-weight: 600; }
-    #rules-cmd { left: 510px; top: 900px; width: 900px; }
-    #rules-cmd .slot { position: relative; height: 40px; flex: 1; }
-    .typedrule { position: absolute; left: 0; top: 0; line-height: 40px; opacity: 0; }
+    #rules-cmd { left: 510px; top: 890px; width: 900px; }
+    #rules-cmd .slot { position: relative; height: 48px; flex: 1; }
+    .typedrule { position: absolute; left: 0; top: 0; line-height: 48px; opacity: 0; }
     .ruleline { opacity: 0; }
-    #rules-cmd .caret { position: absolute; left: 0; top: 1px; }
+    #rules-cmd .caret { position: absolute; left: 0; top: 2px; }
 """,
-    f"""      <div id="rules-file"><span class="name">feed.md</span>{"".join(f'<span class="ruleline" id="rules-l{index + 1}">* {rule}</span>' for index, (_, rule) in enumerate(said))}</div>
+    f"""      <div id="rules-file"><span class="name">feed.md</span>{"".join(f'<span class="ruleline" id="rules-l{index + 1}">* {rule}</span>' for index, rule in enumerate(SAID))}</div>
 {rule_cards}
-{chr(10).join(sound(f"rules-s{index * 2 + 1}", "typing", 0.7 + index * 2.5, 0.9, 1.4) + chr(10) + sound(f"rules-s{index * 2 + 2}", "click", 1.8 + index * 2.5, 0.36, 0.4) for index in range(len(said)))}
-      <div class="cmd" id="rules-cmd"><div class="slot">{"".join(f'<span class="typedrule" id="rules-t{index + 1}" style="clip-path: inset(0 100% 0 0);">{rule}</span>' for index, (_, rule) in enumerate(said))}<span class="caret" id="rules-caret"></span></div></div>
+{rule_sounds}
+      <div class="cmd" id="rules-cmd"><div class="slot">{"".join(f'<span class="typedrule" id="rules-t{index + 1}" style="clip-path: inset(0 100% 0 0);">{rule}</span>' for index, rule in enumerate(SAID))}<span class="caret" id="rules-caret"></span></div></div>
 """,
     '      gsap.set("#rules .pen", { scaleX: 0 });\n' + "\n".join(rule_script),
 )
@@ -586,7 +600,7 @@ scene(
 scene(
     "slow",
     """
-    .topline { position: absolute; left: 150px; top: 84px; font-size: 62px; }
+    .topline { position: absolute; left: 150px; top: 84px; font-size: 60px; }
     #slow-card { left: 300px; top: 330px; width: 760px; padding: 30px 34px 34px; }
     #slow-card .words { font-size: 40px; line-height: 1.24; }
     #slow-tag { font: 700 24px "Inter", sans-serif; letter-spacing: .08em; color: var(--rust); margin-bottom: 10px; }
@@ -599,7 +613,7 @@ scene(
     #slow-line, #slow-fix, #slow-now { opacity: 0; }
     #slow-held { position: absolute; left: 0; right: 0; top: 214px; text-align: center; font: 400 28px "Inter", sans-serif; color: var(--muted); }
 """,
-    f"""      <div class="say topline" id="slow-line">Yesterday's news, <em>with today's corrections.</em></div>
+    f"""      <div class="say topline" id="slow-line">Slow truth: yesterday's news, with today's corrections.</div>
       <div class="card" id="slow-card">
         <div id="slow-tag">BREAKING</div>
         <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div>{site_mark("x")}</div>
@@ -611,14 +625,14 @@ scene(
         <div id="slow-hours">24 h</div><div id="slow-now">today</div><div id="slow-held">held for a day</div>
       </div>
 """,
-    """      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
-      tl.fromTo("#slow-dial", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 0.4);
-      tl.to("#slow-ring", { strokeDashoffset: 0, autoRound: false, duration: 3.1, ease: "none" }, 1.0);
-      tl.to("#slow-hours, #slow-held", { opacity: 0, duration: 0.2 }, 4.1);
-      tl.to("#slow-now", { opacity: 1, duration: 0.3 }, 4.25);
-      tl.to("#slow-card", { y: -10, duration: 0.45, ease: "power2.out" }, 4.3);
-      tl.fromTo("#slow-fix", { opacity: 0, y: -26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.7);
-      tl.fromTo("#slow-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 5.4);
+    """      tl.fromTo("#slow-line", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.3);
+      tl.fromTo("#slow-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.8);
+      tl.fromTo("#slow-dial", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 1.1);
+      tl.to("#slow-ring", { strokeDashoffset: 0, autoRound: false, duration: 2.7, ease: "none" }, 1.6);
+      tl.to("#slow-hours, #slow-held", { opacity: 0, duration: 0.2 }, 4.3);
+      tl.to("#slow-now", { opacity: 1, duration: 0.3 }, 4.45);
+      tl.to("#slow-card", { y: -10, duration: 0.45, ease: "power2.out" }, 4.5);
+      tl.fromTo("#slow-fix", { opacity: 0, y: -26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.8);
 """,
 )
 
@@ -631,8 +645,8 @@ scene(
     #end-foot { position: absolute; left: 0; top: 860px; width: 600px; border-top: 2px solid var(--line); padding-top: 26px; font: 400 30px "Inter", sans-serif; color: var(--muted); }
     #end-caught { position: absolute; left: 900px; top: 250px; font-size: 104px; }
     #end-receipt { position: absolute; left: 904px; top: 470px; width: 800px; }
-    #end-receipt .shown { display: flex; align-items: center; gap: 14px; font: 400 34px "Inter", sans-serif; color: var(--muted); }
-    #end-receipt .shown img { width: 34px; height: 34px; }
+    #end-receipt .shown { display: flex; align-items: center; gap: 16px; font: 400 42px "Inter", sans-serif; color: var(--ink); }
+    #end-receipt .shown img { width: 42px; height: 42px; }
     #end-bar { margin-top: 26px; height: 16px; border-radius: 8px; background: var(--line); overflow: hidden; }
     #end-fill { width: 100%; height: 100%; background: var(--rust); transform-origin: left center; }
     #end-passed { margin-top: 26px; font-size: 64px; }
@@ -648,25 +662,24 @@ scene(
       <div id="end-receipt">
         <div class="shown"><img src="assets/logos/x.svg" alt="" /><span>showed you 600 posts today.</span></div>
         <div id="end-bar"><div id="end-fill"></div></div>
-        <div class="say" id="end-passed"><em>12 passed your rules.</em></div>
+        <div class="say" id="end-passed">12 passed your rules.</div>
       </div>
 """,
-    """      tl.fromTo("#end-list", { y: 0 }, { y: -610, duration: 2.3, ease: "power2.inOut" }, 0.2);
-      tl.fromTo("#end-caught", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 2.3);
-      tl.fromTo("#end-receipt", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 3.1);
-      tl.fromTo("#end-fill", { scaleX: 1 }, { scaleX: 0.02, duration: 1.0, ease: "power3.inOut" }, 3.5);
+    """      tl.fromTo("#end-list", { y: 0 }, { y: -610, duration: 2.1, ease: "power2.inOut" }, 0.2);
+      tl.fromTo("#end-caught", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 2.0);
+      tl.fromTo("#end-receipt", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 2.7);
+      tl.fromTo("#end-fill", { scaleX: 1 }, { scaleX: 0.02, duration: 1.0, ease: "power3.inOut" }, 3.1);
 """,
 )
 
 # ---------------------------------------------------------------- file: what you said is a text file, and it is yours
 FILE_ROWS = ["# Feed", "", "## Sources", "* X home timeline", "* LinkedIn feed", "* YouTube: @devp", "* Mail: inbox", "", "## Rules", "* No extreme politics.", "* No violence."]
-FILE_LINES = [("file-l1", "Your algorithm<br />is a text file.", 2.6, 5.0), ("file-l2", "Read it.", 5.2, 6.5), ("file-l3", "Edit it.", 6.7, 8.2), ("file-l4", "Delete it.", 8.4, 9.8), ("file-l5", "<em>It's yours.</em>", 10.0, 99)]
+FILE_LINES = [("file-l1", "Your algorithm<br />is a text file.", 0.6, 3.7), ("file-l2", "Read it.", 3.9, 5.2), ("file-l3", "Edit it.", 5.4, 7.0), ("file-l4", "Delete it.", 7.2, 8.6), ("file-l5", "It's yours.", 8.8, 99)]
 rows = "\n".join(f'          <div class="row{" h" if text.startswith("#") else ""}">{text or "&nbsp;"}</div>' for text in FILE_ROWS)
 scene(
     "file",
     """
-    #file-say { position: absolute; left: 190px; top: 400px; font-size: 132px; }
-    #file-sheet { position: absolute; left: 150px; top: 120px; width: 800px; height: 840px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(35, 39, 32, .12); overflow: hidden; opacity: 0; }
+    #file-sheet { position: absolute; left: 150px; top: 120px; width: 800px; height: 840px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(35, 39, 32, .12); overflow: hidden; }
     #file-sheet .bar { padding: 18px 34px; border-bottom: 1px solid var(--line); font: 400 24px "JetBrains Mono", monospace; color: var(--muted); }
     #file-rows { padding: 22px 34px; font: 400 30px/52px "JetBrains Mono", monospace; }
     #file-rows .row { height: 52px; white-space: pre; }
@@ -675,8 +688,7 @@ scene(
     #file-caret { display: inline-block; width: 3px; height: 34px; margin-bottom: -6px; background: var(--rust); opacity: 0; }
     .fline { position: absolute; left: 1050px; top: 420px; font-size: 92px; opacity: 0; }
 """,
-    f"""      <div class="say" id="file-say"><em>You just say it.</em></div>
-      <div id="file-sheet">
+    f"""      <div id="file-sheet">
         <div class="bar">views / feed.md</div>
         <div id="file-rows">
 {rows}
@@ -685,15 +697,12 @@ scene(
         </div>
       </div>
 {chr(10).join(f'      <div class="say fline" id="{line_id}">{words}</div>' for line_id, words, _, _ in FILE_LINES)}
-      <audio id="file-k1" class="clip" data-start="7.25" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
-      <audio id="file-k2" class="clip" data-start="9.0" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
+{sound("file-k1", "key-press", 5.95, 0.43, 0.35)}
+{sound("file-k2", "key-press", 7.85, 0.43, 0.35)}
 """,
     "\n".join(
         [
-            '      tl.fromTo("#file-say", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.25);',
-            '      tl.to("#file-say", { opacity: 0, x: -40, duration: 0.35, ease: "power1.in" }, 2.1);',
-            '      tl.fromTo("#file-sheet", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 2.3);',
-            '      tl.fromTo("#file-rows .row", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.045 }, 2.5);',
+            '      tl.fromTo("#file-rows .row", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.04 }, 0.3);',
             *[
                 line
                 for line_id, _, shows, hides in FILE_LINES
@@ -704,14 +713,14 @@ scene(
                 if line
             ],
             # Edit it: " tonight" is picked and taken out; the full stop closes up.
-            '      tl.to("#file-caret", { opacity: 1, duration: 0.1 }, 6.8);',
-            '      tl.to("#file-cut", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 6.9);',
-            '      tl.to("#file-cut", { opacity: 0, duration: 0.12 }, 7.3);',
-            '      tl.to("#file-dot", { x: -144, duration: 0.14, ease: "power2.out" }, 7.32);',
-            '      tl.to("#file-caret", { opacity: 0, duration: 0.1 }, 8.1);',
+            '      tl.to("#file-caret", { opacity: 1, duration: 0.1 }, 5.5);',
+            '      tl.to("#file-cut", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 5.6);',
+            '      tl.to("#file-cut", { opacity: 0, duration: 0.12 }, 6.0);',
+            '      tl.to("#file-dot", { x: -144, duration: 0.14, ease: "power2.out" }, 6.02);',
+            '      tl.to("#file-caret", { opacity: 0, duration: 0.1 }, 6.8);',
             # Delete it: a whole rule is picked, then gone.
-            '      tl.to("#file-gone", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 8.6);',
-            '      tl.to("#file-gone", { opacity: 0, duration: 0.2 }, 9.05);',
+            '      tl.to("#file-gone", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 7.4);',
+            '      tl.to("#file-gone", { opacity: 0, duration: 0.2 }, 7.9);',
         ]
     ),
 )
@@ -726,9 +735,7 @@ scene(
 """,
     "\n".join(f'      <div class="say promise" style="top: {250 + index * 180}px;"><span id="promises-p{index + 1}">{text}</span></div>' for index, text in enumerate(PROMISES)) + "\n",
     "\n".join(
-        [f'      tl.fromTo("#promises-p{index + 1}", {{ y: 160 }}, {{ y: 0, duration: 0.7, ease: "power4.out" }}, {0.3 + index * 2.6:.1f});' for index in range(3)]
-        + [f'      tl.to("#promises-p{index + 1}", {{ opacity: 0.3, duration: 0.5 }}, {0.3 + (index + 1) * 2.6:.1f});' for index in range(2)]
-        + ['      tl.to("#promises-p1, #promises-p2", { opacity: 1, duration: 0.6 }, 7.6);']
+        [f'      tl.fromTo("#promises-p{index + 1}", {{ y: 160 }}, {{ y: 0, duration: 0.7, ease: "power4.out" }}, {0.3 + index * 2.0:.1f});' for index in range(3)]
     ),
 )
 
@@ -744,17 +751,17 @@ scene(
     #way-tag em { color: #ff9a72; }
     #way-scrim, #way-tag { opacity: 0; }
 """,
-    """      <div class="say" id="way-text">The web was meant<br />to be read<br /><em>your way.</em></div>
+    """      <div class="say" id="way-text">The web was meant<br />to be read<br />your way.</div>
       <div id="way-pic"><img id="way-img" src="assets/img/morning.png" alt="" /></div>
       <div id="way-scrim"></div>
       <div class="say" id="way-tag">See the reality<br /><em>you want to see.</em></div>
 """,
     """      tl.fromTo("#way-pic", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 0.1);
       tl.fromTo("#way-text", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.3);
-      tl.to("#way-text", { opacity: 0, duration: 0.4, ease: "power1.in" }, 5.3);
-      tl.to("#way-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.5, ease: "power3.inOut" }, 5.5);
-      tl.to("#way-scrim", { opacity: 1, duration: 0.7 }, 6.5);
-      tl.fromTo("#way-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 7.0);
+      tl.to("#way-text", { opacity: 0, duration: 0.4, ease: "power1.in" }, 4.0);
+      tl.to("#way-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.5, ease: "power3.inOut" }, 4.2);
+      tl.to("#way-scrim", { opacity: 1, duration: 0.7 }, 5.1);
+      tl.fromTo("#way-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 5.5);
 """,
 )
 
@@ -768,99 +775,109 @@ scene(
     #lockup-ring { stroke-dasharray: 100 120; stroke-dashoffset: 110; }
     #lockup-name { font-size: 190px; line-height: 1; }
     #lockup-sub { position: absolute; left: 0; right: 0; top: 610px; text-align: center; font: italic 400 46px "Fraunces", serif; color: var(--ink); }
-    #lockup-url { position: absolute; left: 0; right: 0; top: 720px; display: flex; justify-content: center; align-items: center; font: 400 30px "JetBrains Mono", monospace; color: var(--muted); }
-    #lockup-caret { width: 3px; height: 36px; margin-left: 8px; background: var(--rust); opacity: 0; }
-    #lockup-sub { opacity: 0; }
+    #lockup-url { position: absolute; left: 0; right: 0; top: 716px; text-align: center; font: 400 38px "JetBrains Mono", monospace; color: var(--ink); }
+    #lockup-sub, #lockup-url { opacity: 0; }
 """,
     f"""      <div id="lockup-row">
         <svg id="lockup-mark" viewBox="-2 -2 44 44"><circle id="lockup-body" cx="20" cy="20" r="12" fill="#b5401b" /><ellipse id="lockup-ring" cx="20" cy="20" rx="20" ry="7" transform="rotate(-33 20 20)" fill="none" stroke="#b5401b" stroke-width="1.8" pathLength="100" /></svg>
         <div class="say" id="lockup-name" style="clip-path: inset(0 100% 0 0);">openMoi</div>
       </div>
       <div id="lockup-sub">Open source. On your Mac.</div>
-      <div id="lockup-url"><span id="lockup-address" style="clip-path: inset(0 100% 0 0);">{ADDRESS}</span><span id="lockup-caret"></span></div>
+      <div id="lockup-url">{ADDRESS}</div>
 """,
     f"""      tl.fromTo("#lockup-body", {{ scale: 0, transformOrigin: "50% 50%" }}, {{ scale: 1, duration: 0.6, ease: "back.out(1.7)" }}, 0.25);
       tl.to("#lockup-ring", {{ strokeDashoffset: 0, autoRound: false, duration: 0.8, ease: "power2.inOut" }}, 0.55);
       tl.to("#lockup-name", {{ clipPath: "inset(0 0% 0 0)", duration: 0.8, ease: "power3.inOut" }}, 0.7);
-      tl.to("#lockup-sub", {{ opacity: 1, duration: 0.6, ease: "power2.out" }}, 1.8);
-      tl.set("#lockup-caret", {{ opacity: 1 }}, 2.3);
-      tl.to("#lockup-address", {{ clipPath: "inset(0 0% 0 0)", duration: 1.0, ease: "steps({len(ADDRESS)})" }}, 2.4);
-      tl.fromTo("#lockup-caret", {{ x: {-18 * len(ADDRESS) - 8} }}, {{ x: 0, duration: 1.0, ease: "steps({len(ADDRESS)})" }}, 2.4);
-      tl.to("#lockup-caret", {{ opacity: 0, duration: 0.01, repeat: 5, repeatDelay: 0.45, yoyo: true }}, 3.6);
+      tl.to("#lockup-sub", {{ opacity: 1, duration: 0.6, ease: "power2.out" }}, 1.6);
+      tl.to("#lockup-url", {{ opacity: 1, duration: 0.6, ease: "power2.out" }}, 2.0);
 """,
 )
 # ---------------------------------------------------------------- opening: who chose what you saw
-# One round thing a beat, its year and then one line on a shallow curve. What is heard belongs to what is seen:
-# each beat has the sound of its own thing and, where one exists, a real voice of its own time that starts and
-# ends inside the beat. The argument is the lines: you chose, then it chose for you.
+# One round thing a beat, on black, with its year. Only one thing is said at a time: a beat carries either a real
+# voice of its own time (then nothing new is read) or one written line (then nobody speaks), and what is heard
+# belongs to what is seen. The lines carry the argument: you asked, then it chose for you, and now we choose.
 CX, CY, DISC = 960, 450, 680
 NIGHT, TAUPE, STONE = "#050505", "#2b2724", "#cfc9bd"
+PAPER, RUST = "#fcf8ef", "#b5401b"
 YEAR_SHOWS = 0.8
-# (year, ground, line, seconds, sounds [(file, offset, seconds, volume)], voice (file, offset, seconds) or None)
-BEATS = [
-    ("1958", NIGHT, "It showed what you asked.", 2.6, [("sfx/ping", 0.0, 1.3, 0.5), ("sfx/ping", 0.9, 1.3, 0.22)], None),
-    ("1964", TAUPE, "You pointed.", 2.4, [("sfx/click", 0.1, 0.36, 0.6), ("sfx/click-soft", 0.55, 0.36, 0.45)], None),
-    ("1984", STONE, "You opened windows.", 2.6, [("sfx/key-press", 0.1, 0.43, 0.5), ("sfx/key-press", 0.42, 0.43, 0.4), ("sfx/key-press", 0.7, 0.43, 0.45)], None),
-    ("1991", NIGHT, "You went anywhere.", 2.8, [("opening/modem", 0.0, 2.3, 0.55)], None),
-    ("1998", TAUPE, "You searched.", 2.6, [("sfx/typing", 0.05, 1.5, 2.6), ("sfx/click", 1.6, 0.36, 0.9)], None),
-    # The sentence runs over the cut: "a distraction, a diversion," on the phone, "a form of entertainment" on the eye.
-    ("2007", NIGHT, "Then it came with you.", 4.95, [("sfx/notification", 0.0, 2.4, 0.3)], ("obama_distraction", 0.2, 6.8)),
-    ("2016", NIGHT, "Then it chose for you.", 4.8, [], ("harris_brainstem", 2.35, 2.2)),
-]
 NATURE = 5.6
-FEED_SECONDS, SILENCE_SECONDS, TURN_SECONDS = 10.8, 2.6, 9.6
-RING = ["x", "facebook", "instagram", "youtube", "tiktok", "linkedin", "reddit"]
+# (year, ground, seconds, its sound (file, seconds, volume), its voice (file, starts, seconds, volume) or None, its line
+# or ""). The voices were measured in the rendered film and are set to sit level with each other.
+BEATS = [
+    ("1958", NIGHT, 5.8, ("opening/era_1958", 1.4, 1), ("sage_display", 0.4, 5.3, 0.72), ""),
+    ("1964", TAUPE, 1.3, ("opening/era_1964", 1.3, 1), None, ""),
+    ("1984", NIGHT, 1.3, ("opening/era_1984", 1.3, 1), None, ""),
+    ("1991", TAUPE, 4.6, ("opening/era_1991", 1.1, 1), ("clinton_cat", 0.7, 3.9, 0.85), ""),
+    ("1998", STONE, 3.6, ("opening/era_1998", 2.2, 1), None, "You asked. It answered."),
+    # The sentence runs over the cut: "a distraction, a diversion," on the phone, "a form of entertainment" on the feed.
+    ("2009", NIGHT, 4.9, ("sfx/notification", 2.4, 0.25), ("obama_distraction", 0.1, 6.5, 1.15), ""),
+]
+# The feed, counted from its first frame: the line, the two voices, the silence, then the turn.
+FEED_LINE, SLOT, SCROLLING, FEED_SECONDS, SILENCE_SECONDS, TURN_SECONDS = 1.6, 5.2, 8.3, 12.5, 3.2, 11.8
+DROPS = [1.8, 3.6, 5.6, 7.4, 8.9, 10.1, 11.0, 11.7]
+INSERTED = ["Suggested for you", "Sponsored", "Trending", "Sponsored", "Suggested for you", "Promoted", "Sponsored", "Trending"]
+FRIENDS = [("maya", "First week at the tide lab."), ("dev", "Nine watts where forty stood."), ("lena", "Twenty miles and still smiling.")]
+TAGS = [(3.8, "left", 330, "ranked for time on site"), (7.6, "right", 520, "ads in between")]
+PITCH, HEAD, FIRST_POST = 208, 90, 160
+# The mark the disc becomes: its body is the disc itself, grown small.
+MARK, NAME_SIZE, NAME_WIDE = 140, 160, 510
+MARK_LEFT = (1920 - MARK - 28 - NAME_WIDE) // 2
+MARK_X, BODY = MARK_LEFT + MARK // 2, 24 * MARK / 44
 
 clock, beat_starts = NATURE, []
 for beat in BEATS:
     beat_starts.append(round(clock, 2))
-    clock += beat[3]
+    clock += beat[2]
 FEED_FROM = round(clock, 2)
-SWARM_FROM = beat_starts[-1]
 SILENCE_FROM = round(FEED_FROM + FEED_SECONDS, 2)
 TURN = round(SILENCE_FROM + SILENCE_SECONDS, 2)
-OPENING_SECONDS = math.ceil(TURN + TURN_SECONDS)
+SECONDS["opening"] = round(TURN + TURN_SECONDS, 2)
 # (start, seconds, words, how it is set: over a picture, on a pale ground, or plain)
 ARCS = [
-    (0.5, 2.2, "Nobody ranked the mountains.", "over"),
-    (3.2, 2.0, "Nobody sorted the flowers.", "over"),
-    *[(start + YEAR_SHOWS, beat[3] - YEAR_SHOWS, beat[2], "ink" if beat[1] == STONE else "") for start, beat in zip(beat_starts, BEATS)],
-    (FEED_FROM + 0.4, 3.3, "A few closed platforms decide what you see.", ""),
-    (FEED_FROM + 3.9, 2.6, "In what order.", ""),
-    (FEED_FROM + 6.7, 3.2, "With whose ads in between.", ""),
+    (0.4, 2.3, "Nobody ranked the mountains.", "over"),
+    (3.2, 2.3, "Nobody sorted the flowers.", "over"),
+    *[(start + YEAR_SHOWS, beat[2] - YEAR_SHOWS, beat[5], "ink" if beat[1] == STONE else "") for start, beat in zip(beat_starts, BEATS) if beat[5]],
+    (FEED_FROM + FEED_LINE, 3.4, "Then a few closed platforms chose for you.", ""),
     (SILENCE_FROM + 0.1, SILENCE_SECONDS - 0.1, "You never chose any of it.", ""),
-    (TURN + 0.5, 3.2, "We choose.", ""),
+    (TURN + 0.6, 2.9, "We choose.", ""),
 ]
-SOUNDS = [("opening/birds", 0.0, 6.0, 0.9)]
+# A year stays under its picture for the whole beat, unless a line takes its place.
+YEARS = [(beat[0], start, YEAR_SHOWS if beat[5] else beat[2], beat[1] == STONE) for start, beat in zip(beat_starts, BEATS)] + [("2016", FEED_FROM, FEED_LINE - 0.2, False)]
+SOUNDS = [("opening/birds", 0.0, 5.8, 0.9)]
 VOICES = []
 for start, beat in zip(beat_starts, BEATS):
-    SOUNDS += [(name, round(start + offset, 2), seconds, volume) for name, offset, seconds, volume in beat[4]]
-    if beat[5]:
-        VOICES.append((beat[5][0], round(start + beat[5][1], 2), beat[5][2]))
+    SOUNDS.append((beat[3][0], start, beat[3][1], beat[3][2]))
+    if beat[4]:
+        VOICES.append((beat[4][0], round(start + beat[4][1], 2), beat[4][2], beat[4][3]))
 VOICES += [
-    ("harris_slot", round(FEED_FROM + 0.6, 2), 2.8),
-    ("harris_scrolling", round(FEED_FROM + 6.4, 2), 4.0),
+    ("harris_slot", round(FEED_FROM + SLOT, 2), 2.8, 1),
+    ("harris_scrolling", round(FEED_FROM + SCROLLING, 2), 4.0, 1),
     # The film's own turn: after "You never chose any of it." a president says the word.
-    ("kennedy_moon", round(TURN + 0.3, 2), 3.3),
-    ("kennedy_hard", round(TURN + 3.9, 2), 4.4),
+    ("kennedy_moon", round(TURN + 0.3, 2), 3.3, 1),
+    ("kennedy_hard", round(TURN + 3.7, 2), 4.4, 1),
 ]
-SOUNDS += [("opening/swarm", SWARM_FROM, round(SILENCE_FROM - SWARM_FROM, 2), 0.6), ("sfx/whoosh-cinematic", round(TURN + 3.0, 2), 5.5, 0.12)]
-TAGS = [(1.2, "left", 280, "suggested for you"), (3.6, "right", 250, "ranked for time on site"), (6.4, "left", 600, "sponsored"), (8.0, "right", 630, "trending")]
+# The hiss of old film runs under the archive, from the closing of the disc to the silence: the grain's own sound.
+HISS_FROM = round(NATURE - 0.55, 2)
+SOUNDS.append(("opening/swarm", FEED_FROM, FEED_SECONDS, 0.5))
 
 
-def mini_post(index: int) -> str:
-    """A post of no site in particular: a face, two lines, sometimes a picture, sometimes paid for."""
-    paid = {2: "Sponsored", 5: "Suggested for you", 8: "Sponsored", 11: "Promoted", 14: "Sponsored"}.get(index, "")
+def feed_block(index: int, label: str) -> str:
+    """What the feed puts in by itself: a label nobody asked for, a picture, a line."""
     tint = ["#c9d6df", "#e2c9b0", "#b9cbb5", "#d8c3d6", "#e6d49a"][index % 5]
-    picture = f'<div class="mp-pic" style="background: {tint};"></div>' if index % 3 != 1 else ""
-    label = f'<div class="mp-paid">{paid}</div>' if paid else ""
-    return f'<div class="mp"><div class="mp-who"><i style="background: {tint};"></i><b></b><s></s></div>{label}<div class="mp-line"></div><div class="mp-line short"></div>{picture}<div class="mp-acts"><u></u><u></u><u></u></div></div>'
+    return f'<div class="fp ins" id="opening-in{index + 1}"><div class="fp-label">{label}</div><div class="fp-pic" style="background: {tint};"></div><div class="fp-line"></div></div>'
 
 
+def feed_friend(person: str, words: str) -> str:
+    """A post from someone you follow, as the film's later scenes show them."""
+    name, _, initial = PEOPLE[person]
+    return f'<div class="fp"><div class="fp-who"><div class="face {person}">{initial}</div><div class="fp-name">{name}</div></div><div class="fp-words">{words}</div></div>'
+
+
+column = "".join(feed_block(index, label) for index, label in reversed(list(enumerate(INSERTED)))) + '<div class="fp-head">Following</div>' + "".join(feed_friend(person, words) for person, words in FRIENDS)
 opening_body = [
     '      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 240 676.7 A 1150 1150 0 0 0 1680 676.7" /></defs></svg>',
-    *[f'      <div class="clip ground" id="opening-g{beat[0]}" data-start="{start}" data-duration="{beat[3]}" data-track-index="0" style="background: {beat[1]};"></div>' for start, beat in zip(beat_starts, BEATS) if beat[1] != NIGHT],
-    *[f'      <div class="clip cast" id="opening-cast{beat[0]}" data-start="{start}" data-duration="{beat[3]}" data-track-index="0"></div>' for start, beat in zip(beat_starts, BEATS) if beat[1] == STONE],
+    *[f'      <div class="clip ground" id="opening-g{beat[0]}" data-start="{start}" data-duration="{beat[2]}" data-track-index="0" style="background: {beat[1]};"></div>' for start, beat in zip(beat_starts, BEATS) if beat[1] != NIGHT],
+    *[f'      <div class="clip cast" id="opening-cast{beat[0]}" data-start="{start}" data-duration="{beat[2]}" data-track-index="0"></div>' for start, beat in zip(beat_starts, BEATS) if beat[1] == STONE],
     '      <div id="opening-world">',
     '        <video id="opening-mountain" class="clip" data-start="0" data-duration="2.8" data-track-index="1" src="assets/video/mountain.mp4" muted playsinline></video>',
     '        <video id="opening-flowers" class="clip" data-start="2.8" data-duration="2.8" data-hf-media-start-basis="local" data-track-index="1" src="assets/video/flowers.mp4" muted playsinline></video>',
@@ -872,19 +889,18 @@ opening_script = [
     f'      tl.to("#opening-world", {{ clipPath: "circle({DISC // 2}px at {CX}px {CY}px)", duration: 0.55, ease: "power3.inOut" }}, {NATURE - 0.55});',
 ]
 for index, (start, beat) in enumerate(zip(beat_starts, BEATS)):
-    name, seconds = beat[0], beat[3]
+    name, seconds = beat[0], beat[2]
     turn = 1.6 if index % 2 else -1.6
     opening_body.append(f'        <div class="clip beat" id="opening-{name}" data-start="{start}" data-duration="{seconds}" data-track-index="1"><img id="opening-{name}-img" src="assets/img/opening/{name}.jpg" alt="" /></div>')
     opening_script.append(f'      tl.fromTo("#opening-{name}-img", {{ scale: 1.04, rotation: {-turn} }}, {{ scale: 1.12, rotation: {turn}, duration: {seconds}, ease: "none" }}, {start});')
 opening_body += [
-    f'        <div class="clip" id="opening-feed" data-start="{FEED_FROM}" data-duration="{TURN + 1.3 - FEED_FROM:g}" data-track-index="1"><div id="opening-column">' + "".join(mini_post(index) for index in range(18)) + "</div></div>",
+    f'        <div class="clip" id="opening-feed" data-start="{FEED_FROM}" data-duration="{TURN + 1.3 - FEED_FROM:g}" data-track-index="1"><div id="opening-column" data-layout-allow-overflow>{column}</div></div>',
     f'        <div class="clip" id="opening-shade" data-start="{NATURE}" data-duration="{TURN + 0.6 - NATURE:g}" data-track-index="4"></div>',
     '        <div id="opening-paper"></div>',
     "      </div>",
 ]
-for start, beat in zip(beat_starts, BEATS):
-    tone = " ink" if beat[1] == STONE else ""
-    opening_body.append(f'      <div class="clip year{tone}" id="opening-y{beat[0]}" data-start="{start}" data-duration="{YEAR_SHOWS}" data-track-index="2">{beat[0]}</div>')
+for year, start, seconds, pale in YEARS:
+    opening_body.append(f'      <div class="clip year{" ink" if pale else ""}" id="opening-y{year}" data-start="{start}" data-duration="{seconds:g}" data-track-index="2">{year}</div>')
 for index, (start, seconds, words, setting) in enumerate(ARCS):
     spans = "".join(f'<tspan id="opening-a{index + 1}w{position + 1}" class="word" data-layout-allow-overlap>{word}{" " if position < len(words.split()) - 1 else ""}</tspan>' for position, word in enumerate(words.split()))
     opening_body.append(
@@ -897,42 +913,41 @@ for index, (offset, side, top, words) in enumerate(TAGS):
     place = "right: 1420px; text-align: right;" if side == "left" else "left: 1420px;"
     opening_body.append(f'      <div class="tag {side}" id="opening-t{index + 1}" style="top: {top}px; {place}">{words}</div>')
     opening_script.append(f'      tl.to("#opening-t{index + 1}", {{ opacity: 1, duration: 0.4, ease: "power2.out" }}, {FEED_FROM + offset:.2f});')
-for index, site in enumerate(RING):
-    angle = math.radians(-165 + index * 25)
-    left, top = CX + 400 * math.cos(angle) - 42, CY + 400 * math.sin(angle) - 42
-    opening_body.append(f'      <div class="chip" id="opening-chip{index + 1}" style="left: {left:.0f}px; top: {top:.0f}px;"><img src="assets/logos/{site}.svg" alt="" /></div>')
-    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }}, {FEED_FROM + 0.5 + index * 0.4:.2f});')
-    opening_script.append(f'      tl.to("#opening-chip{index + 1}", {{ x: {-56 * math.cos(angle):.0f}, y: {-56 * math.sin(angle):.0f}, duration: {FEED_SECONDS + SILENCE_SECONDS - 3.5:g}, ease: "none" }}, {FEED_FROM + 3.5:.2f});')
-for index, (name, start, seconds) in enumerate(VOICES):
-    opening_body.append(f'      <audio id="opening-v{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/{name}.m4a"></audio>')
+# What the feed chose lands on top, and the people you follow sink out of the window.
+for index, at in enumerate(DROPS):
+    opening_script.append(f'      tl.to("#opening-in{index + 1}", {{ opacity: 1, duration: 0.12 }}, {FEED_FROM + at:.2f});')
+    opening_script.append(f'      tl.to("#opening-column", {{ y: {PITCH * (index + 1)}, duration: 0.5, ease: "back.out(1.3)" }}, {FEED_FROM + at:.2f});')
+for index, (name, start, seconds, volume) in enumerate(VOICES):
+    opening_body.append(f'      <audio id="opening-v{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}" data-hf-media-start-basis="local" data-track-index="5" data-volume="{volume}" src="assets/audio/opening/{name}.m4a"></audio>')
+opening_body.append(f'      <audio id="opening-hiss" class="clip" data-start="{HISS_FROM}" data-duration="{SILENCE_FROM - HISS_FROM:g}" data-hf-media-start-basis="local" data-track-index="9" data-volume="1.5" src="assets/audio/opening/hiss.m4a"></audio>')
 for index, (name, start, seconds, volume) in enumerate(SOUNDS):
     kind = "m4a" if name.startswith("opening/") else "mp3"
     basis = ' data-hf-media-start-basis="local"' if start else ""
     opening_body.append(f'      <audio id="opening-s{index + 1}" class="clip" data-start="{start}" data-duration="{seconds}"{basis} data-track-index="{7 + index % 2}" data-volume="{volume}" src="assets/audio/{name}.{kind}"></audio>')
 opening_body += [
-    '      <div class="fine" id="opening-fine">Marks belong to their owners. openMoi is not affiliated with them.</div>',
-    '      <div class="say" id="opening-ask">What if the window were <em>yours?</em></div>',
+    f'      <svg id="opening-mark" viewBox="-2 -2 44 44" style="left: {MARK_LEFT}px; top: {CY - MARK // 2}px; width: {MARK}px; height: {MARK}px;"><ellipse id="opening-ring" cx="20" cy="20" rx="20" ry="7" transform="rotate(-33 20 20)" fill="none" stroke="{RUST}" stroke-width="1.8" pathLength="100" /></svg>',
+    f'      <div class="say" id="opening-name" style="left: {MARK_LEFT + MARK + 28}px; top: {CY - NAME_SIZE // 2}px; font-size: {NAME_SIZE}px; clip-path: inset(0 100% 0 0);">openMoi</div>',
     '      <div class="say" id="opening-any">See anything. <em>As anything.</em></div>',
     '      <div id="opening-vignette" data-layout-ignore></div>',
     '      <div id="opening-grain" data-layout-ignore><div class="grain-texture"></div></div>',
 ]
 opening_script += [
-    '      gsap.set("#opening .chip", { scale: 0.6 });',
-    f'      tl.fromTo("#opening-column", {{ y: 0 }}, {{ y: -2300, duration: {TURN + 1.3 - FEED_FROM:g}, ease: "none" }}, {FEED_FROM});',
-    f'      tl.to("#opening-disc", {{ scale: 0.84, duration: {FEED_SECONDS - 1:g}, ease: "none" }}, {FEED_FROM + 1});',
-    f'      tl.to("#opening-fine", {{ opacity: 0.6, duration: 0.5 }}, {FEED_FROM + 1});',
     # The turn: the feed goes out of the disc and leaves it white, like a moon, while a president says "We choose".
-    f'      tl.to("#opening .chip, #opening .tag, #opening-fine, #opening-shade", {{ opacity: 0, duration: 0.6, ease: "power1.in" }}, {TURN});',
+    f'      tl.to("#opening .tag, #opening-shade", {{ opacity: 0, duration: 0.6, ease: "power1.in" }}, {TURN});',
     f'      tl.to("#opening-paper", {{ opacity: 1, duration: 1.0, ease: "power2.inOut" }}, {TURN + 0.2});',
-    f'      tl.to("#opening-grain, #opening-vignette", {{ opacity: 0, duration: 1.2, ease: "power1.in" }}, {TURN + 3.6});',
-    f'      tl.to("#opening-disc", {{ scale: 4.6, duration: 1.9, ease: "power3.inOut" }}, {TURN + 3.8});',
-    f'      tl.fromTo("#opening-ask", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }}, {TURN + 5.8});',
-    f'      tl.fromTo("#opening-any", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }}, {TURN + 7.9});',
+    # Under his second sentence the night lifts to paper and the window becomes the mark: it was the product's all along.
+    f'      tl.to("#opening-paper", {{ backgroundColor: "{RUST}", duration: 1.3, ease: "power2.inOut" }}, {TURN + 3.9});',
+    f'      tl.to("#opening-grain, #opening-vignette", {{ opacity: 0, duration: 1.6, ease: "power1.in" }}, {TURN + 3.9});',
+    f'      tl.to("#opening-stage", {{ backgroundColor: "{PAPER}", duration: 2.0, ease: "power2.inOut" }}, {TURN + 4.3});',
+    f'      tl.to("#opening-disc", {{ x: {MARK_X - CX}, scale: {BODY / DISC:.4f}, duration: 1.9, ease: "power3.inOut" }}, {TURN + 4.7});',
+    f'      tl.to("#opening-ring", {{ strokeDashoffset: 0, autoRound: false, duration: 0.8, ease: "power2.inOut" }}, {TURN + 6.5});',
+    f'      tl.to("#opening-name", {{ clipPath: "inset(0 0% 0 0)", duration: 0.8, ease: "power3.inOut" }}, {TURN + 7.2});',
+    f'      tl.fromTo("#opening-any", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }}, {TURN + 8.5});',
 ]
 scene(
     "opening",
     f"""
-    .night {{ position: absolute; inset: 0; background: {NIGHT}; color: #ece4d0; font-family: "Inter", sans-serif; }}
+    .night {{ position: absolute; inset: 0; --ink: #232720; --rust: {RUST}; background: {NIGHT}; color: #ece4d0; font-family: "Inter", sans-serif; }}
     .ground {{ position: absolute; inset: 0; }}
     #opening-world {{ position: absolute; inset: 0; }}
     #opening-world video {{ position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }}
@@ -942,19 +957,18 @@ scene(
     .beat img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
     #opening-shade {{ position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .34) 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .09); }}
     #opening-feed {{ position: absolute; inset: 0; background: #e9e6df; }}
-    #opening-column {{ position: absolute; left: 110px; top: 30px; width: 460px; display: grid; gap: 18px; }}
-    .mp {{ background: #fff; border-radius: 14px; padding: 16px 18px; display: grid; gap: 11px; }}
-    .mp-who {{ display: flex; align-items: center; gap: 11px; }}
-    .mp-who i {{ width: 40px; height: 40px; border-radius: 50%; }}
-    .mp-who b {{ width: 140px; height: 13px; border-radius: 7px; background: #3a3a3a; }}
-    .mp-who s {{ width: 64px; height: 11px; border-radius: 6px; background: #c8c8c8; }}
-    .mp-paid {{ font: 600 19px "Inter", sans-serif; color: #7a7a7a; }}
-    .mp-line {{ height: 12px; border-radius: 6px; background: #d5d5d5; }}
-    .mp-line.short {{ width: 62%; }}
-    .mp-pic {{ height: 170px; border-radius: 9px; }}
-    .mp-acts {{ display: flex; gap: 24px; }}
-    .mp-acts u {{ width: 48px; height: 11px; border-radius: 6px; background: #dedede; }}
-    #opening-paper {{ position: absolute; inset: 0; background: #fcf8ef; opacity: 0; }}
+    #opening-column {{ position: absolute; left: 110px; top: {FIRST_POST - HEAD - PITCH * len(INSERTED)}px; width: 460px; }}
+    .fp {{ box-sizing: border-box; height: {PITCH - 18}px; margin-bottom: 18px; border-radius: 16px; background: #fff; padding: 20px 22px; color: #232720; }}
+    .fp.ins {{ opacity: 0; }}
+    .fp-head {{ box-sizing: border-box; height: {HEAD - 18}px; margin-bottom: 18px; padding: 16px 6px 0; font: 600 34px/1.2 "Inter", sans-serif; color: #232720; }}
+    .fp-who {{ display: flex; align-items: center; gap: 14px; }}
+    .fp-who .face {{ width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font: 600 24px "Inter", sans-serif; color: #fffdf7; }}
+    .fp-name {{ font: 600 28px/1.2 "Inter", sans-serif; }}
+    .fp-words {{ margin-top: 16px; font: 400 30px/1.3 "Inter", sans-serif; }}
+    .fp-label {{ font: 600 26px/1.2 "Inter", sans-serif; color: #77756d; }}
+    .fp-pic {{ margin-top: 14px; height: 78px; border-radius: 10px; }}
+    .fp-line {{ margin-top: 14px; width: 62%; height: 12px; border-radius: 6px; background: #d9d6ce; }}
+    #opening-paper {{ position: absolute; inset: 0; background: {PAPER}; opacity: 0; }}
     .year {{ position: absolute; left: 0; right: 0; top: 806px; text-align: center; font: italic 500 116px/1 "Fraunces", serif; letter-spacing: -0.01em; color: #ece4d0; }}
     .year.ink {{ color: #2a2622; }}
     .arcline {{ position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }}
@@ -962,17 +976,14 @@ scene(
     .arcline.ink text {{ fill: #2a2622; }}
     .arcline.over text {{ paint-order: stroke; stroke: rgba(12, 10, 8, .42); stroke-width: 7px; stroke-linejoin: round; }}
     .arcline .word {{ opacity: 0; }}
-    .tag {{ position: absolute; font: 400 30px/1.2 "Inter", sans-serif; color: #ece4d0; opacity: 0; }}
-    .tag::after {{ content: ""; position: absolute; top: 18px; width: 54px; height: 1px; background: #8a8474; }}
+    .tag {{ position: absolute; font: 400 34px/1.2 "Inter", sans-serif; color: #ece4d0; opacity: 0; }}
+    .tag::after {{ content: ""; position: absolute; top: 20px; width: 54px; height: 1px; background: #8a8474; }}
     .tag.left::after {{ left: calc(100% + 14px); }}
     .tag.right::after {{ right: calc(100% + 14px); }}
-    .chip {{ position: absolute; width: 84px; height: 84px; border-radius: 50%; background: #fcf8ef; display: grid; place-items: center; opacity: 0; }}
-    .chip img {{ width: 46px; height: 46px; object-fit: contain; }}
-    #opening-fine {{ position: absolute; left: 0; right: 0; top: 1022px; text-align: center; color: #8a8474; opacity: 0; }}
-    #opening-ask, #opening-any {{ position: absolute; left: 0; right: 0; text-align: center; color: #232720; opacity: 0; }}
-    #opening-ask {{ top: 390px; font-size: 100px; }}
-    #opening-any {{ top: 546px; font-size: 66px; }}
-    #opening-ask em, #opening-any em {{ color: #b5401b; }}
+    #opening-mark {{ position: absolute; }}
+    #opening-ring {{ stroke-dasharray: 100 120; stroke-dashoffset: 110; }}
+    #opening-name {{ position: absolute; line-height: 1; }}
+    #opening-any {{ position: absolute; left: 0; right: 0; top: 606px; text-align: center; font-size: 66px; opacity: 0; }}
     #opening-vignette {{ position: absolute; inset: 0; z-index: 90; background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .46) 100%); }}
     #opening-grain {{ position: absolute; inset: 0; z-index: 100; overflow: hidden; mix-blend-mode: overlay; }}
     @keyframes opening-grain-noise {{ 0%, 100% {{ transform: translate(0, 0); }} 10% {{ transform: translate(-5%, -5%); }} 20% {{ transform: translate(-10%, 5%); }} 30% {{ transform: translate(5%, -10%); }} 40% {{ transform: translate(-5%, 15%); }} 50% {{ transform: translate(-10%, 5%); }} 60% {{ transform: translate(15%, 0); }} 70% {{ transform: translate(0, 10%); }} 80% {{ transform: translate(-15%, 0); }} 90% {{ transform: translate(10%, 5%); }} }}
@@ -983,26 +994,26 @@ scene(
     ground="night",
 )
 
-SECONDS["opening"] = OPENING_SECONDS
-
 # ---------------------------------------------------------------- the film: every scene in order, the music under it
 FILM = [(name, SECONDS[name]) for name in ("opening", "link", "live", "day", "forms", "clusters", "rules", "slow", "end", "file", "promises", "way", "lockup")]
-MUSIC, MUSIC_FROM, MUSIC_ENDS = "music_drawing_the_sky.mp3", round(TURN + 4.4, 1), 190
+MUSIC, MUSIC_FROM, MUSIC_ENDS = "music_drawing_the_sky.mp3", round(TURN + 3.9, 2), 190
+MUSIC_HIT, NAME_WHOLE = 14.8, round(TURN + 7.95, 2)
 hosts, starts, clock = [], {}, 0
 for index, (name, seconds) in enumerate(FILM):
     starts[name] = clock
     after = FILM[index + 1][0] if index + 1 < len(FILM) else ""
-    held = seconds + (OVERLAP if ENTER.get(after, "cut").split()[0] in ("iris", "fade") else 0)
+    how = ENTER.get(after, "cut").split()[0]
+    held = seconds + (OVERLAP if how in ("iris", "fade") else BLEND if how in ("push", "soft") else 0)
     hosts.append(
-        f'      <div id="{name}" data-composition-id="{name}" data-composition-src="compositions/{name}.html" data-start="{clock}" data-duration="{held:g}" data-track-index="{1 + index % 2}" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: {index + 1};"></div>'
+        f'      <div id="{name}" data-composition-id="{name}" data-composition-src="compositions/{name}.html" data-start="{clock:g}" data-duration="{held:g}" data-track-index="{1 + index % 2}" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: {index + 1};"></div>'
     )
-    clock += seconds
+    clock = round(clock + seconds, 2)
 # It plays from its start at the turn, steps out for openMoi's own video and audio, and comes back so that its own
 # ending is the film's.
-quiet_from, quiet_to = starts["day"] + 2.9, starts["forms"] + 5.6
+quiet_from, quiet_to = round(starts["day"] + 3.9, 2), round(starts["forms"] + 5.2, 2)
 back = round(MUSIC_ENDS - (clock - quiet_to), 1)
 music = (
-    f'      <audio id="music-a" class="clip" data-start="{MUSIC_FROM}" data-duration="{quiet_from - MUSIC_FROM:g}" data-media-start="4" data-track-index="6" data-volume="0.75" data-fade-in="3" data-fade-out="0.9" src="assets/audio/{MUSIC}"></audio>\n'
+    f'      <audio id="music-a" class="clip" data-start="{MUSIC_FROM}" data-duration="{quiet_from - MUSIC_FROM:g}" data-media-start="{MUSIC_HIT - (NAME_WHOLE - MUSIC_FROM):g}" data-track-index="6" data-volume="0.75" data-fade-in="2.5" data-fade-out="0.9" src="assets/audio/{MUSIC}"></audio>\n'
     f'      <audio id="music-b" class="clip" data-start="{quiet_to:g}" data-duration="{clock - quiet_to:g}" data-media-start="{back}" data-track-index="6" data-volume="0.6" data-fade-in="0.9" data-fade-out="0.4" src="assets/audio/{MUSIC}"></audio>'
 )
 (PROJECT / "index.html").write_text(f"""<!doctype html>
@@ -1018,7 +1029,7 @@ music = (
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="{clock}" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{clock:g}" data-width="1920" data-height="1080">
 {chr(10).join(hosts)}
 {music}
     </div>

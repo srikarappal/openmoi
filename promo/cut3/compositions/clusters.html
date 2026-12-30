@@ -8,7 +8,7 @@
     #root { position: absolute; inset: 0; }
 
     .topline { position: absolute; left: 150px; top: 54px; font-size: 60px; }
-    .pilelabel { position: absolute; top: 700px; width: 436px; }
+    .pilelabel { position: absolute; top: 606px; width: 436px; }
     .pilename { font: 500 44px/1.15 "Fraunces", serif; letter-spacing: -0.02em; }
     .pilemeta { margin-top: 6px; font: 400 28px/1.3 "Inter", sans-serif; color: var(--muted); }
     #clusters-line-a, #clusters-line-b, .pilelabel { opacity: 0; }
@@ -17,7 +17,7 @@
     <div class="paper" id="clusters-stage">
     <div class="content" id="clusters-content">
       <div class="say topline" id="clusters-line-a">Sorted by what it is about.</div>
-      <div class="say topline" id="clusters-line-b">Or by <em>who said it.</em></div>
+      <div class="say topline" id="clusters-line-b">Or by who said it.</div>
       <div class="pilelabel topic" style="left: 240px;"><div class="pilename">The new chip</div><div class="pilemeta">3 posts from 3 sites</div></div>
       <div class="pilelabel topic" style="left: 760px;"><div class="pilename">Tide pools</div><div class="pilemeta">3 posts from 3 sites</div></div>
       <div class="pilelabel topic" style="left: 1280px;"><div class="pilename">The marathon</div><div class="pilemeta">3 posts from 3 sites</div></div>
@@ -66,32 +66,33 @@
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
-      tl.fromTo("#clusters-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
-      tl.to("#clusters-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 9.6);
+      tl.fromTo("#clusters-stage", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0);
+      tl.fromTo("#clusters-content", { y: 80 }, { y: 0, duration: 0.55, ease: "power3.out" }, 0);
+      tl.to("#clusters-content", { y: -80, opacity: 0, duration: 0.45, ease: "power2.in" }, 8.55);
       tl.fromTo(".card", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power2.out", stagger: 0.04 }, 0.05);
-      tl.to("#clusters-line-a", { opacity: 1, duration: 0.5, ease: "power2.out" }, 1.0);
-      tl.to("#clusters-c1", { x: 90, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.50);
-      tl.to("#clusters-c2", { x: -502, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.53);
-      tl.to("#clusters-c3", { x: -1094, y: -316, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.56);
-      tl.to("#clusters-c4", { x: 0, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.59);
-      tl.to("#clusters-c5", { x: 18, y: -378, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.62);
-      tl.to("#clusters-c6", { x: 646, y: -56, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.65);
-      tl.to("#clusters-c7", { x: -90, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.68);
-      tl.to("#clusters-c8", { x: -72, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.71);
-      tl.to("#clusters-c9", { x: 1166, y: -316, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.74);
-      tl.to(".pilelabel.topic", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 2.5);
-      tl.to(".pilelabel.topic, #clusters-line-a", { opacity: 0, duration: 0.3, ease: "power1.in" }, 5.5);
-      tl.to("#clusters-line-b", { opacity: 1, duration: 0.5, ease: "power2.out" }, 5.9);
-      tl.to("#clusters-c1", { x: 90, y: 80, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.80);
-      tl.to("#clusters-c2", { x: -502, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.83);
-      tl.to("#clusters-c3", { x: -610, y: -440, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.86);
-      tl.to("#clusters-c4", { x: 18, y: 142, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.89);
-      tl.to("#clusters-c5", { x: 36, y: -316, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 5.92);
-      tl.to("#clusters-c6", { x: 1130, y: -180, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.95);
-      tl.to("#clusters-c7", { x: -72, y: 142, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.98);
-      tl.to("#clusters-c8", { x: -54, y: -56, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 6.01);
-      tl.to("#clusters-c9", { x: 126, y: -316, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 6.04);
-      tl.to(".pilelabel.person", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 6.9);
+      tl.to("#clusters-line-a", { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.5);
+      tl.to("#clusters-c1", { x: 90, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.10);
+      tl.to("#clusters-c2", { x: -502, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.13);
+      tl.to("#clusters-c3", { x: -1094, y: -316, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.16);
+      tl.to("#clusters-c4", { x: 0, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.19);
+      tl.to("#clusters-c5", { x: 18, y: -378, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.22);
+      tl.to("#clusters-c6", { x: 646, y: -56, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.25);
+      tl.to("#clusters-c7", { x: -90, y: 80, rotation: -2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 1.28);
+      tl.to("#clusters-c8", { x: -72, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 1.31);
+      tl.to("#clusters-c9", { x: 1166, y: -316, rotation: 2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 1.34);
+      tl.to(".pilelabel.topic", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 2.0);
+      tl.to(".pilelabel.topic, #clusters-line-a", { opacity: 0, duration: 0.3, ease: "power1.in" }, 4.7);
+      tl.to("#clusters-line-b", { opacity: 1, duration: 0.5, ease: "power2.out" }, 5.1);
+      tl.to("#clusters-c1", { x: 90, y: 80, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.00);
+      tl.to("#clusters-c2", { x: -502, y: -118, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.03);
+      tl.to("#clusters-c3", { x: -610, y: -440, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.06);
+      tl.to("#clusters-c4", { x: 18, y: 142, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.09);
+      tl.to("#clusters-c5", { x: 36, y: -316, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 5.12);
+      tl.to("#clusters-c6", { x: 1130, y: -180, rotation: 2.4, zIndex: 1, duration: 1.1, ease: "power3.inOut" }, 5.15);
+      tl.to("#clusters-c7", { x: -72, y: 142, rotation: 0.0, zIndex: 2, duration: 1.1, ease: "power3.inOut" }, 5.18);
+      tl.to("#clusters-c8", { x: -54, y: -56, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 5.21);
+      tl.to("#clusters-c9", { x: 126, y: -316, rotation: -2.4, zIndex: 3, duration: 1.1, ease: "power3.inOut" }, 5.24);
+      tl.to(".pilelabel.person", { opacity: 1, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 6.0);
       window.__timelines["clusters"] = tl;
     })();
   </script>

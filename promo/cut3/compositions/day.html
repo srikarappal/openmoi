@@ -13,11 +13,11 @@
     .rowsites { font: 400 24px/1.3 "Inter", sans-serif; color: var(--muted); }
     .topline { position: absolute; left: 100px; top: 62px; font-size: 56px; }
 
-    #day-cmd { left: 560px; top: 940px; width: 800px; z-index: 5; }
+    #day-cmd { left: 560px; top: 962px; width: 800px; z-index: 5; }
     #day-player, #day-under { opacity: 0; }
     .typed { display: inline-block; }
     #day-player { position: absolute; left: 320px; top: 110px; width: 1280px; height: 720px; border-radius: 22px; overflow: hidden; background: #232720; box-shadow: 0 30px 80px rgba(35, 39, 32, .28); }
-    #day-video { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; object-fit: cover; }
+    #day-video, .still { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; object-fit: cover; }
     #day-under { position: absolute; left: 320px; top: 858px; width: 1280px; display: flex; align-items: center; gap: 14px; }
     #day-under .title { font: 600 32px "Inter", sans-serif; }
     #day-under .long { font: 400 28px "Inter", sans-serif; color: var(--muted); }
@@ -27,7 +27,7 @@
   <div id="root" data-composition-id="day" data-width="1920" data-height="1080">
     <div class="paper" id="day-stage">
     <div class="content" id="day-content">
-      <div class="say topline" id="day-line">Everyone you follow. <em>One place.</em> As it happens.</div>
+      <div class="say topline" id="day-line">Everyone you follow. One place. As it happens.</div>
       <div class="rowlabel day-label" id="day-maya" style="top: 234px;"><div class="face maya">M</div><div><div class="rowname">Maya Okafor</div><div class="rowsites">3 sites</div></div></div>
       <div class="rowlabel day-label" id="day-dev" style="top: 504px;"><div class="face dev">D</div><div><div class="rowname">Dev Patel</div><div class="rowsites">3 sites</div></div></div>
       <div class="rowlabel day-label" id="day-lena" style="top: 774px;"><div class="face lena">L</div><div><div class="rowname">Lena Fischer</div><div class="rowsites">2 sites</div></div></div>
@@ -65,11 +65,13 @@
       </div>
       <div class="cmd" id="day-cmd"><span class="typed" id="day-typed" style="clip-path: inset(0 100% 0 0);">/as my day, as a video</span><span class="caret" id="day-caret"></span></div>
       <div id="day-player">
-        <video id="day-video" class="clip" data-start="3.3" data-duration="8.6" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="0.75"></video>
+        <img class="clip still" id="day-first" data-start="0" data-duration="4.45" data-track-index="3" src="assets/img/day/first.jpg" alt="" />
+        <video id="day-video" class="clip" data-start="4.4" data-duration="9.85" data-media-start="7.95" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day.mp4" playsinline data-has-audio="true" data-volume="1.45"></video>
+        <img class="clip still" id="day-last" data-start="14.2" data-duration="0.5" data-track-index="3" src="assets/img/day/last.jpg" alt="" />
       </div>
       <audio id="day-s1" class="clip" data-start="0.8" data-duration="1.5" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
       <audio id="day-s2" class="clip" data-start="2.5" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.45" src="assets/audio/sfx/click.mp3"></audio>
-      <div id="day-under"><span class="title">Your day</span><span class="long">24 seconds, made by openMoi</span>
+      <div id="day-under"><span class="title">Your day</span><span class="long">23 seconds, made by openMoi</span>
         <div id="day-made"><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg><span>Made from 5 sources</span></div>
       </div>
     </div>
@@ -78,26 +80,26 @@
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
-      tl.to("#day-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 11.6);
+      tl.to("#day-content", { y: -80, opacity: 0, duration: 0.45, ease: "power2.in" }, 14.25);
       tl.to("#day-line", { opacity: 0, duration: 0.4, ease: "power1.in" }, 0.2);
       tl.fromTo("#day-cmd", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.25);
       tl.to("#day-typed", { clipPath: "inset(0 0% 0 0)", duration: 1.5, ease: "steps(22)" }, 0.8);
-      tl.fromTo("#day-caret", { x: -410 }, { x: -14, duration: 1.5, ease: "steps(22)" }, 0.8);
+      tl.fromTo("#day-caret", { x: -489.2 }, { x: -14, duration: 1.5, ease: "steps(22)" }, 0.8);
       tl.fromTo("#day-cmd", { borderColor: "#ded9c9" }, { borderColor: "#b5401b", duration: 0.2 }, 2.5);
-      tl.to("#day-c1", { x: 315, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.700);
-      tl.to("#day-c2", { x: 315, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.725);
-      tl.to("#day-c3", { x: 315, y: -368, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.750);
-      tl.to("#day-c4", { x: -155, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.775);
-      tl.to("#day-c5", { x: -155, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.800);
-      tl.to("#day-c6", { x: -155, y: -368, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.825);
-      tl.to("#day-c7", { x: -625, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.850);
-      tl.to("#day-c8", { x: -625, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.875);
-      tl.to("#day-maya", { x: 700, y: 202, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.7);
-      tl.to("#day-dev", { x: 700, y: -68, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.7);
-      tl.to("#day-lena", { x: 700, y: -338, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 2.7);
-      tl.to("#day-cmd", { opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }, 2.9);
-      tl.fromTo("#day-player", { opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 3.05);
-      tl.fromTo("#day-under", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 3.6);
+      tl.to("#day-c1", { x: 315, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.700);
+      tl.to("#day-c2", { x: 315, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.725);
+      tl.to("#day-c3", { x: 315, y: -368, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.750);
+      tl.to("#day-c4", { x: -155, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.775);
+      tl.to("#day-c5", { x: -155, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.800);
+      tl.to("#day-c6", { x: -155, y: -368, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.825);
+      tl.to("#day-c7", { x: -625, y: 172, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.850);
+      tl.to("#day-c8", { x: -625, y: -98, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.875);
+      tl.to("#day-maya", { x: 700, y: 202, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.7);
+      tl.to("#day-dev", { x: 700, y: -68, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.7);
+      tl.to("#day-lena", { x: 700, y: -338, scale: 0.2, opacity: 0, duration: 0.75, ease: "power3.in" }, 3.7);
+      tl.to("#day-cmd", { opacity: 0, y: 30, duration: 0.35, ease: "power1.in" }, 3.9);
+      tl.fromTo("#day-player", { opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 4.05);
+      tl.fromTo("#day-under", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 4.6);
       window.__timelines["day"] = tl;
     })();
   </script>

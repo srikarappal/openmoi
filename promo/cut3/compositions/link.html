@@ -21,14 +21,14 @@
     <div class="paper" id="link-stage">
     <div id="link-line" class="say">Sign in once,<br /><em>as yourself.</em></div>
     <div id="link-sub" class="sub">openMoi reads what your own logins already show you. Nothing more.</div>
-      <audio id="link-s1" class="clip" data-start="1.7" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s2" class="clip" data-start="2.22" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s3" class="clip" data-start="2.74" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s4" class="clip" data-start="3.26" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s5" class="clip" data-start="3.78" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s6" class="clip" data-start="4.3" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s7" class="clip" data-start="4.82" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
-      <audio id="link-s8" class="clip" data-start="5.34" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s1" class="clip" data-start="1.4" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s2" class="clip" data-start="1.76" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s3" class="clip" data-start="2.12" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s4" class="clip" data-start="2.48" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s5" class="clip" data-start="2.84" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s6" class="clip" data-start="3.2" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s7" class="clip" data-start="3.56" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
+      <audio id="link-s8" class="clip" data-start="3.92" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/click-soft.mp3"></audio>
     <div id="link-fine" class="fine">Marks belong to their owners. openMoi is not affiliated with them.</div>
     <div id="link-grid">
       <div class="tile" id="link-mail">
@@ -49,11 +49,12 @@
   <script>
     const tl = gsap.timeline({ paused: true });
     const tiles = ["mail", "x", "facebook", "linkedin", "youtube", "tiktok", "reddit", "instagram"];
+    tl.fromTo("#link-stage", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0);
     tl.fromTo("#link-line", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.15);
     tl.fromTo("#link-sub", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0.7);
     tl.fromTo("#link-grid .tile", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: 0.07 }, 0.25);
     tiles.forEach((name, index) => {
-      const at = 1.7 + index * 0.52;
+      const at = 1.4 + index * 0.36;
       tl.to(`#link-${name} .todo`, { opacity: 0, duration: 0.18, ease: "power1.in" }, at);
       tl.to(`#link-${name} .done`, { opacity: 1, duration: 0.25, ease: "power2.out" }, at + 0.1);
       tl.fromTo(`#link-${name}`, { borderColor: "#ded9c9" }, { borderColor: "#b5401b", duration: 0.25, ease: "power2.out" }, at);

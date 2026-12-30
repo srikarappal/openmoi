@@ -10,11 +10,11 @@
     .card .pen { position: absolute; left: 22px; right: 22px; top: 150px; height: 5px; border-radius: 3px; background: var(--rust); transform-origin: left center; }
     #rules-file { position: absolute; left: 75px; top: 70px; display: flex; align-items: baseline; gap: 34px; font: 400 28px "JetBrains Mono", monospace; }
     #rules-file .name { color: var(--rust); font-weight: 600; }
-    #rules-cmd { left: 510px; top: 900px; width: 900px; }
-    #rules-cmd .slot { position: relative; height: 40px; flex: 1; }
-    .typedrule { position: absolute; left: 0; top: 0; line-height: 40px; opacity: 0; }
+    #rules-cmd { left: 510px; top: 890px; width: 900px; }
+    #rules-cmd .slot { position: relative; height: 48px; flex: 1; }
+    .typedrule { position: absolute; left: 0; top: 0; line-height: 48px; opacity: 0; }
     .ruleline { opacity: 0; }
-    #rules-cmd .caret { position: absolute; left: 0; top: 1px; }
+    #rules-cmd .caret { position: absolute; left: 0; top: 2px; }
   </style>
   <div id="root" data-composition-id="rules" data-width="1920" data-height="1080">
     <div class="paper" id="rules-stage">
@@ -23,7 +23,7 @@
       <div class="card" id="rules-r1" style="left: 75px; top: 200px; height: 250px;">
         <div class="who"><div class="face ada">A</div><div><div class="name">Ada Lin</div><div class="handle">@adalin</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
         <div class="pen"></div>
-        <div class="words">They are LYING to you about the election. Wake up.</div>
+        <div class="words">They are lying to you about the election.</div>
       </div>
       <div class="card" id="rules-r2" style="left: 520px; top: 200px; height: 250px;">
         <div class="who"><div class="face dev">D</div><div><div class="name">Dev Patel</div><div class="handle">@devp</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
@@ -33,7 +33,7 @@
       <div class="card" id="rules-r3" style="left: 965px; top: 200px; height: 250px;">
         <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div><img class="mark" src="assets/logos/youtube.svg" alt="" /></div>
         <div class="pen"></div>
-        <div class="words">Street fight caught on camera. Graphic.</div>
+        <div class="words">Street fight caught on camera.</div>
       </div>
       <div class="card" id="rules-r4" style="left: 1410px; top: 200px; height: 250px;">
         <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/linkedin.svg" alt="" /></div>
@@ -56,18 +56,18 @@
         <div class="words">Unboxing the phone everyone is fighting about.</div>
       </div>
       <div class="card" id="rules-r8" style="left: 1410px; top: 500px; height: 250px;">
-        <div class="who"><div class="face ada">A</div><div><div class="name">Ada Lin</div><div class="handle">@adalin</div></div><img class="mark" src="assets/logos/instagram.svg" alt="" /></div>
+        <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div><img class="mark" src="assets/logos/facebook.svg" alt="" /></div>
         <div class="pen"></div>
-        <div class="words">Tide pools at dawn, six photographs.</div>
+        <div class="words">The other side wants to ruin this country. Share now.</div>
       </div>
       <audio id="rules-s1" class="clip" data-start="0.7" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
       <audio id="rules-s2" class="clip" data-start="1.8" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
-      <audio id="rules-s3" class="clip" data-start="3.2" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
-      <audio id="rules-s4" class="clip" data-start="4.3" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
-      <audio id="rules-s5" class="clip" data-start="5.7" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
-      <audio id="rules-s6" class="clip" data-start="6.8" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
-      <audio id="rules-s7" class="clip" data-start="8.2" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
-      <audio id="rules-s8" class="clip" data-start="9.3" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-s3" class="clip" data-start="3" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-s4" class="clip" data-start="4.1" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-s5" class="clip" data-start="5.3" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-s6" class="clip" data-start="6.4" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-s7" class="clip" data-start="7.6" data-duration="0.9" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.4" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-s8" class="clip" data-start="8.7" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
       <div class="cmd" id="rules-cmd"><div class="slot"><span class="typedrule" id="rules-t1" style="clip-path: inset(0 100% 0 0);">No extreme politics.</span><span class="typedrule" id="rules-t2" style="clip-path: inset(0 100% 0 0);">No violence.</span><span class="typedrule" id="rules-t3" style="clip-path: inset(0 100% 0 0);">Nothing bleak tonight.</span><span class="typedrule" id="rules-t4" style="clip-path: inset(0 100% 0 0);">No unboxing.</span><span class="caret" id="rules-caret"></span></div></div>
     </div>
     </div>
@@ -75,56 +75,53 @@
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
-      tl.fromTo("#rules-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
-      tl.to("#rules-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 11.6);
+      tl.fromTo("#rules-stage", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0);
+      tl.fromTo("#rules-content", { y: 80 }, { y: 0, duration: 0.55, ease: "power3.out" }, 0);
+      tl.to("#rules-content", { y: -80, opacity: 0, duration: 0.45, ease: "power2.in" }, 12.45);
       gsap.set("#rules .pen", { scaleX: 0 });
       tl.fromTo(".card", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.03 }, 0.05);
       tl.fromTo("#rules-cmd", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.2);
       tl.set("#rules-t1", { opacity: 1 }, 0.70);
       tl.to("#rules-t1", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(20)" }, 0.70);
-      tl.fromTo("#rules-caret", { x: 0 }, { x: 360, duration: 0.9, ease: "steps(20)", immediateRender: true }, 0.70);
-      tl.to("#rules-r1 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 1.80);
-      tl.to("#rules-r1 .who, #rules-r1 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 1.90);
-      tl.to("#rules-r1", { backgroundColor: "#f3eee2", duration: 0.4 }, 1.90);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 432.0, duration: 0.9, ease: "steps(20)", immediateRender: true }, 0.70);
+      tl.to("#rules-r1 .pen, #rules-r8 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 1.80);
+      tl.to("#rules-r1 .who, #rules-r1 .words, #rules-r8 .who, #rules-r8 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 1.90);
+      tl.to("#rules-r1, #rules-r8", { backgroundColor: "#f3eee2", duration: 0.4 }, 1.90);
       tl.to("#rules-l1", { opacity: 1, duration: 0.35, ease: "power2.out" }, 1.85);
-      tl.to("#rules-t1", { opacity: 0, duration: 0.2 }, 2.80);
-      tl.set("#rules-caret", { x: 0 }, 3.00);
-      tl.set("#rules-t2", { opacity: 1 }, 3.20);
-      tl.to("#rules-t2", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(12)" }, 3.20);
-      tl.fromTo("#rules-caret", { x: 0 }, { x: 216, duration: 0.9, ease: "steps(12)", immediateRender: false }, 3.20);
-      tl.to("#rules-r3 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 4.30);
-      tl.to("#rules-r3 .who, #rules-r3 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 4.40);
-      tl.to("#rules-r3", { backgroundColor: "#f3eee2", duration: 0.4 }, 4.40);
-      tl.to("#rules-l2", { opacity: 1, duration: 0.35, ease: "power2.out" }, 4.35);
-      tl.to("#rules-t2", { opacity: 0, duration: 0.2 }, 5.30);
-      tl.set("#rules-caret", { x: 0 }, 5.50);
-      tl.set("#rules-t3", { opacity: 1 }, 5.70);
-      tl.to("#rules-t3", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(22)" }, 5.70);
-      tl.fromTo("#rules-caret", { x: 0 }, { x: 396, duration: 0.9, ease: "steps(22)", immediateRender: false }, 5.70);
-      tl.to("#rules-r5 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 6.80);
-      tl.to("#rules-r5 .who, #rules-r5 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 6.90);
-      tl.to("#rules-r5", { backgroundColor: "#f3eee2", duration: 0.4 }, 6.90);
-      tl.to("#rules-l3", { opacity: 1, duration: 0.35, ease: "power2.out" }, 6.85);
-      tl.to("#rules-t3", { opacity: 0, duration: 0.2 }, 7.80);
-      tl.set("#rules-caret", { x: 0 }, 8.00);
-      tl.set("#rules-t4", { opacity: 1 }, 8.20);
-      tl.to("#rules-t4", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(12)" }, 8.20);
-      tl.fromTo("#rules-caret", { x: 0 }, { x: 216, duration: 0.9, ease: "steps(12)", immediateRender: false }, 8.20);
-      tl.to("#rules-r7 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 9.30);
-      tl.to("#rules-r7 .who, #rules-r7 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 9.40);
-      tl.to("#rules-r7", { backgroundColor: "#f3eee2", duration: 0.4 }, 9.40);
-      tl.to("#rules-l4", { opacity: 1, duration: 0.35, ease: "power2.out" }, 9.35);
-      tl.to("#rules-t4", { opacity: 0, duration: 0.2 }, 10.30);
-      tl.set("#rules-caret", { x: 0 }, 10.50);
-      tl.to("#rules-cmd", { opacity: 0, y: 30, duration: 0.3, ease: "power1.in" }, 10.6);
-      tl.to("#rules-r1", { opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }, 10.6);
-      tl.to("#rules-r3", { opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }, 10.6);
-      tl.to("#rules-r5", { opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }, 10.6);
-      tl.to("#rules-r7", { opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }, 10.6);
-      tl.to("#rules-r2", { x: -445, y: 150, duration: 0.8, ease: "power3.inOut" }, 10.8);
-      tl.to("#rules-r4", { x: -890, y: 150, duration: 0.8, ease: "power3.inOut" }, 10.8);
-      tl.to("#rules-r6", { x: 445, y: -150, duration: 0.8, ease: "power3.inOut" }, 10.8);
-      tl.to("#rules-r8", { x: 0, y: -150, duration: 0.8, ease: "power3.inOut" }, 10.8);
+      tl.to("#rules-t1", { opacity: 0, duration: 0.2 }, 2.60);
+      tl.set("#rules-caret", { x: 0 }, 2.80);
+      tl.set("#rules-t2", { opacity: 1 }, 3.00);
+      tl.to("#rules-t2", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(12)" }, 3.00);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 259.2, duration: 0.9, ease: "steps(12)", immediateRender: false }, 3.00);
+      tl.to("#rules-r3 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 4.10);
+      tl.to("#rules-r3 .who, #rules-r3 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 4.20);
+      tl.to("#rules-r3", { backgroundColor: "#f3eee2", duration: 0.4 }, 4.20);
+      tl.to("#rules-l2", { opacity: 1, duration: 0.35, ease: "power2.out" }, 4.15);
+      tl.to("#rules-t2", { opacity: 0, duration: 0.2 }, 4.90);
+      tl.set("#rules-caret", { x: 0 }, 5.10);
+      tl.set("#rules-t3", { opacity: 1 }, 5.30);
+      tl.to("#rules-t3", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(22)" }, 5.30);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 475.2, duration: 0.9, ease: "steps(22)", immediateRender: false }, 5.30);
+      tl.to("#rules-r5 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 6.40);
+      tl.to("#rules-r5 .who, #rules-r5 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 6.50);
+      tl.to("#rules-r5", { backgroundColor: "#f3eee2", duration: 0.4 }, 6.50);
+      tl.to("#rules-l3", { opacity: 1, duration: 0.35, ease: "power2.out" }, 6.45);
+      tl.to("#rules-t3", { opacity: 0, duration: 0.2 }, 7.20);
+      tl.set("#rules-caret", { x: 0 }, 7.40);
+      tl.set("#rules-t4", { opacity: 1 }, 7.60);
+      tl.to("#rules-t4", { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "steps(12)" }, 7.60);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 259.2, duration: 0.9, ease: "steps(12)", immediateRender: false }, 7.60);
+      tl.to("#rules-r7 .pen", { scaleX: 1, duration: 0.32, ease: "power2.inOut" }, 8.70);
+      tl.to("#rules-r7 .who, #rules-r7 .words", { opacity: 0.28, duration: 0.4, ease: "power1.out" }, 8.80);
+      tl.to("#rules-r7", { backgroundColor: "#f3eee2", duration: 0.4 }, 8.80);
+      tl.to("#rules-l4", { opacity: 1, duration: 0.35, ease: "power2.out" }, 8.75);
+      tl.to("#rules-t4", { opacity: 0, duration: 0.2 }, 9.50);
+      tl.set("#rules-caret", { x: 0 }, 9.70);
+      tl.to("#rules-cmd", { opacity: 0, y: 30, duration: 0.3, ease: "power1.in" }, 9.9);
+      tl.to("#rules-r1, #rules-r3, #rules-r5, #rules-r7, #rules-r8", { opacity: 0, scale: 0.94, duration: 0.4, ease: "power1.in" }, 9.9);
+      tl.to("#rules-r2", { x: -220, y: 150, duration: 0.8, ease: "power3.inOut" }, 10.1);
+      tl.to("#rules-r4", { x: -665, y: 150, duration: 0.8, ease: "power3.inOut" }, 10.1);
+      tl.to("#rules-r6", { x: 670, y: -150, duration: 0.8, ease: "power3.inOut" }, 10.1);
       window.__timelines["rules"] = tl;
     })();
   </script>
