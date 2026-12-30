@@ -1,0 +1,13 @@
+.hyperframes/
+.media/
+.thumbnails/
+.waveform-cache/
+AGENTS.md
+assets/audio/
+assets/audio/bed.m4a
+assets/img/opening/
+assets/logos/
+assets/video/
+CLAUDE.md
+node_modules/
+renders/

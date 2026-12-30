@@ -1,0 +1,223 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #forms-of { position: absolute; left: 110px; top: 58px; display: flex; align-items: center; gap: 16px; }
+    #forms-of .day { font-size: 50px; margin-right: 8px; }
+    #forms-of .count { font: 400 28px "Inter", sans-serif; color: var(--muted); margin-right: 8px; }
+    #forms-of .mark { width: 34px; height: 34px; object-fit: contain; }
+    .form { position: absolute; inset: 0; }
+    #forms-cmd { left: 560px; top: 958px; width: 800px; z-index: 5; }
+    #forms-cmd b { color: var(--rust); font-weight: 500; }
+    #forms-cmd .slot { position: relative; height: 40px; flex: 1; }
+    .typedrule { position: absolute; left: 0; top: 0; line-height: 40px; opacity: 0; }
+    #forms-cmd .caret { position: absolute; left: 0; top: 1px; }
+    #forms-audio-art { position: absolute; left: 260px; top: 300px; width: 1400px; height: 430px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(35, 39, 32, .1); padding: 48px 56px; }
+    #forms-audio-art .title { font-size: 58px; }
+    #forms-audio-art .sub { margin-top: 10px; }
+    .wave { position: absolute; left: 56px; right: 56px; bottom: 44px; height: 190px; display: flex; align-items: center; gap: 8px; }
+    .wave i { flex: 1; border-radius: 6px; background: var(--line); }
+    #forms-played i { background: var(--rust); }
+    #forms-paper-art { position: absolute; left: 330px; top: 160px; width: 1260px; height: 760px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(35, 39, 32, .14); padding: 30px 46px; }
+    .bs-rule { height: 3px; background: var(--ink); }
+    .bs-name { font: 600 84px/1.1 "Fraunces", serif; letter-spacing: -0.02em; text-align: center; padding: 8px 0 4px; }
+    .bs-date { display: flex; justify-content: space-between; font: 400 22px "Inter", sans-serif; color: var(--muted); padding: 0 4px 10px; }
+    .bs-cols { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 36px; margin-top: 22px; }
+    .bs-lead { font: 500 44px/1.06 "Fraunces", serif; letter-spacing: -0.02em; margin-bottom: 14px; }
+    .bs-head { font: 500 30px/1.12 "Fraunces", serif; letter-spacing: -0.01em; margin: 4px 0 10px; }
+    .bs-art { width: 100%; height: 220px; object-fit: cover; display: block; }
+    .bs-text { margin: 12px 0 18px; }
+    .bs-text i { display: block; height: 9px; margin: 9px 0; border-radius: 5px; background: #dcd6c8; }
+    #forms-table-art { position: absolute; left: 230px; top: 230px; width: 1460px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 60px rgba(35, 39, 32, .08); padding: 10px 0; }
+    .tr { display: grid; grid-template-columns: 300px 1fr 280px 150px; align-items: center; padding: 22px 36px; font: 400 30px "Inter", sans-serif; }
+    .tr.row { border-top: 1px solid var(--line); }
+    .tr.head { font: 600 24px "Inter", sans-serif; color: var(--muted); padding-bottom: 16px; }
+    .tr .who { font-weight: 600; }
+    .tr .from { display: flex; align-items: center; gap: 12px; }
+    .tr .from .mark { width: 30px; height: 30px; object-fit: contain; }
+    #forms-cards-art { position: absolute; left: 460px; top: 240px; width: 1000px; height: 540px; perspective: 2200px; }
+    .flash { position: absolute; inset: 0; border-radius: 28px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 16px 44px rgba(35, 39, 32, .1); }
+    .flash.back2 { left: 44px; top: 44px; right: -44px; bottom: -44px; background: #efe9da; }
+    .flash.back1 { left: 22px; top: 22px; right: -22px; bottom: -22px; background: #f6f1e4; }
+    #forms-flip { transform-style: preserve-3d; }
+    .side { position: absolute; inset: 0; padding: 60px 72px; border-radius: 28px; background: var(--panel); backface-visibility: hidden; display: grid; align-content: center; gap: 22px; }
+    .side.turned { transform: rotateY(180deg); }
+    .side .from { font: 400 26px "JetBrains Mono", monospace; color: var(--rust); }
+    .side .q { font: 400 76px/1.08 "Fraunces", serif; letter-spacing: -0.028em; }
+    #forms-comic-art { position: absolute; left: 170px; top: 230px; width: 1580px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 38px; }
+    .panel { position: relative; height: 570px; border: 5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+    .panel.one { background: #f5e6d0; } .panel.two { background: #dfe9dc; } .panel.three { background: #dde0ee; }
+    .bubble { position: absolute; left: 34px; right: 34px; top: 38px; padding: 24px 28px; border: 4px solid var(--ink); border-radius: 30px; background: #fffdf7; font: 700 40px/1.15 "Inter", sans-serif; }
+    .bubble::after { content: ""; position: absolute; left: 50%; bottom: -26px; margin-left: -6px; width: 24px; height: 24px; background: #fffdf7; border-right: 4px solid var(--ink); border-bottom: 4px solid var(--ink); transform: rotate(45deg) skew(12deg, 12deg); }
+    .panel .face { position: absolute; left: 50%; top: 250px; margin-left: -100px; width: 200px; height: 200px; border-radius: 50%; display: grid; place-items: center; font: 600 92px "Inter", sans-serif; color: #fffdf7; border: 5px solid var(--ink); }
+    .caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px; background: var(--ink); color: #fcf8ef; font: 600 27px "Inter", sans-serif; text-align: center; }
+    #forms-lang-art { left: 400px; top: 310px; width: 1120px; padding: 40px 50px 44px; }
+    #forms-lang-art .face { width: 60px; height: 60px; font-size: 28px; }
+    #forms-lang-art .name { font-size: 30px; } #forms-lang-art .handle { font-size: 24px; } #forms-lang-art .mark { width: 40px; height: 40px; }
+    .langwords { position: relative; height: 150px; margin-top: 18px; }
+    .langwords .w { position: absolute; left: 0; top: 0; font: 400 56px/1.22 "Fraunces", serif; letter-spacing: -0.02em; }
+    #forms-es { opacity: 0; }
+    #forms-es-note { margin-top: 18px; font: 400 26px "Inter", sans-serif; color: var(--rust); opacity: 0; }
+    .poster { position: absolute; left: 650px; top: 130px; width: 620px; height: 790px; border-radius: 6px; box-shadow: 0 24px 60px rgba(35, 39, 32, .18); }
+    .poster.dark { background: var(--ink); } .poster.warm { background: var(--rust); }
+    .poster.main { background: var(--panel); padding: 40px 46px; }
+    .poster .count { font: 400 250px/0.86 "Fraunces", serif; letter-spacing: -0.04em; color: var(--rust); }
+    .poster .head { font: 400 56px/1.04 "Fraunces", serif; letter-spacing: -0.028em; margin-top: 10px; }
+    .poster .list { margin-top: 26px; display: grid; gap: 12px; font: 400 27px/1.25 "Inter", sans-serif; }
+    .poster .list b { color: var(--rust); margin-right: 14px; }
+    .poster .strip { position: absolute; left: 46px; bottom: 44px; width: 528px; height: 150px; object-fit: cover; border-radius: 4px; }
+    #forms-any { position: absolute; inset: 0; z-index: 6; background: var(--paper); }
+    #forms-any-a, #forms-any-b { position: absolute; left: 200px; font-size: 118px; }
+    #forms-any-a { top: 330px; }
+    #forms-any-b { top: 500px; }
+  </style>
+  <div id="root" data-composition-id="forms" data-width="1920" data-height="1080">
+    <div class="paper" id="forms-stage">
+    <div class="content" id="forms-content">
+      <div id="forms-of"><span class="say day">My day</span><span class="count">7 posts from 5 sources</span><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg></div>
+      <div class="clip form" id="forms-audio" data-start="0" data-duration="6.3" data-track-index="1">
+        <div id="forms-audio-art" class="art">
+          <div class="say title">Your day in brief</div>
+          <div class="sub">35 seconds. Seven posts from five sources, read to you.</div>
+          <div class="wave"><i style="height: 112px"></i><i style="height: 60px"></i><i style="height: 103px"></i><i style="height: 108px"></i><i style="height: 44px"></i><i style="height: 122px"></i><i style="height: 58px"></i><i style="height: 69px"></i><i style="height: 133px"></i><i style="height: 35px"></i><i style="height: 130px"></i><i style="height: 73px"></i><i style="height: 69px"></i><i style="height: 106px"></i><i style="height: 33px"></i><i style="height: 133px"></i><i style="height: 92px"></i><i style="height: 66px"></i><i style="height: 131px"></i><i style="height: 43px"></i><i style="height: 90px"></i><i style="height: 76px"></i><i style="height: 60px"></i><i style="height: 160px"></i><i style="height: 56px"></i><i style="height: 92px"></i><i style="height: 96px"></i><i style="height: 42px"></i><i style="height: 105px"></i><i style="height: 72px"></i><i style="height: 92px"></i><i style="height: 119px"></i><i style="height: 34px"></i><i style="height: 114px"></i><i style="height: 66px"></i><i style="height: 62px"></i><i style="height: 145px"></i><i style="height: 35px"></i><i style="height: 119px"></i><i style="height: 83px"></i><i style="height: 60px"></i><i style="height: 114px"></i><i style="height: 40px"></i><i style="height: 121px"></i><i style="height: 103px"></i><i style="height: 56px"></i><i style="height: 141px"></i><i style="height: 52px"></i><i style="height: 82px"></i><i style="height: 83px"></i><i style="height: 48px"></i><i style="height: 149px"></i><i style="height: 66px"></i><i style="height: 83px"></i><i style="height: 105px"></i><i style="height: 34px"></i><i style="height: 98px"></i><i style="height: 84px"></i><i style="height: 81px"></i><i style="height: 130px"></i><i style="height: 34px"></i><i style="height: 105px"></i><i style="height: 74px"></i><i style="height: 55px"></i><i style="height: 158px"></i><i style="height: 47px"></i><i style="height: 108px"></i><i style="height: 92px"></i><i style="height: 52px"></i><i style="height: 122px"></i><i style="height: 47px"></i><i style="height: 109px"></i></div>
+          <div class="wave" id="forms-played" style="clip-path: inset(0 100% 0 0);"><i style="height: 112px"></i><i style="height: 60px"></i><i style="height: 103px"></i><i style="height: 108px"></i><i style="height: 44px"></i><i style="height: 122px"></i><i style="height: 58px"></i><i style="height: 69px"></i><i style="height: 133px"></i><i style="height: 35px"></i><i style="height: 130px"></i><i style="height: 73px"></i><i style="height: 69px"></i><i style="height: 106px"></i><i style="height: 33px"></i><i style="height: 133px"></i><i style="height: 92px"></i><i style="height: 66px"></i><i style="height: 131px"></i><i style="height: 43px"></i><i style="height: 90px"></i><i style="height: 76px"></i><i style="height: 60px"></i><i style="height: 160px"></i><i style="height: 56px"></i><i style="height: 92px"></i><i style="height: 96px"></i><i style="height: 42px"></i><i style="height: 105px"></i><i style="height: 72px"></i><i style="height: 92px"></i><i style="height: 119px"></i><i style="height: 34px"></i><i style="height: 114px"></i><i style="height: 66px"></i><i style="height: 62px"></i><i style="height: 145px"></i><i style="height: 35px"></i><i style="height: 119px"></i><i style="height: 83px"></i><i style="height: 60px"></i><i style="height: 114px"></i><i style="height: 40px"></i><i style="height: 121px"></i><i style="height: 103px"></i><i style="height: 56px"></i><i style="height: 141px"></i><i style="height: 52px"></i><i style="height: 82px"></i><i style="height: 83px"></i><i style="height: 48px"></i><i style="height: 149px"></i><i style="height: 66px"></i><i style="height: 83px"></i><i style="height: 105px"></i><i style="height: 34px"></i><i style="height: 98px"></i><i style="height: 84px"></i><i style="height: 81px"></i><i style="height: 130px"></i><i style="height: 34px"></i><i style="height: 105px"></i><i style="height: 74px"></i><i style="height: 55px"></i><i style="height: 158px"></i><i style="height: 47px"></i><i style="height: 108px"></i><i style="height: 92px"></i><i style="height: 52px"></i><i style="height: 122px"></i><i style="height: 47px"></i><i style="height: 109px"></i></div>
+        </div>
+      </div>
+      <audio id="forms-k1" class="clip" data-start="0.05" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-paper" data-start="6.3" data-duration="3.7" data-track-index="1">
+        <div id="forms-paper-art" class="art">
+          <div class="bs-rule"></div><div class="bs-name">The Daily Moi</div>
+          <div class="bs-date"><span>made for one reader</span><span>your edition, 7:00</span><span>no ads, by construction</span></div><div class="bs-rule"></div>
+          <div class="bs-cols">
+            <div><div class="bs-lead">A first week at the tide lab</div><img class="bs-art" src="assets/img/morning.png" alt="" /><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i></div></div>
+            <div><div class="bs-head">Nine watts where forty stood</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i><i style="width: 62%"></i><i style="width: 100%"></i></div><div class="bs-head">Low tide at 6:40. Bring boots.</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i></div></div>
+            <div><div class="bs-head">Twenty miles, three weeks to go</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i><i style="width: 62%"></i><i style="width: 100%"></i></div><div class="bs-head">Who drives on Sunday?</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i></div></div>
+          </div>
+        </div>
+      </div>
+      <audio id="forms-k2" class="clip" data-start="5.95" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-table" data-start="10" data-duration="3.4" data-track-index="1">
+        <div id="forms-table-art" class="art">
+          <div class="tr head"><span>Who</span><span>What</span><span>From</span><span>When</span></div>
+          <div class="tr row"><span class="who">Maya Okafor</span><span>First week at the tide lab</span><span class="from"><img class="mark" src="assets/logos/linkedin.svg" alt="" />LinkedIn</span><span>9:12</span></div>
+          <div class="tr row"><span class="who">Maya Okafor</span><span>Low tide at 6:40 tomorrow</span><span class="from"><img class="mark" src="assets/logos/x.svg" alt="" />X</span><span>8:40</span></div>
+          <div class="tr row"><span class="who">Dev Patel</span><span>The new chip: 9 watts where 40 stood</span><span class="from"><img class="mark" src="assets/logos/x.svg" alt="" />X</span><span>8:05</span></div>
+          <div class="tr row"><span class="who">Dev Patel</span><span>A week with the new chip</span><span class="from"><img class="mark" src="assets/logos/youtube.svg" alt="" />YouTube</span><span>7:30</span></div>
+          <div class="tr row"><span class="who">Lena Fischer</span><span>Marathon, week 9: twenty miles</span><span class="from"><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg>her own site</span><span>Sunday</span></div>
+        </div>
+      </div>
+      <audio id="forms-k3" class="clip" data-start="9.65" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-cards" data-start="13.4" data-duration="3.7" data-track-index="1">
+        <div id="forms-cards-art" class="art">
+          <div class="flash back2"></div><div class="flash back1"></div>
+          <div class="flash" id="forms-flip">
+            <div class="side"><div class="from" data-layout-allow-overlap>1 of 5, from Maya on X</div><div class="q" data-layout-allow-overlap>When is low tide tomorrow?</div></div>
+            <div class="side turned"><div class="from" data-layout-allow-overlap>answer</div><div class="q" data-layout-allow-overlap>6:40. Bring boots.</div></div>
+          </div>
+        </div>
+      </div>
+      <audio id="forms-k4" class="clip" data-start="13.05" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-comic" data-start="17.1" data-duration="3.6" data-track-index="1">
+        <div id="forms-comic-art" class="art">
+          <div class="panel one" id="forms-p1"><div class="bubble">Low tide at 6:40.</div><div class="face maya">M</div></div>
+          <div class="panel two" id="forms-p2"><div class="bubble">Nine watts!</div><div class="face dev">D</div></div>
+          <div class="panel three" id="forms-p3"><div class="bubble">Twenty miles.</div><div class="face lena">L</div><div class="caption">Nobody shouted. A good day.</div></div>
+        </div>
+      </div>
+      <audio id="forms-k5" class="clip" data-start="16.75" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-lang" data-start="20.7" data-duration="3.5" data-track-index="1">
+        <div id="forms-lang-art" class="art card">
+          <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+          <div class="langwords"><div class="w" id="forms-en">Low tide at 6:40 tomorrow. Bring boots.</div><div class="w" id="forms-es">Marea baja mañana a las 6:40. Trae botas.</div></div>
+          <div id="forms-es-note">as she wrote it, now in Spanish</div>
+        </div>
+      </div>
+      <audio id="forms-k6" class="clip" data-start="20.35" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <div class="clip form" id="forms-poster" data-start="24.2" data-duration="3.1" data-track-index="1">
+        <div id="forms-poster-art" class="art">
+          <div class="poster dark" id="forms-po1"></div><div class="poster warm" id="forms-po2"></div>
+          <div class="poster main" id="forms-po3"><div class="count">3</div><div class="head">things worth<br />your morning</div>
+            <div class="list"><div><b>1</b>Maya's first week at the tide lab</div><div><b>2</b>Dev's nine watt chip</div><div><b>3</b>Lena's twenty miles</div></div>
+            <img class="strip" src="assets/img/morning.png" alt="" /></div>
+        </div>
+      </div>
+      <audio id="forms-k7" class="clip" data-start="23.85" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/sfx/key-press.mp3"></audio>
+      <audio id="forms-audio-clip" class="clip" data-start="1" data-duration="4.6" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.75" src="assets/audio/morning.m4a"></audio>
+      <div class="cmd" id="forms-cmd"><b>/as&nbsp;</b><div class="slot"><span class="typedrule" id="forms-t1" style="clip-path: inset(0 100% 0 0);">audio</span><span class="typedrule" id="forms-t2" style="clip-path: inset(0 100% 0 0);">a newspaper</span><span class="typedrule" id="forms-t3" style="clip-path: inset(0 100% 0 0);">a table</span><span class="typedrule" id="forms-t4" style="clip-path: inset(0 100% 0 0);">flashcards</span><span class="typedrule" id="forms-t5" style="clip-path: inset(0 100% 0 0);">a comic</span><span class="typedrule" id="forms-t6" style="clip-path: inset(0 100% 0 0);">Spanish</span><span class="typedrule" id="forms-t7" style="clip-path: inset(0 100% 0 0);">a poster</span><span class="caret" id="forms-caret"></span></div></div>
+      <div id="forms-any" class="clip" data-start="27.3" data-duration="4.2" data-track-index="1">
+        <div class="say" id="forms-any-a">Any content. Any form.</div>
+        <div class="say" id="forms-any-b"><em>Anything as anything.</em></div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#forms-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+      tl.to("#forms-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 31.1);
+      tl.fromTo("#forms-audio-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 0.02);
+      tl.to("#forms-audio-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 6.02);
+      tl.set("#forms-t1", { opacity: 1 }, 0.02);
+      tl.to("#forms-t1", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(5)" }, 0.04);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 90, duration: 0.4, ease: "steps(5)", immediateRender: true }, 0.04);
+      tl.set("#forms-t1", { opacity: 0 }, 5.9);
+      tl.fromTo("#forms-paper-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 6.32);
+      tl.to("#forms-paper-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 9.72);
+      tl.set("#forms-t2", { opacity: 1 }, 5.92);
+      tl.to("#forms-t2", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(11)" }, 5.94);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 198, duration: 0.4, ease: "steps(11)", immediateRender: false }, 5.94);
+      tl.set("#forms-t2", { opacity: 0 }, 9.6);
+      tl.fromTo("#forms-table-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 10.02);
+      tl.to("#forms-table-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 13.12);
+      tl.set("#forms-t3", { opacity: 1 }, 9.62);
+      tl.to("#forms-t3", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(7)" }, 9.64);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 126, duration: 0.4, ease: "steps(7)", immediateRender: false }, 9.64);
+      tl.set("#forms-t3", { opacity: 0 }, 13);
+      tl.fromTo("#forms-cards-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 13.42);
+      tl.to("#forms-cards-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 16.82);
+      tl.set("#forms-t4", { opacity: 1 }, 13.02);
+      tl.to("#forms-t4", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(10)" }, 13.04);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 180, duration: 0.4, ease: "steps(10)", immediateRender: false }, 13.04);
+      tl.set("#forms-t4", { opacity: 0 }, 16.7);
+      tl.fromTo("#forms-comic-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 17.12);
+      tl.to("#forms-comic-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 20.42);
+      tl.set("#forms-t5", { opacity: 1 }, 16.72);
+      tl.to("#forms-t5", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(7)" }, 16.74);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 126, duration: 0.4, ease: "steps(7)", immediateRender: false }, 16.74);
+      tl.set("#forms-t5", { opacity: 0 }, 20.3);
+      tl.fromTo("#forms-lang-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 20.72);
+      tl.to("#forms-lang-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 23.92);
+      tl.set("#forms-t6", { opacity: 1 }, 20.32);
+      tl.to("#forms-t6", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(7)" }, 20.34);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 126, duration: 0.4, ease: "steps(7)", immediateRender: false }, 20.34);
+      tl.set("#forms-t6", { opacity: 0 }, 23.8);
+      tl.fromTo("#forms-poster-art", { opacity: 0, y: 44, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 24.22);
+      tl.to("#forms-poster-art", { opacity: 0, y: -30, duration: 0.26, ease: "power1.in" }, 27.02);
+      tl.set("#forms-t7", { opacity: 1 }, 23.82);
+      tl.to("#forms-t7", { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(8)" }, 23.84);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 144, duration: 0.4, ease: "steps(8)", immediateRender: false }, 23.84);
+      tl.to("#forms-played", { clipPath: "inset(0 38% 0 0)", duration: 4.6, ease: "none" }, 1);
+      tl.fromTo("#forms-table-art .row", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: 0.09 }, 10.15);
+      tl.to("#forms-flip", { rotationY: 180, duration: 0.65, ease: "power2.inOut" }, 14.9);
+      tl.fromTo("#forms-p1", { opacity: 0, scale: 0.7, rotation: -2 }, { opacity: 1, scale: 1, rotation: -2, duration: 0.45, ease: "back.out(1.5)" }, 17.2);
+      tl.fromTo("#forms-p2", { opacity: 0, scale: 0.7, rotation: 1.5 }, { opacity: 1, scale: 1, rotation: 1.5, duration: 0.45, ease: "back.out(1.5)" }, 17.52);
+      tl.fromTo("#forms-p3", { opacity: 0, scale: 0.7, rotation: -1 }, { opacity: 1, scale: 1, rotation: -1, duration: 0.45, ease: "back.out(1.5)" }, 17.84);
+      tl.to("#forms-en", { opacity: 0, y: -46, duration: 0.45, ease: "power2.in" }, 22);
+      tl.fromTo("#forms-es", { opacity: 0, y: 46 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 22.3);
+      tl.to("#forms-es-note", { opacity: 1, duration: 0.4 }, 22.6);
+      tl.fromTo("#forms-po1", { y: 900, rotation: -3.6 }, { y: 0, rotation: -9, duration: 0.8, ease: "expo.out" }, 24.22);
+      tl.fromTo("#forms-po2", { y: 900, rotation: 2.4000000000000004 }, { y: 0, rotation: 6, duration: 0.8, ease: "expo.out" }, 24.31);
+      tl.fromTo("#forms-po3", { y: 900, rotation: -0.8 }, { y: 0, rotation: -2, duration: 0.8, ease: "expo.out" }, 24.4);
+      tl.to("#forms-cmd, #forms-of", { opacity: 0, duration: 0.3, ease: "power1.in" }, 27);
+      tl.fromTo("#forms-any-a", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 27.5);
+      tl.fromTo("#forms-any-b", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 28.8);
+      window.__timelines["forms"] = tl;
+    })();
+  </script>
+</template>

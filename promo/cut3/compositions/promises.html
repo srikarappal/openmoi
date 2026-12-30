@@ -1,0 +1,35 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .promise { position: absolute; left: 190px; height: 150px; overflow: hidden; font-size: 116px; line-height: 150px; }
+    .promise span { display: block; }
+  </style>
+  <div id="root" data-composition-id="promises" data-width="1920" data-height="1080">
+    <div class="paper" id="promises-stage">
+    <div class="content" id="promises-content">
+      <div class="say promise" style="top: 250px;"><span id="promises-p1">Open source.</span></div>
+      <div class="say promise" style="top: 430px;"><span id="promises-p2">No endless scroll.</span></div>
+      <div class="say promise" style="top: 610px;"><span id="promises-p3">You see what <em>you</em> want to see.</span></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#promises-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+      tl.fromTo("#promises-p1", { y: 160 }, { y: 0, duration: 0.7, ease: "power4.out" }, 0.3);
+      tl.fromTo("#promises-p2", { y: 160 }, { y: 0, duration: 0.7, ease: "power4.out" }, 2.9);
+      tl.fromTo("#promises-p3", { y: 160 }, { y: 0, duration: 0.7, ease: "power4.out" }, 5.5);
+      tl.to("#promises-p1", { opacity: 0.3, duration: 0.5 }, 2.9);
+      tl.to("#promises-p2", { opacity: 0.3, duration: 0.5 }, 5.5);
+      tl.to("#promises-p1, #promises-p2", { opacity: 1, duration: 0.6 }, 7.6);
+      window.__timelines["promises"] = tl;
+    })();
+  </script>
+</template>

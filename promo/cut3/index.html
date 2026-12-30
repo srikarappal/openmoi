@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #050505; }
+      #root { position: relative; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="188.5" data-width="1920" data-height="1080">
+      <div id="opening" data-composition-id="opening" data-composition-src="compositions/opening.html" data-start="0" data-duration="52" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 1;"></div>
+      <div id="link" data-composition-id="link" data-composition-src="compositions/link.html" data-start="52" data-duration="8.9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 2;"></div>
+      <div id="live" data-composition-id="live" data-composition-src="compositions/live.html" data-start="60" data-duration="12" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3;"></div>
+      <div id="day" data-composition-id="day" data-composition-src="compositions/day.html" data-start="72" data-duration="12" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 4;"></div>
+      <div id="forms" data-composition-id="forms" data-composition-src="compositions/forms.html" data-start="84" data-duration="31.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 5;"></div>
+      <div id="clusters" data-composition-id="clusters" data-composition-src="compositions/clusters.html" data-start="115.5" data-duration="10" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 6;"></div>
+      <div id="rules" data-composition-id="rules" data-composition-src="compositions/rules.html" data-start="125.5" data-duration="12" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 7;"></div>
+      <div id="slow" data-composition-id="slow" data-composition-src="compositions/slow.html" data-start="137.5" data-duration="8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 8;"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="145.5" data-duration="6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 9;"></div>
+      <div id="file" data-composition-id="file" data-composition-src="compositions/file.html" data-start="151.5" data-duration="12" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 10;"></div>
+      <div id="promises" data-composition-id="promises" data-composition-src="compositions/promises.html" data-start="163.5" data-duration="9.9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 11;"></div>
+      <div id="way" data-composition-id="way" data-composition-src="compositions/way.html" data-start="172.5" data-duration="10.9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 12;"></div>
+      <div id="lockup" data-composition-id="lockup" data-composition-src="compositions/lockup.html" data-start="182.5" data-duration="6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 13;"></div>
+      <audio id="music-a" class="clip" data-start="46.1" data-duration="28.8" data-media-start="4" data-track-index="6" data-volume="0.75" data-fade-in="3" data-fade-out="0.9" src="assets/audio/music_drawing_the_sky.mp3"></audio>
+      <audio id="music-b" class="clip" data-start="89.6" data-duration="98.9" data-media-start="91.1" data-track-index="6" data-volume="0.6" data-fade-in="0.9" data-fade-out="0.4" src="assets/audio/music_drawing_the_sky.mp3"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

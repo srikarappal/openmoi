@@ -1,0 +1,80 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #file-say { position: absolute; left: 190px; top: 400px; font-size: 132px; }
+    #file-sheet { position: absolute; left: 150px; top: 120px; width: 800px; height: 840px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(35, 39, 32, .12); overflow: hidden; opacity: 0; }
+    #file-sheet .bar { padding: 18px 34px; border-bottom: 1px solid var(--line); font: 400 24px "JetBrains Mono", monospace; color: var(--muted); }
+    #file-rows { padding: 22px 34px; font: 400 30px/52px "JetBrains Mono", monospace; }
+    #file-rows .row { height: 52px; white-space: pre; }
+    #file-rows .h { color: var(--rust); font-weight: 600; }
+    #file-cut, #file-dot { display: inline-block; }
+    #file-caret { display: inline-block; width: 3px; height: 34px; margin-bottom: -6px; background: var(--rust); opacity: 0; }
+    .fline { position: absolute; left: 1050px; top: 420px; font-size: 92px; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="file" data-width="1920" data-height="1080">
+    <div class="paper" id="file-stage">
+    <div class="content" id="file-content">
+      <div class="say" id="file-say"><em>You just say it.</em></div>
+      <div id="file-sheet">
+        <div class="bar">views / feed.md</div>
+        <div id="file-rows">
+          <div class="row h"># Feed</div>
+          <div class="row">&nbsp;</div>
+          <div class="row h">## Sources</div>
+          <div class="row">* X home timeline</div>
+          <div class="row">* LinkedIn feed</div>
+          <div class="row">* YouTube: @devp</div>
+          <div class="row">* Mail: inbox</div>
+          <div class="row">&nbsp;</div>
+          <div class="row h">## Rules</div>
+          <div class="row">* No extreme politics.</div>
+          <div class="row">* No violence.</div>
+          <div class="row" id="file-edit">* Nothing bleak<span id="file-caret"></span><span id="file-cut"> tonight</span><span id="file-dot">.</span></div>
+          <div class="row" id="file-gone">* No unboxing.</div>
+        </div>
+      </div>
+      <div class="say fline" id="file-l1">Your algorithm<br />is a text file.</div>
+      <div class="say fline" id="file-l2">Read it.</div>
+      <div class="say fline" id="file-l3">Edit it.</div>
+      <div class="say fline" id="file-l4">Delete it.</div>
+      <div class="say fline" id="file-l5"><em>It's yours.</em></div>
+      <audio id="file-k1" class="clip" data-start="7.25" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
+      <audio id="file-k2" class="clip" data-start="9.0" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#file-content", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+      tl.to("#file-content", { y: -80, opacity: 0, duration: 0.38, ease: "power2.in" }, 11.6);
+      tl.fromTo("#file-say", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.25);
+      tl.to("#file-say", { opacity: 0, x: -40, duration: 0.35, ease: "power1.in" }, 2.1);
+      tl.fromTo("#file-sheet", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 2.3);
+      tl.fromTo("#file-rows .row", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.045 }, 2.5);
+      tl.fromTo("#file-l1", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 2.6);
+      tl.to("#file-l1", { opacity: 0, duration: 0.18 }, 5.0);
+      tl.fromTo("#file-l2", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 5.2);
+      tl.to("#file-l2", { opacity: 0, duration: 0.18 }, 6.5);
+      tl.fromTo("#file-l3", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 6.7);
+      tl.to("#file-l3", { opacity: 0, duration: 0.18 }, 8.2);
+      tl.fromTo("#file-l4", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 8.4);
+      tl.to("#file-l4", { opacity: 0, duration: 0.18 }, 9.8);
+      tl.fromTo("#file-l5", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 10.0);
+      tl.to("#file-caret", { opacity: 1, duration: 0.1 }, 6.8);
+      tl.to("#file-cut", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 6.9);
+      tl.to("#file-cut", { opacity: 0, duration: 0.12 }, 7.3);
+      tl.to("#file-dot", { x: -144, duration: 0.14, ease: "power2.out" }, 7.32);
+      tl.to("#file-caret", { opacity: 0, duration: 0.1 }, 8.1);
+      tl.to("#file-gone", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 8.6);
+      tl.to("#file-gone", { opacity: 0, duration: 0.2 }, 9.05);
+      window.__timelines["file"] = tl;
+    })();
+  </script>
+</template>

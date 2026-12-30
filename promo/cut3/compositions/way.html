@@ -1,0 +1,44 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #way-text { position: absolute; left: 160px; top: 320px; font-size: 92px; }
+    #way-pic { position: absolute; left: 1040px; top: 250px; width: 720px; height: 480px; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(35, 39, 32, .22); }
+    #way-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #way-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(22, 24, 20, .78), rgba(22, 24, 20, 0) 58%); }
+    #way-tag { position: absolute; left: 160px; top: 700px; font-size: 96px; color: #fcf8ef; }
+    #way-tag em { color: #ff9a72; }
+    #way-scrim, #way-tag { opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="way" data-width="1920" data-height="1080">
+    <div class="paper" id="way-stage">
+    <div class="content" id="way-content">
+      <div class="say" id="way-text">The web was meant<br />to be read<br /><em>your way.</em></div>
+      <div id="way-pic"><img id="way-img" src="assets/img/morning.png" alt="" /></div>
+      <div id="way-scrim"></div>
+      <div class="say" id="way-tag">See the reality<br /><em>you want to see.</em></div>
+    </div>
+    </div>
+    <svg id="way-rim" viewBox="-2300 -2300 4600 4600" style="position: absolute; left: -900px; top: -1810px; width: 4600px; height: 4600px;" data-layout-ignore><circle r="2298" fill="none" stroke="#b5401b" stroke-width="3" vector-effect="non-scaling-stroke" /></svg>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#way-stage", { clipPath: "circle(0px at 1400px 490px)" }, { clipPath: "circle(2300px at 1400px 490px)", duration: 0.9, ease: "power3.inOut" }, 0);
+      tl.fromTo("#way-rim", { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.9, ease: "power3.inOut" }, 0);
+      tl.fromTo("#way-rim", { opacity: 1 }, { opacity: 0, duration: 0.2, ease: "power1.in" }, 0.6000000000000001);
+      tl.fromTo("#way-pic", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 0.1);
+      tl.fromTo("#way-text", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.3);
+      tl.to("#way-text", { opacity: 0, duration: 0.4, ease: "power1.in" }, 5.3);
+      tl.to("#way-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.5, ease: "power3.inOut" }, 5.5);
+      tl.to("#way-scrim", { opacity: 1, duration: 0.7 }, 6.5);
+      tl.fromTo("#way-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 7.0);
+      window.__timelines["way"] = tl;
+    })();
+  </script>
+</template>
