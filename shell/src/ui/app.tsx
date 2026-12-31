@@ -393,42 +393,39 @@ function Chat({ state }: { state: ShellState }) {
   )
 }
 
-// Ticks once a second while something runs, so elapsed times move.
-function use_now(ticking: boolean): number {
-  const [now, set_now] = useState(Date.now())
-  useEffect(() => {
-    if (!ticking) return
-    set_now(Date.now())
-    const timer = setInterval(() => set_now(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [ticking])
-  return now
+// The mark while something runs: the planet breathes and its ring swings round.
+function Working() {
+  return (
+    <svg className="working" width="18" height="18" viewBox="-2 -2 44 44" aria-hidden="true">
+      <circle className="working_body" cx="20" cy="20" r="11" />
+      <ellipse className="working_ring" cx="20" cy="20" rx="19" ry="6.5" />
+    </svg>
+  )
 }
 
-function ActivityRow({ activity, now }: { activity: Activity; now: number }) {
-  const elapsed = Math.max(0, Math.round((now - activity.started_at) / 1000))
+// What is running, said without a clock: nobody can promise how long a site takes, and a count of seconds only
+// makes waiting longer. Light moves across the words instead.
+function ActivityRow({ activity }: { activity: Activity }) {
   return (
     <div className="activity">
-      <span className="pulse" />
-      <span className="activity_label" title={activity.label}>{activity.label}</span>
-      <span className="elapsed" aria-live="off">{elapsed} s</span>
+      <Working />
+      <span className="activity_label shimmer" title={activity.label}>{activity.label}</span>
     </div>
   )
 }
 
 // Keep the chat stationary as tasks come and go. Extra tasks open over the panel.
 function StatusLine({ activities }: { activities: Activity[] }) {
-  const now = use_now(activities.length > 0)
   const overflow = activities.length > 2
   return (
     <section className={activities.length ? "status" : "status idle"} aria-label="Activity" aria-live="polite">
       {!activities.length && "Idle"}
-      {activities.slice(0, 2).map(activity => <ActivityRow key={activity.activity_id} activity={activity} now={now} />)}
+      {activities.slice(0, 2).map(activity => <ActivityRow key={activity.activity_id} activity={activity} />)}
       {overflow && (
         <>
           <button className="more_activity" popoverTarget="all_activity" aria-label="Show all activity">+{activities.length - 2}</button>
           <div id="all_activity" popover="auto">
-            {activities.map(activity => <ActivityRow key={activity.activity_id} activity={activity} now={now} />)}
+            {activities.map(activity => <ActivityRow key={activity.activity_id} activity={activity} />)}
           </div>
         </>
       )}

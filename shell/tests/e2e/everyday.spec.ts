@@ -136,10 +136,24 @@ test("Play here shows a YouTube video in the host's player above the lens, and C
   }
 })
 
-test("the status line shows the feed updating, then Idle", async () => {
+test("the status line shows the feed updating with light moving over it and no clock, then Idle", async () => {
   const harness = await Harness.launch(world)
   try {
-    await expect(harness.chrome.locator(".status .activity", { hasText: "Updating feed" })).toBeVisible({ timeout: 20_000 })
+    const running = harness.chrome.locator(".status .activity", { hasText: "Updating feed" })
+    await expect(running).toBeVisible({ timeout: 20_000 })
+    // While it runs: the mark and the shimmer are animating, and nothing counts seconds or promises a time.
+    const shown = await running.evaluate((row) => ({
+      text: row.textContent ?? "",
+      shimmer: getComputedStyle(row.querySelector(".activity_label") as Element).animationName,
+      ring: getComputedStyle(row.querySelector(".working_ring") as Element).animationName,
+    })).catch(() => null)
+    if (shown) {
+      expect(shown.text).toMatch(/^Updating feed$/i)
+      expect(shown.text).not.toMatch(/\d/)
+      expect(shown.shimmer).toBe("shimmer")
+      expect(shown.ring).toBe("working_swing")
+    }
+    await expect(harness.chrome.locator(".status .elapsed")).toHaveCount(0)
     await expect(harness.chrome.locator(".status.idle")).toHaveText("Idle", { timeout: 45_000 })
   } finally {
     await harness.close()

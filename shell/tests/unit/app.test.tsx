@@ -168,12 +168,33 @@ describe("the openMoi window", () => {
     expect(last_sent()).toEqual({ type: "dismiss_notice", notice_id: 2 })
   })
 
-  it("says Idle, or what is running and for how long", async () => {
+  it("says Idle, or what is running with a moving mark and no clock", async () => {
     await show({})
     expect(query(".status.idle")?.textContent).toBe("Idle")
     await show({ activities: [{ activity_id: 1, label: "Designing a new look for feed", started_at: Date.now() - 12_000 }] })
     expect(texts(".activity_label")).toEqual(["Designing a new look for feed"])
-    expect(query(".elapsed")?.textContent).toBe("12 s")
+    expect(query(".activity_label")?.classList.contains("shimmer")).toBe(true)
+    expect(query(".activity svg.working .working_ring")).not.toBeNull()
+    // No count of seconds and no estimate anywhere in the status.
+    expect(query(".elapsed")).toBeNull()
+    expect(query(".status")?.textContent).toBe("Designing a new look for feed")
+  })
+
+  it("does not draw the status again as time passes", async () => {
+    vi.useFakeTimers()
+    try {
+      await show({ activities: [{ activity_id: 1, label: "Reading X", started_at: Date.now() }] })
+      const row = query(".activity")
+      const seen = new MutationObserver(() => changes.push(1))
+      const changes: number[] = []
+      seen.observe(query(".status") as Element, { childList: true, subtree: true, characterData: true })
+      await act(async () => { vi.advanceTimersByTime(5000) })
+      seen.disconnect()
+      expect(changes).toEqual([])
+      expect(query(".activity")).toBe(row)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("keeps two activity rows visible and lists every running task in the popover", async () => {

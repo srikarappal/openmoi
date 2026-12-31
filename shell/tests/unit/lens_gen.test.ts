@@ -33,9 +33,11 @@ describe("LensGenerator", () => {
     expect(brain.judge_lens).toHaveBeenCalledWith("feed", "feed", SHOT)
     expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>lens</html>", "layout1")
     expect(hooks.on_new_lens).toHaveBeenCalledWith("feed", "feed")
-    expect(said(hooks)[1]).toMatch(/^New look for feed is live \(version 3, \d+ s\)\.$/)
+    expect(said(hooks)[1]).toBe("New look for feed is live (version 3).")
     expect(hooks.labels).toEqual(["Designing a new look for feed"])
-    expect(said(hooks)[0]).toBe("Building a new look for feed: the model writes it, then openMoi tests it before it goes live. Up to 3 tries; a slow model can take minutes for each.")
+    expect(said(hooks)[0]).toBe("Building a new look for feed: the model writes it, then openMoi tests it before it goes live.")
+    // Nothing the chat hears says how long anything took or will take.
+    expect(said(hooks).join(" ")).not.toMatch(/\d+ (s|min)\b|minute|second/)
   })
 
   it("a look that went live counts as built even when showing it fails", async () => {
@@ -58,9 +60,9 @@ describe("LensGenerator", () => {
     await generator.ensure("feed", "feed", "layout1")
     expect(brain.accept_lens).not.toHaveBeenCalled()
     expect(said(hooks).slice(1)).toEqual([
-      "Try 1 of 3 did not pass its tests after 0 s (broken). Trying again, telling the model what failed.",
-      "Try 2 of 3 did not pass its tests after 0 s (still broken). Trying again, telling the model what failed.",
-      "That look did not work after 3 tries and 0 s (broken again). Keeping the current one.",
+      "Try 1 of 3 did not pass its tests (broken). Trying again, telling the model what failed.",
+      "Try 2 of 3 did not pass its tests (still broken). Trying again, telling the model what failed.",
+      "That look did not work after 3 tries (broken again). Keeping the current one.",
     ])
     await generator.ensure("feed", "feed", "layout1")
     expect(brain.generate_lens).toHaveBeenCalledTimes(3)

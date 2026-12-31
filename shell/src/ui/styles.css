@@ -66,9 +66,14 @@ button:hover, a { color: var(--accent); }
 #all_activity .activity { padding: 5px 0; }
 #all_activity .activity_label { white-space: normal; overflow-wrap: anywhere; }
 .activity_label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.elapsed { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); font-weight: 400; }
-.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--sun); animation: pulse .9s ease-in-out infinite alternate; }
-@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+.working { flex: none; overflow: visible; }
+.working_body { fill: var(--sun); transform-origin: 20px 20px; animation: working_breath 1.8s ease-in-out infinite alternate; }
+.working_ring { fill: none; stroke: var(--sun); stroke-width: 2.6; transform-origin: 20px 20px; animation: working_swing 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes working_breath { from { transform: scale(.82); } to { transform: scale(1); } }
+@keyframes working_swing { from { transform: rotate(-33deg); } to { transform: rotate(327deg); } }
+/* A band of light crosses the words, on the compositor only: nothing is laid out or painted again as it moves. */
+.shimmer { --dim: color-mix(in srgb, var(--muted) 58%, var(--panel)); color: transparent; background: linear-gradient(100deg, var(--dim) 0%, var(--dim) 40%, var(--text) 50%, var(--dim) 60%, var(--dim) 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 1.7s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 .proposal { margin-top: 8px; display: grid; gap: 6px; }
 .diff { font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
 .diff_file { padding: 3px 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -114,7 +119,9 @@ button:hover, a { color: var(--accent); }
   .layout_presets { padding-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pulse { animation: none; }
+  .working_body, .working_ring { animation: none; }
+  .working_ring { transform: rotate(-33deg); }
+  .shimmer { animation: none; color: var(--text); background: none; }
   .customize > button span, button, .compose_box { transition: none; }
 }
 
