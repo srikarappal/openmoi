@@ -18,7 +18,8 @@ const MAX_UPDATE = 500
 const WRITING_MS = 10 * 60_000
 const MAX_WAIT_MS = 30_000
 // How long cards a new rule takes stay struck through before the view is drawn without them.
-const STRIKE_MS = 900
+// Long enough to see which cards a rule took (their fade takes 300 ms), no longer.
+const STRIKE_MS = 650
 const SETTLE_MS = 30_000
 const MORE_CURSOR = "more"
 // Past the stored items the lens may ask for more: the reader tabs then scroll their sources further.
@@ -216,7 +217,9 @@ export class ViewController {
   private async strike(context: LensContext): Promise<void> {
     const shown = [...context.rendered.values()]
     if (!shown.length) return
-    const page = await this.brain.view_page(context.view_id, [], Math.min(Math.max(shown.length, 1), MAX_UPDATE))
+    // The whole view, not as many cards as are shown: a rule taken out brings cards back, and a card they only
+    // push further down was taken by no rule.
+    const page = await this.brain.view_page(context.view_id, [], MAX_UPDATE)
     // Only what a rule takes: a view still reading or tagging says nothing sure about what stays.
     if (page.refreshing) return
     const staying = new Set(page.items.map((view_item) => view_item.item.item_id))

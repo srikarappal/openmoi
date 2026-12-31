@@ -499,6 +499,19 @@ describe("ViewController rendering", () => {
     }
   })
 
+  it("strikes no card that only moved down when a rule taken out brings others back", async () => {
+    const entry = (item_id: string) => ({ item: { item_id, title: item_id, url: `https://example.com/${item_id}` }, reasons: [] })
+    // Two cards are shown; with the rule gone two more come back above them.
+    const after = { ...PAGE, version: "v2", items: [entry("x"), entry("y"), entry("a"), entry("b")] } as unknown as ViewPage
+    const { views, context, brain } = render_setup([after, after])
+    context.rendered.set("a", entry("a").item as never)
+    context.rendered.set("b", entry("b").item as never)
+    await views.after_edit("feed")
+    // The brain is asked for the whole view, so a card further down is seen to be still there.
+    expect(brain.view_page.mock.calls[0]).toEqual(["feed", [], 500])
+    expect((context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0].type)).toEqual(["render"])
+  })
+
   it("strikes nothing when a rule takes nothing, takes everything or the view is still being read", async () => {
     const entry = (item_id: string) => ({ item: { item_id, title: item_id, url: `https://example.com/${item_id}` }, reasons: [] })
     for (const page of [{ ...PAGE, items: [entry("a"), entry("b")] }, { ...PAGE, items: [] }, { ...PAGE, items: [entry("b")], refreshing: true }]) {

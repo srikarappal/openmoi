@@ -376,6 +376,8 @@ export class Shell implements ViewHost {
     this.view_files.start()
     // In the background: has a library file you took changed since? Nothing is asked of a library you took nothing from.
     this.library_changes().catch(ignore)
+    // Asked while the schedule is read, so a lock held from before costs the first view no wait of its own.
+    const held = this.brain.lock().catch(() => null)
     await this.scheduler.prepare()
     this.scheduler.start()
     // Standing tasks you approved (watch) run again when due.
@@ -389,7 +391,7 @@ export class Shell implements ViewHost {
       .then((mirror) => mirror && this.chat.say(`Your week in openMoi.\n${format_mirror(mirror)}`))
       .catch(ignore)
     // A lock outlives quitting: openMoi opens in the view it is held to, with what is left of the day's time.
-    this.lock = await this.brain.lock().catch(() => null)
+    this.lock = await held
     if (this.lock) {
       await this.open_view(this.lock.view_id)
       return

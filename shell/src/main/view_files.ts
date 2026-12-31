@@ -4,7 +4,8 @@
 import { existsSync, readdirSync, watch, type FSWatcher } from "node:fs"
 import path from "node:path"
 
-const SETTLE_MS = 250
+// Long enough for an editor's two or three steps to be one save, short enough to feel like at once.
+const SETTLE_MS = 120
 const VIEW_FILE = /^([\w.-]+)\.md$/
 
 // The view a file in the views folder belongs to; none for an editor's hidden or temporary file.
