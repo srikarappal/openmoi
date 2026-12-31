@@ -52,7 +52,7 @@ from moi_brain.extractor_gen import generate_spec
 from moi_brain.exports import SOURCE_IDS, read_export
 from moi_brain.extractors import ExtractorSpec, ExtractorStore, page_domain, path_pattern_for
 from moi_brain.files import read_json, read_text, write_atomic
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, open_form, parse_form, script_messages
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, asked_language, open_form, parse_form, script_messages
 from moi_brain.google import GoogleAccount, GoogleError
 from moi_brain.health import HealthBook, OracleReply, RunReport, Verdict, oracle_prompt
 from moi_brain.feeds import YOUTUBE_BASE, FeedError, FeedFetcher, read_takeout
@@ -107,6 +107,7 @@ from moi_brain.relay import RelayHub
 from moi_brain.storage import PACE_WINDOW, KeepChoice, Kept, StorageReport, folder_bytes, pace, settles_at
 from moi_brain.store import Store, rewritten
 from moi_brain.tag import Tagger, is_judged, rule_topics, watch_judgments, watch_list
+from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
 from moi_brain.sharing import MAX_IMPORT, clean_import, people_names, session_reads, share_text, view_name
 from moi_brain.stories import CLUSTER_WINDOW, Updater, assign_clusters, make_vectors, story_key, story_text
@@ -161,6 +162,8 @@ class FormAsk(BaseModel):
 
     kind: Literal["cards", "made", "open"]
     words: str = ""
+    # The language the ask names ("in Spanish"), as said back; empty when it names none.
+    language: str = ""
     # An open form: the fingerprint of the ask and whether its lens is still to be written for this view.
     made_for: str = ""
     stale: bool = False
@@ -303,6 +306,10 @@ class ViewPage(BaseModel):
     open_form: str = ""
     open_form_hash: str = ""
     open_form_stale: bool = False
+    # Words are still being written for items on this page (a rewritten headline, a translation).
+    writing: bool = False
+    # The language the view is shown in, when it is not its own.
+    language: str = ""
     # Per source, the share of its items your rules let through, so the shell reads enough ahead.
     keep_rate: dict[str, float] = Field(default_factory=dict)
     # Feeds still being fetched for this view, apart from tagging.
@@ -453,6 +460,9 @@ class Brain:
         self.google = GoogleAccount(paths.google_tokens, self.http)
         self.compiler = Compiler(paths, self.gateway, self.memory, self.subscriptions)
         self.changes = Changes()
+        self.writer = Writer(self.store, self.gateway, self.changes.publish)
+        # The language you asked a view to be shown in (/as Spanish) since openMoi started; empty for its own words.
+        self.languages: dict[str, str] = {}
         self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish)
         self.updater = Updater(self.store, self.gateway, self.changes.publish)
         self.mention_finder = MentionFinder(self.store, self.gateway, self.clock, self.changes.publish)
@@ -1032,7 +1042,8 @@ class Brain:
         found: dict[str, tuple[datetime, ContentWanted]] = {}
         for view_id in self.compiler.view_ids():
             compiled = self.compiler.compiled(view_id)
-            rules = [rule for rule in compiled.rules if rule.do in ("summarize", "summarize_only")]
+            # A rewritten headline says what the article says, so the article is read for it too.
+            rules = [rule for rule in compiled.rules if rule.do in ("summarize", "summarize_only", "rewrite")]
             if not rules:
                 continue
             kept = [(item, None) for item, _, _ in self.store.collection_items([name for source in compiled.sources for name in source.collections])]
@@ -1742,17 +1753,64 @@ class Brain:
         """What asking for a view in some form (/as) comes to. Any words that name no declared form are an open
         form; stale says its lens is still to be written for this view."""
         check_view_id(view_id)
+        language = (asked_language(words) or ("", ""))[0]
         spec = parse_form(words)
         if spec is not None:
-            return FormAsk(kind="made" if FORMS[spec.form].steps else "cards", words=spec.words)
+            return FormAsk(kind="made" if FORMS[spec.form].steps else "cards", words=spec.words, language=language)
+        asked = open_form(words)
+        if asked is None and language:
+            # A language alone: the view's cards, in that language.
+            return FormAsk(kind="cards", words=words.strip(), language=language)
         asked = self.asked_form(words)
-        return FormAsk(kind="open", words=asked.words, made_for=asked.made_for, stale=self.form_stale(view_id, kind, asked))
+        return FormAsk(kind="open", words=asked.words, language=language, made_for=asked.made_for, stale=self.form_stale(view_id, kind, asked))
 
     def asked_form(self, words: str) -> OpenForm:
         asked = open_form(words)
         if asked is None:
             raise BadInput("Say which form: /as a newspaper, /as a table, /as flashcards.")
         return asked
+
+    def set_language(self, view_id: str, language: str) -> str:
+        """The language a view is shown in from now until openMoi stops, as you asked (/as Spanish); no language
+        means its own words again, whatever its file says. Returns the language as said back."""
+        named = asked_language(language)
+        if language.strip() and named is None:
+            raise BadInput(f"openMoi does not know the language {language.strip()[:40]}.")
+        self.languages[check_view_id(view_id)] = named[0] if named else ""
+        self.changes.publish()
+        return self.languages[view_id]
+
+    def view_language(self, view_id: str) -> tuple[str, str] | None:
+        """The language a view is shown in: the one you asked for, else the one its Form section names."""
+        if view_id in self.languages:
+            return asked_language(self.languages[view_id])
+        return self.compiler.form_language(view_id)
+
+    def view_writings(self, view_id: str, compiled: CompiledView) -> list[tuple[Rule | None, Writing]]:
+        """What a view has written for its items, each with the rule that says for which: its language for every
+        item, then the words of each rewrite rule."""
+        language = self.view_language(view_id)
+        translated = [(None, Writing(target=target, ask=f"Translate into {language[0]}.")) for target in ("title", "text")] if language else []
+        rewrites = [(rule, Writing(target=rule.target, ask=rule.ask, wants_article=True)) for rule in compiled.rules if rule.do == "rewrite" and rule.target and rule.ask]
+        return [*translated, *rewrites]
+
+    def with_written(self, view_id: str, compiled: CompiledView, ranked: list[ViewItem], now: datetime, circles: Circles) -> tuple[list[ViewItem], bool]:
+        """A page's items as the view shows them: with the words written for them in place of their own, and whether
+        any are still being written. Only what the page shows is asked of the writer."""
+        pairs = self.view_writings(view_id, compiled)
+        if not pairs:
+            return ranked, False
+        language = self.view_language(view_id)
+        page: list[ViewItem] = []
+        waiting = False
+        for view_item in ranked:
+            item = view_item.item
+            in_it_already = bool(language) and item.extra.get("lang") == language[1]
+            writings = [writing for rule, writing in pairs if (not in_it_already if rule is None else applies(rule, item, now, circles))]
+            waiting = self.writer.want([item], writings) or waiting
+            as_shown, original = shown(item, writings)
+            page.append(view_item.model_copy(update={"item": as_shown, "rewritten": original}) if original else view_item)
+        return page, waiting
 
     def form_stale(self, view_id: str, kind: str, asked: OpenForm) -> bool:
         """No lens is kept for this view, kind and ask: none written yet, or one written for other words."""
@@ -1869,6 +1927,7 @@ class Brain:
         saved_in = self.store.collections_of([view_item.item.item_id for view_item in ranked])
         ranked = [view_item.model_copy(update={"collections": saved_in.get(view_item.item.item_id, [])}) for view_item in ranked]
         ranked = self.with_actions(self.with_price_notes(ranked))
+        ranked, writing = self.with_written(view_id, compiled, ranked, now, circles)
         with self.lock:
             reading = view_id in self.refreshing
             refreshing = reading or self.tagger.busy or self.updater.busy or (compiled.match.kind == "mentions" and self.mention_finder.busy)
@@ -1877,6 +1936,8 @@ class Brain:
         problems = [f"{source_name(source_id)}: {status}" for source_id, status in self.status_by_source(current).items() if status != "ok"]
         if not self.tagger.healthy:
             problems.append(self.tagger.status)
+        if not self.writer.healthy:
+            problems.append(self.writer.status)
         if circles.empty and any(condition.field == "author_in" for rule in compiled.rules for condition in rule.conditions()):
             problems.append(NOBODY_KNOWN)
         problems += self.policy_warnings(compiled) + self.judgment_conflicts(compiled)
@@ -1900,6 +1961,8 @@ class Brain:
             open_form=opened.words if opened else "",
             open_form_hash=opened.made_for if opened else "",
             open_form_stale=bool(opened) and self.form_stale(view_id, "feed", opened),
+            writing=writing,
+            language=(self.view_language(view_id) or ("", ""))[0],
             keep_rate=kept_share(items, compiled.rules, now, circles),
             reading=reading,
             edition=edition.at if edition else None,
@@ -2180,6 +2243,7 @@ class Brain:
         self.gateway.settings = settings
         self.settings_problems = []
         self.tagger.retry_now()
+        self.writer.retry_now()
         return model_info(settings)
 
     def storage(self) -> StorageReport:

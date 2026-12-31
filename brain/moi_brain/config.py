@@ -62,7 +62,7 @@ PACK_URL_PATTERN = r"^(https://|http://(127\.0\.0\.1|localhost)(:\d+)?/)"
 PrivacyMode = Literal["local", "hybrid", "cloud"]
 # Features that may send item text to a hosted model in hybrid mode, if you name them, by the model tasks they make.
 CLOUD_FEATURES: dict[str, tuple[str, ...]] = {
-    "summaries": ("summarize", "update", "script"),
+    "summaries": ("summarize", "update", "script", "write"),
     "agents": ("agent_plan", "agent_read", "agent_compose"),
     "answers": ("ask",),
     "tagging": ("tag", "mentions"),

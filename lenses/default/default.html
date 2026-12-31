@@ -49,6 +49,9 @@
   .when { display: flex; gap: 8px; margin-left: auto; padding-left: 4px; white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
   .title { font: 400 clamp(21px, 2.75vw, 32px)/1.19 var(--font-reader); letter-spacing: -.035em; text-wrap: pretty; }
   .grid .title { font-size: 20px; line-height: 1.22; letter-spacing: -.02em; }
+  .own_words { font-size: 12px; color: var(--muted); }
+  .own_words summary { cursor: pointer; width: fit-content; }
+  .own_words .own { margin-top: 4px; }
   .text { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   /* What someone said is the card: set to be read, a short line set large as a quote is. */
   .post .title { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
@@ -304,6 +307,19 @@
   // A post this short is set large, as a quote is.
   const BRIEF_LENGTH = 90
 
+  // Words openMoi wrote in place of the site's own (a translation, a plain headline) say so, and the site's own are
+  // one click away. Opening them is not opening the item.
+  function own_words(view_item) {
+    const rewritten = view_item.rewritten || {}
+    const parts = [rewritten.title, rewritten.text].filter(Boolean)
+    if (!parts.length) return null
+    const node = element("details", "own_words")
+    node.append(element("summary", "", "Rewritten for you. Show the site's own words"))
+    for (const part of parts) node.append(element("div", "own", part))
+    node.addEventListener("click", (event) => event.stopPropagation())
+    return node
+  }
+
   function card(view_item) {
     const item = view_item.item
     const node = element("article", "card")
@@ -324,6 +340,8 @@
     body.append(byline(item, person))
     if (item.title) body.append(element("div", "title", item.title))
     if (item.text && item.text !== item.title && !(view_item.summary_only && item.extra.summary)) body.append(element("div", "text", item.text))
+    const own = own_words(view_item)
+    if (own) body.append(own)
     if (item.image_url && person) body.append(picture(item))
     body.append(...summary_parts(item, view_item.summary_only))
     const details = [...chosen_details(item), item.extra.rating_text, item.extra.when, item.extra.location, item.extra.site].filter(Boolean)
@@ -664,6 +682,16 @@
           if ((view_item.mentions || []).length) found.push(mention_row(view_item.item, view_item.mentions))
           if ((view_item.related || []).length) found.push(related_list(view_item.related))
           if (found.length) body.querySelector(".chips").before(...found)
+        }
+        // Words written since the card was drawn take their place; an update that says nothing of them leaves the card's words alone.
+        if (view_item.rewritten) {
+          const title = body.querySelector(".title")
+          const text = body.querySelector(".text")
+          if (title && view_item.item.title) title.textContent = view_item.item.title
+          if (text && view_item.item.text) text.textContent = view_item.item.text
+          for (const old of body.querySelectorAll(".own_words")) old.remove()
+          const own = own_words(view_item)
+          if (own && (text || title)) (text || title).after(own)
         }
         for (const old of body.querySelectorAll(".summary, .watching")) old.remove()
         if (node.dataset.summaryOnly === "1" && view_item.item.extra.summary) for (const text of body.querySelectorAll(".text")) text.remove()

@@ -66,7 +66,14 @@ test("nested rules, pins and groups shape the feed in the real app", async () =>
   const harness = await Harness.launch(world, { views: { feed } })
   try {
     await loaded(harness, "Senate debates")
-    // The pin needs the tagging pass to have named the science item, which follows the first drawing.
+    // The pin needs the tagging pass to have named the science item, which follows the first drawing. Items are
+    // added below as they are tagged, so which feed came first depends on the machine: a refresh draws the view in
+    // its ranked order, which is what the rules decide.
+    await eventually(
+      () => harness.lens_text(),
+      (value) => value.includes("pinned: topic science") && value.includes("TECH") && value.includes("NEWS"),
+    )
+    await harness.chrome.locator(".refresh").click()
     const text = await eventually(
       () => harness.lens_text(),
       (value) => value.includes("pinned: topic science") && value.indexOf("TECH") < value.indexOf("NEWS"),

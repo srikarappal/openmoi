@@ -100,6 +100,7 @@ export interface Drawing {
 export interface FormAsk {
   kind: "cards" | "made" | "open"
   words: string
+  language: string
   made_for: string
   stale: boolean
 }
@@ -282,6 +283,7 @@ export interface ViewItem {
   mentions: Array<Mention>
   group: string | null
   summary_only: boolean
+  rewritten: Record<string, string>
   collections: Array<string>
 }
 
@@ -302,6 +304,8 @@ export interface ViewPage {
   open_form: string
   open_form_hash: string
   open_form_stale: boolean
+  writing: boolean
+  language: string
   keep_rate: Record<string, number>
   reading: boolean
   edition: string | null

@@ -1,16 +1,30 @@
 #!/usr/bin/env python3
-"""A stand in for the Mac's `say` in tests: writes a silent WAV whose length follows the words (2.5 a second)."""
+"""A stand in for the Mac's `say` in tests: writes a silent WAV whose length follows the words (2.5 a second). Asked
+for its voices it lists a few, and it notes the voice each clip was spoken in when MOI_SAY_LOG names a file."""
 
+import os
 import sys
 import wave
 from pathlib import Path
 
 RATE = 8000
+VOICES = """Eddy (Spanish (Mexico)) es_MX    # Hola, me llamo Eddy.
+Paulina             es_MX    # Hola, me llamo Paulina.
+Luciana             pt_BR    # Ola, meu nome e Luciana.
+Joana (Enhanced)    pt_PT    # Ola, chamo-me Joana.
+Samantha            en_US    # Hello, my name is Samantha.
+"""
 
 
 def main() -> None:
     arguments = sys.argv[1:]
+    if arguments == ["-v", "?"]:
+        print(VOICES, end="")
+        return
     out = Path(arguments[arguments.index("-o") + 1])
+    if os.environ.get("MOI_SAY_LOG"):
+        with open(os.environ["MOI_SAY_LOG"], "a", encoding="utf-8") as log:
+            log.write(f"{arguments[arguments.index('-v') + 1] if '-v' in arguments else 'default'}\n")
     words = Path(arguments[arguments.index("-f") + 1]).read_text().split()
     seconds = max(len(words) / 2.5, 0.4)
     with wave.open(str(out), "wb") as clip:

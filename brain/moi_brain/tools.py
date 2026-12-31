@@ -7,9 +7,11 @@ entry and the function that runs it.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import wave
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -19,6 +21,9 @@ Where = Literal["brain", "shell"]
 # Where Homebrew puts programs; an app started from the Dock is not told about them.
 EXTRA_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
 SPEAK_SECONDS = 150
+VOICES_SECONDS = 10
+# A line of `say -v ?`: the voice's name, its language and region, then a sample after the hash.
+VOICE_LINE = re.compile(r"^(.+?)\s+([a-z]{2})_\w+\s+#")
 FILM_SECONDS = 600
 INSTALL_SECONDS = 1800
 FILM_FPS = 10
@@ -90,9 +95,9 @@ def missing(needs: list[str]) -> ToolNeed | None:
     return None
 
 
-def run(tool: Tool, arguments: list[str], seconds: float) -> None:
-    """Runs a tool with arguments (never through a shell); a tool that fails or takes too long is a ToolError with
-    the last of what it said."""
+def run(tool: Tool, arguments: list[str], seconds: float) -> str:
+    """Runs a tool with arguments (never through a shell) and gives back what it printed; a tool that fails or takes
+    too long is a ToolError with the last of what it said."""
     program = found(tool)
     if program is None:
         raise ToolError(f"{tool.name} is not on this Mac")
@@ -105,6 +110,7 @@ def run(tool: Tool, arguments: list[str], seconds: float) -> None:
     if done.returncode != 0:
         said = (done.stderr or done.stdout or "").strip()[-MAX_PROBLEM:]
         raise ToolError(f"{tool.name} failed: {said}" if said else f"{tool.name} failed")
+    return done.stdout
 
 
 def install(name: str) -> str:
@@ -127,12 +133,40 @@ def clip_seconds(clip: Path) -> float:
         return sound.getnframes() / float(sound.getframerate() or 1)
 
 
-def speak(text: str, out: Path) -> float:
-    """A text spoken into a WAV file by the voice of this Mac, on this Mac; how many seconds it runs."""
+def voice_rank(name: str) -> int:
+    """The better voices first: the large ones you downloaded, then the plain ones named for a person; the novelty
+    voices, which carry their language in brackets, last."""
+    return 0 if "(Premium)" in name else 1 if "(Enhanced)" in name else 3 if "(" in name else 2
+
+
+@lru_cache(maxsize=1)
+def voices() -> dict[str, str]:
+    """The best voice this Mac has for each language, by two letter code; none when the list cannot be had."""
+    try:
+        listed = run(TOOLS["say"], ["-v", "?"], VOICES_SECONDS)
+    except ToolError:
+        return {}
+    best: dict[str, str] = {}
+    for line in listed.splitlines():
+        found = VOICE_LINE.match(line)
+        if found and (found.group(2) not in best or voice_rank(found.group(1)) < voice_rank(best[found.group(2)])):
+            best[found.group(2)] = found.group(1).strip()
+    return best
+
+
+def voice_for(language: str) -> str | None:
+    """A voice of this Mac that speaks the language (a two letter code). English, or a language nobody can tell,
+    is left to the voice you chose for your Mac."""
+    return None if language in ("", "en", "und") else voices().get(language)
+
+
+def speak(text: str, out: Path, voice: str | None = None) -> float:
+    """A text spoken into a WAV file by a voice of this Mac, on this Mac; how many seconds it runs. No voice named:
+    the one you chose for your Mac."""
     words = out.with_suffix(".txt")
     words.write_text(text, encoding="utf-8")
     try:
-        run(TOOLS["say"], ["-o", str(out), "--data-format=LEI16@22050", "-f", str(words)], SPEAK_SECONDS)
+        run(TOOLS["say"], [*(["-v", voice] if voice else []), "-o", str(out), "--data-format=LEI16@22050", "-f", str(words)], SPEAK_SECONDS)
     finally:
         words.unlink(missing_ok=True)
     try:

@@ -111,6 +111,12 @@ class FormAskRequest(BaseModel):
     words: str = Field(min_length=1, max_length=300)
 
 
+class LanguageRequest(BaseModel):
+    view_id: str
+    # A language by name ("Spanish"); empty for the view's own words.
+    language: str = Field(default="", max_length=60)
+
+
 class LensAcceptRequest(BaseModel):
     view_id: str
     kind: LensKind = "feed"
@@ -702,6 +708,11 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.post("/form/language")
+def form_language(body: LanguageRequest, brain: BrainDep) -> dict[str, str]:
+    return {"language": brain.set_language(body.view_id, body.language)}
 
 
 @router.post("/lens/generate")

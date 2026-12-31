@@ -30,7 +30,8 @@ from moi_brain import tools
 from moi_brain.compile import BadInput
 from moi_brain.config import Paths
 from moi_brain.files import write_atomic
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, STEPS, Form, FormSpec, Script, Where, as_markdown, known_forms, parse_form
+from moi_brain.enrich import language
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, STEPS, Form, FormSpec, Script, Where, as_markdown, asked_language, known_forms, parse_form
 from moi_brain.items import WEB_SCHEMES, ViewItem
 from moi_brain.llm import LlmError
 from moi_brain.tools import ToolError, ToolNeed
@@ -256,15 +257,18 @@ class Renditions:
         self.done(work, target, work.spec.seconds)
 
     def voice(self, work: Work) -> None:
-        """Each scene's words spoken into a clip of its own, so a film knows how long each scene lasts."""
+        """Each scene's words spoken into a clip of its own, so a film knows how long each scene lasts. A script in
+        another language (the ask named one, or the words are in one) is spoken by a voice of that language."""
         script = work.rendition.script
         if script is None:
             raise BadInput("There is no script to speak.")
         work.folder.mkdir(parents=True, exist_ok=True)
         work.clips = []
+        asked = asked_language(work.spec.words)
+        voice = tools.voice_for(asked[1] if asked else language(" ".join(scene.narration for scene in script.scenes)))
         for number, scene in enumerate(script.scenes):
             clip = work.folder / f"clip_{number:02d}.wav"
-            work.clips.append((clip, tools.speak(scene.narration, clip)))
+            work.clips.append((clip, tools.speak(scene.narration, clip, voice)))
 
     def drawing(self, work: Work) -> Drawing:
         script = work.rendition.script

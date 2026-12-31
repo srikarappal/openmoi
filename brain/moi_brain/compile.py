@@ -20,7 +20,7 @@ from moi_brain.collections import COLLECTION_PREFIX, collection_name, is_collect
 from moi_brain.config import Paths
 from moi_brain.feeds import CHANNEL_ID, read_takeout
 from moi_brain.fields import FIELDS, WORD_SENTENCE, filter_of, rule_fields
-from moi_brain.forms import FORMS, FormSpec, OpenForm, open_form, parse_form
+from moi_brain.forms import FORMS, FormSpec, OpenForm, asked_language, open_form, parse_form
 from moi_brain.files import read_text, write_atomic
 from moi_brain.items import (
     JUDGED_PREFIX,
@@ -55,7 +55,9 @@ STORES = {"amazon": "https://www.amazon.com/s?k={query}"}
 MAX_NESTING = 4
 MAX_PARTS = 12
 GROUP_FIELDS = ("source_id", "author_handle", "topic", "media_kind", "lang")
-RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note"]
+RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite"]
+REWRITE_TARGETS = ("title", "text")
+MAX_REWRITE_ASK = 300
 # Rules that only make sense for some items: without a when they are dropped.
 NEEDS_WHEN = ("hide", "boost", "demote", "limit", "pin")
 FIXED_FIELDS = (*FIELDS, "source_id", "author_handle", "author_in", "topic", "media_kind", "text", "age_hours", "lang", "reading_minutes", "ragebait")
@@ -99,8 +101,8 @@ lead and target are names from the given sources, only for mentions and enrich; 
 RULES_PROMPT = """You turn rules written in plain words into JSON for openMoi, a personal feed reader.
 Reply with one JSON object: {"rules": [<rule>, ...], "judgments": [<judgment>, ...], "summary": "<one short sentence>"}.
 
-A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>}.
-An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only" or "note".
+A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>, "target": "title", "text" or null, "ask": <what to write, or null>}.
+An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note" or "rewrite".
 A when is a condition, or {"all": [<when>, ...]} (every part holds), {"any": [<when>, ...]} (at least one holds) or
 {"not": <when>}. Use a plain condition whenever one is enough; nest only when the words need it ("hide politics unless it
 is from Ars or from someone I know" is unless {"any": [source Ars, author_in known]}).
@@ -134,6 +136,11 @@ summary in place of the item's own text.
 "summarize" reads the whole article or video and puts a short summary on its card ("summarize videos over 20 minutes":
 when media_kind eq long_video). "note" writes a short note into the journal about items the person opens ("take notes on
 what I read"). For these two "when" may be null, meaning every item.
+"rewrite" has a writer put new words in place of an item's title or its text, with the site's own words one click away:
+target says which part and ask says exactly what to write, as an instruction to that writer ("State the fact this
+headline withholds, in at most 14 words", "Say this in plain words a ten year old follows"). "Headlines that say what
+happened", "no clickbait, just tell me" and "rewrite ... as ..." are rewrite rules of the title. when may be null,
+meaning every item: the writer leaves alone what is fine already, so a kind of headline to fix needs no judgment.
 "unless" or "except" becomes the unless condition.
 Test source_id only when the rule names a whole source ("no X", "at most 20 from YouTube"). A kind of item ("likes and
 trending notifications", "job posts", "ads") is a judgment, never a whole source. For example "Hide likes and trending
@@ -267,6 +274,9 @@ class Rule(BaseModel):
     weight: float = 0.0
     count_per_day: int | None = None
     group_field: str | None = None
+    # A rewrite rule: the part of the item new words take the place of, and what to write, as said to the writer.
+    target: str | None = None
+    ask: str | None = None
 
     @field_validator("when", "unless")
     @classmethod
@@ -396,11 +406,16 @@ class MatchSpec(BaseModel):
     summary: str = Field(default="", max_length=300)
 
 
+def form_words(text: str) -> str:
+    """A view's Form section as one line of words, without its comments and bullet marks."""
+    return " ".join(line.lstrip("*- ").strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("<!--"))
+
+
 def parse_form_section(text: str) -> tuple[FormSpec | None, OpenForm | None]:
     """A view's Form section: a form openMoi makes beside the cards (a digest, audio, a video), or any other form (a
     newspaper, a table), which is how the view itself is drawn. No model reads the section; cards, or nothing
     written, is no form at all."""
-    words = " ".join(line.lstrip("*- ").strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("<!--"))
+    words = form_words(text)
     spec = parse_form(words)
     if spec is None:
         return None, open_form(words)
@@ -670,6 +685,8 @@ def usable_rules(rules: list[Rule], judgments: list[Judgment] | None = None) -> 
             continue
         if (rule.when is None and rule.do in NEEDS_WHEN) or (rule.do == "group_by" and rule.group_field not in GROUP_FIELDS):
             continue
+        if rule.do == "rewrite" and (rule.target not in REWRITE_TARGETS or not 3 <= len((rule.ask or "").strip()) <= MAX_REWRITE_ASK):
+            continue
         usable.append(weighted(rule) if rule.do in ("boost", "demote") else rule)
     used = set().union(*(judged_names(rule) for rule in usable))
     return usable, [declared[name] for name in sorted(used)]
@@ -757,6 +774,10 @@ class Compiler:
         """Any other form a view's Form section names (a newspaper, a table), which is how the view itself is drawn.
         Read from the file as it is now: opening a view never waits for a compile."""
         return parse_form_section(section_text(parse_sections(self.view_text(view_id))[1], "form"))[1]
+
+    def form_language(self, view_id: str) -> tuple[str, str] | None:
+        """The language a view's Form section names ("A newspaper in Spanish"): as said back, and its code."""
+        return asked_language(form_words(section_text(parse_sections(self.view_text(view_id))[1], "form")))
 
     def input_hash(self, view_text: str) -> str:
         """Everything a compiled view depends on, plus the compiler's version, so a cached view made by an older

@@ -240,6 +240,8 @@ export class Shell implements ViewHost {
       say: (text) => this.chat.say(text),
       title: (view_id) => this.views.title(view_id),
       own: (view_id) => this.views.own_form(view_id),
+      language: (view_id) => this.views.language(view_id),
+      redraw: (view_id) => this.views.redraw(view_id),
       make: (view_id, words) => void this.renditions.make(view_id, words),
       write: (view_id, kind, made_for, words) => this.lens_gen.ensure(view_id, kind, made_for, words),
       reload: (view_id) => this.views.reload_lens(view_id),

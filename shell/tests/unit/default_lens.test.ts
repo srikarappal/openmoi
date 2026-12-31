@@ -141,6 +141,38 @@ describe("default lens groups and summary only cards", () => {
     expect(document.querySelectorAll(".group")).toHaveLength(0)
   })
 
+  it("says when words were rewritten and keeps the site's own one click away, without opening the item", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([{ ...view_item("a", { title: "La tasa sube", text: "El banco la sube." }), rewritten: { title: "Rates rise", text: "The bank raises them." } }, view_item("b", { title: "Plain" })], null)
+    const document = dom.window.document
+    const own = document.querySelector("[data-item-id='a'] details.own_words") as HTMLElement
+    expect(document.querySelector("[data-item-id='a'] .title")?.textContent).toBe("La tasa sube")
+    expect(own.querySelector("summary")?.textContent).toBe("Rewritten for you. Show the site's own words")
+    expect(Array.from(own.querySelectorAll(".own"), (node) => node.textContent)).toEqual(["Rates rise", "The bank raises them."])
+    expect(document.querySelector("[data-item-id='b'] .own_words")).toBeNull()
+    ;(own.querySelector("summary") as HTMLElement).click()
+    expect(moi.sent.filter((message) => message.type === "open")).toEqual([])
+  })
+
+  it("takes words written after the card was drawn in place, and leaves them alone when an update says nothing of them", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([{ ...view_item("a", { title: "Rates rise", text: "The bank raises them." }), rewritten: {} }], null)
+    const card = dom.window.document.querySelector("[data-item-id='a']") as HTMLElement
+    expect(card.querySelector(".own_words")).toBeNull()
+    moi.update([{ ...view_item("a", { title: "La tasa sube", text: "El banco la sube." }), rewritten: { title: "Rates rise", text: "The bank raises them." } }])
+    expect(card.querySelector(".title")?.textContent).toBe("La tasa sube")
+    expect(card.querySelector(".text")?.textContent).toBe("El banco la sube.")
+    expect(Array.from(card.querySelectorAll(".own_words .own"), (node) => node.textContent)).toEqual(["Rates rise", "The bank raises them."])
+    // A like or a summary comes with the item as stored: the card keeps the words it shows.
+    moi.update([{ item: view_item("a", { title: "Rates rise", text: "The bank raises them.", extra: { summary: "Short." } }).item, reasons: [] }])
+    expect(card.querySelector(".title")?.textContent).toBe("La tasa sube")
+    expect(card.querySelectorAll(".own_words")).toHaveLength(1)
+    // Its own words again: the mark goes.
+    moi.update([{ ...view_item("a", { title: "Rates rise", text: "The bank raises them." }), rewritten: {} }])
+    expect(card.querySelector(".title")?.textContent).toBe("Rates rise")
+    expect(card.querySelector(".own_words")).toBeNull()
+  })
+
   it("shows a summary in place of the text once it arrives, keeping the text until then", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     moi.render(

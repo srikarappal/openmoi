@@ -119,6 +119,8 @@ def judged_rule(text: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
 
 def view_rule(line: str) -> dict[str, Any] | None:
     text = line.lower()
+    if "say what happened" in text or text.startswith("rewrite"):
+        return {"when": None, "do": "rewrite", "target": "title", "ask": "State the fact this headline withholds, in at most 14 words."}
     if "summarize" in text:
         return {"when": condition("source_id", "eq", "youtube") if "video" in text else None, "do": "summarize"}
     if "only summaries" in text:
@@ -347,6 +349,25 @@ def lens(payload: dict[str, Any], base_url: str) -> str:
     return "Here is your lens:\n```html\n" + request["example_lens"].replace("<body>", f"<body>{banner}", 1) + "\n```"
 
 
+TRANSLATE = re.compile(r"Translate into (\w+)")
+
+
+def written_words(ask: str, item: dict[str, Any], part: str) -> str:
+    """A translation is the part's own words marked with the language; a rewritten headline is the article's summary
+    once there is one, else the headline marked plain. A headline that says KEEP is fine as it is."""
+    own = item.get(part) or ""
+    if not own or "KEEP" in own:
+        return "same"
+    if (language := TRANSLATE.search(ask)) is not None:
+        return f"[{language.group(1)}] {own}"
+    return f"Read: {item['summary']}" if item.get("summary") else f"Plainly: {own}"
+
+
+def write(payload: dict[str, Any], base_url: str) -> str:
+    request = request_of(payload)
+    return json.dumps({"written": [{"item_id": item["item_id"], "answers": {wanted["name"]: written_words(wanted["ask"], item, wanted["in_place_of"]) for wanted in request["write"]}} for item in request["items"]]})
+
+
 def form_lens(payload: dict[str, Any], base_url: str) -> str:
     """The example lens with a visible banner naming the form asked for; BROKEN forms never render items, FIXABLE
     ones only on retry."""
@@ -499,7 +520,7 @@ def script(payload: dict[str, Any], base_url: str) -> str:
     return json.dumps({"title": f"{request['view']} in brief", "scenes": scenes})
 
 
-HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "form_lens": form_lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
+HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "form_lens": form_lens, "write": write, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
 
 
 def model_reply(task: str, payload: dict[str, Any], base_url: str) -> str:

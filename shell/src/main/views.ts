@@ -12,6 +12,9 @@ import type { ReaderPool } from "./readers"
 
 // The most cards a lookup's in place update covers: every card shown, up to the brain's own limit.
 const MAX_UPDATE = 500
+// How long a view on show is followed while words are written for its cards.
+const WRITING_MS = 10 * 60_000
+const MAX_WAIT_MS = 30_000
 const SETTLE_MS = 30_000
 const MORE_CURSOR = "more"
 // Past the stored items the lens may ask for more: the reader tabs then scroll their sources further.
@@ -143,6 +146,8 @@ export class ViewController {
   private readonly complete = new Map<string, Map<string, string | null>>()
   private readonly complete_told = new Set<string>()
   private readonly own_forms = new Map<string, string>()
+  private readonly languages = new Map<string, string>()
+  private readonly writing = new Set<string>()
 
   constructor(
     private readonly brain: BrainClient,
@@ -179,6 +184,46 @@ export class ViewController {
     return page
   }
 
+  // Draws an open view again from what the brain has now: what it is shown as changed (its language), not its files.
+  async redraw(view_id: string): Promise<void> {
+    const context = this.lenses.get(view_lens_key(view_id))
+    if (context) await context.serial(() => this.render(context))
+  }
+
+  private async recheck_writing(context: LensContext): Promise<void> {
+    const page = await context.serial(() => this.brain.view_page(context.view_id, [], Math.min(Math.max(context.rendered.size, 1), MAX_UPDATE)))
+    await this.follow_writing(context, page)
+  }
+
+  // Starts following a page that says words are on their way. A follower that fails says so: silence would leave
+  // cards in the site's words with nobody knowing why.
+  private watch_writing(context: LensContext, page: ViewPage): void {
+    void this.follow_writing(context, page).catch((error) => this.hooks.notify(`Could not follow the new words for ${this.title(context.view_id)}: ${error instanceof Error ? error.message : String(error)}`))
+  }
+
+  // Words still being written for cards on show (a translation, a plain headline): each card takes them in place
+  // as they come, and nothing moves. One follower a view; it ends when the page says all is written.
+  private async follow_writing(context: LensContext, page: ViewPage): Promise<void> {
+    if (!page.writing || this.writing.has(context.key)) return
+    this.writing.add(context.key)
+    try {
+      await this.hooks.track(page.language ? `Putting ${this.title(context.view_id)} into ${page.language}` : `Rewriting ${this.title(context.view_id)}`, async () => {
+        const deadline = Date.now() + WRITING_MS
+        let current = page
+        while (current.writing && (await this.changed(current, deadline))) {
+          current = await context.serial(async () => {
+            const next = await this.brain.view_page(context.view_id, [], Math.min(Math.max(context.rendered.size, 1), MAX_UPDATE))
+            const shown = next.items.filter((view_item) => context.rendered.has(view_item.item.item_id))
+            if (shown.length) context.send({ type: "update", items: shown, cursor: null })
+            return next
+          })
+        }
+      })
+    } finally {
+      this.writing.delete(context.key)
+    }
+  }
+
   private paint(context: LensContext, page: ViewPage): void {
     this.furthest.delete(context.key)
     context.send({ type: "render", title: this.title(context.view_id), items: page.items, ...this.footer(page) })
@@ -190,6 +235,7 @@ export class ViewController {
     this.edition_end(page)
     if (page.lens_stale) this.hooks.lens_stale(context.view_id, page.layout_hash)
     this.offer_form(context, page)
+    this.watch_writing(context, page)
   }
 
   // A view whose Form section names a form comes that way too, once it has something to be made from. Any other
@@ -197,12 +243,18 @@ export class ViewController {
   private offer_form(context: LensContext, page: ViewPage): void {
     if (page.form && context.rendered.size) this.hooks.form?.(context.view_id, page.form)
     this.own_forms.set(context.view_id, page.open_form ?? "")
+    this.languages.set(context.view_id, page.language ?? "")
     if (page.open_form && page.open_form_stale) this.hooks.open_form?.(context.view_id, page.open_form, page.open_form_hash ?? "")
   }
 
   // The open form the view's own file names, as last read; empty when it names none.
   own_form(view_id: string): string {
     return this.own_forms.get(view_id) ?? ""
+  }
+
+  // The language the view was last shown in, when not its own.
+  language(view_id: string): string {
+    return this.languages.get(view_id) ?? ""
   }
 
   // A visible footer immediately requests any cursor it receives, including in saved custom lenses.
@@ -432,7 +484,10 @@ export class ViewController {
     const result = await this.brain.add_content(wanted.item_id, offline ? "offline" : "summary", content.title, content.text, content.caption_url)
     if (!result.item) return
     for (const context of this.lenses.all()) {
-      if (context.rendered.has(wanted.item_id)) context.send({ type: "update", items: [{ item: result.item, reasons: [] }], cursor: null })
+      if (!context.rendered.has(wanted.item_id)) continue
+      context.send({ type: "update", items: [{ item: result.item, reasons: [] }], cursor: null })
+      // A headline rewritten from the card alone is written again now that its article was read.
+      if (!offline && this.owns(context)) void this.recheck_writing(context).catch((error) => this.hooks.notify(`Could not look for new words for ${this.title(context.view_id)}: ${error instanceof Error ? error.message : String(error)}`))
     }
   }
 
@@ -690,7 +745,8 @@ export class ViewController {
   // Wait outside the lens queue so a slow source never blocks navigation or paging.
   private async changed(page: ViewPage, deadline: number): Promise<boolean> {
     while (Date.now() < deadline) {
-      const remaining = Math.max(1, deadline - Date.now())
+      // The brain sleeps on one call no longer than this; a later deadline is waited out in turns.
+      const remaining = Math.max(1, Math.min(deadline - Date.now(), MAX_WAIT_MS))
       if (await this.brain.wait_for_change(page.revision, remaining) !== page.revision) return true
     }
     return false
@@ -744,6 +800,7 @@ export class ViewController {
       if (page.items.length) this.stalled.delete(context.view_id)
       if (page.items.length || !page.has_more) context.send({ type: "append", items: page.items, ...this.footer(page) })
       this.offer_form(context, page)
+      this.watch_writing(context, page)
       this.report(page)
       this.edition_end(page)
       this.completeness(page)

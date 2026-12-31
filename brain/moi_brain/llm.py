@@ -59,7 +59,7 @@ def json_object_text(content: str) -> str:
 
 # Work nobody is waiting on: while a provider's limit holds, it is not sent at all, so what is left of the limit goes
 # to what you ask for yourself.
-BACKGROUND_TASKS = ("tag", "mentions", "summarize", "update")
+BACKGROUND_TASKS = ("tag", "mentions", "summarize", "update", "write")
 # A refusal that names no time holds background work back this long; a named time is believed, however far off.
 LIMIT_SECONDS = 60.0
 MAX_PROVIDER_WORDS = 240

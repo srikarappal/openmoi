@@ -158,7 +158,7 @@ def set_form(paths, words: str) -> None:
 
 def test_asking_for_a_form_says_whether_it_is_cards_made_by_steps_or_open(client):
     assert client.post("/form/ask", json={"view_id": "feed", "words": "cards"}).json()["kind"] == "cards"
-    assert client.post("/form/ask", json={"view_id": "feed", "words": "a two minute video"}).json() == {"kind": "made", "words": "a two minute video", "made_for": "", "stale": False}
+    assert client.post("/form/ask", json={"view_id": "feed", "words": "a two minute video"}).json() == {"kind": "made", "words": "a two minute video", "language": "", "made_for": "", "stale": False}
     asked = client.post("/form/ask", json={"view_id": "feed", "words": "a newspaper"}).json()
     assert (asked["kind"], asked["words"], asked["stale"]) == ("open", "a newspaper", True)
     assert len(asked["made_for"]) == 16

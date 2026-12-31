@@ -28,6 +28,7 @@ def png(width: int, height: int, color: tuple[int, int, int]) -> bytes:
 def fake_tools(monkeypatch):
     monkeypatch.setenv("MOI_SAY", str(FAKES / "say"))
     monkeypatch.setenv("MOI_FFMPEG", str(FAKES / "ffmpeg"))
+    tools.voices.cache_clear()
 
 
 def test_a_tool_is_found_where_its_setting_says_or_on_the_path(monkeypatch, tmp_path):
@@ -69,6 +70,29 @@ def test_the_voice_writes_a_clip_and_says_how_long_it_runs(fake_tools, tmp_path)
     seconds = tools.speak("Five words are spoken here", tmp_path / "clip.wav")
     assert seconds == pytest.approx(2.0, abs=0.01)
     assert not (tmp_path / "clip.txt").exists()
+
+
+def test_a_voice_of_the_language_is_picked_from_the_ones_this_mac_has(fake_tools):
+    # The larger voice wins over the plain one, and a plain one over a novelty voice.
+    assert tools.voices() == {"es": "Paulina", "pt": "Joana (Enhanced)", "en": "Samantha"}
+    assert (tools.voice_for("es"), tools.voice_for("pt")) == ("Paulina", "Joana (Enhanced)")
+    # English, a language nobody can tell and one this Mac has no voice for are left to the voice you chose.
+    assert tools.voice_for("en") is None and tools.voice_for("und") is None and tools.voice_for("te") is None
+
+
+def test_a_mac_whose_voices_cannot_be_listed_speaks_in_the_voice_you_chose(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOI_SAY", str(tmp_path / "missing"))
+    tools.voices.cache_clear()
+    assert tools.voices() == {} and tools.voice_for("es") is None
+    tools.voices.cache_clear()
+
+
+def test_a_named_voice_speaks_the_clip(fake_tools, tmp_path, monkeypatch):
+    log = tmp_path / "said.log"
+    monkeypatch.setenv("MOI_SAY_LOG", str(log))
+    tools.speak("Hola a todos", tmp_path / "a.wav", "Paulina")
+    tools.speak("Hello everyone", tmp_path / "b.wav")
+    assert log.read_text().splitlines() == ["Paulina", "default"]
 
 
 def test_film_and_sound_give_each_scene_its_own_length(fake_tools, tmp_path):

@@ -19,6 +19,7 @@ from moi_brain.tools import TOOLS
 def fake_tools(monkeypatch):
     monkeypatch.setenv("MOI_SAY", str(FAKES / "say"))
     monkeypatch.setenv("MOI_FFMPEG", str(FAKES / "ffmpeg"))
+    tools.voices.cache_clear()
 
 
 def loaded(client, view_id: str = "feed") -> dict:
@@ -81,6 +82,20 @@ def test_audio_is_each_scene_spoken_then_put_together(client, fake_tools, paths)
     # Each scene lasts its words (the stand in speaks 2.5 a second) and a breath.
     spoken = sum(len(scene["narration"].split()) / 2.5 + PAUSE_SECONDS for scene in scenes)
     assert state["seconds"] == pytest.approx(spoken, abs=0.2)
+
+
+def test_audio_asked_for_in_another_language_is_spoken_by_a_voice_of_that_language(client, services, fake_tools, monkeypatch, tmp_path):
+    log = tmp_path / "said.log"
+    monkeypatch.setenv("MOI_SAY_LOG", str(log))
+    loaded(client)
+    state, _ = make(client, "feed", "read it to me in 40 seconds, in Portuguese")
+    assert state["status"] == "ready"
+    assert set(log.read_text().splitlines()) == {"Joana (Enhanced)"}
+    # The script writer was told how it was asked, so it writes in that language.
+    assert "in Portuguese" in json.loads(services.model_calls("script")[-1]["payload"]["messages"][1]["content"])["asked_for"]
+    log.unlink()
+    make(client, "feed", "read it to me in 30 seconds")
+    assert set(log.read_text().splitlines()) == {"default"}
 
 
 def test_a_video_is_the_same_script_with_scenes_the_lens_engine_draws(client, fake_tools, paths):

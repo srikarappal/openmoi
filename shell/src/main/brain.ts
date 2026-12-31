@@ -384,6 +384,11 @@ export class BrainClient {
     return this.request("POST", "/form/ask", { view_id, kind, words })
   }
 
+  // The language a view is shown in from now until openMoi stops ("Spanish"); empty for its own words again.
+  async set_language(view_id: string, language: string): Promise<string> {
+    return (await this.request<{ language: string }>("POST", "/form/language", { view_id, language })).language
+  }
+
   // A new lens and what to accept it under: the hash of the Layout it was made for or, with form (the words of an
   // open form), the fingerprint of that ask.
   generate_lens(view_id: string, kind: LensKind, last_error?: string, form = ""): Promise<{ html: string; layout_hash: string }> {

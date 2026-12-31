@@ -149,6 +149,8 @@ export interface ViewItem {
   group?: string | null
   // A summarize_only rule matched: the card shows the summary in place of the item's own text.
   summary_only?: boolean
+  // The site's own words for each part of the item (title, text) shown rewritten or in another language.
+  rewritten?: Record<string, string>
   // The collections you keep this item in, such as read_later.
   collections?: string[]
 }
@@ -208,6 +210,8 @@ export interface PageSource {
 export interface FormAsk {
   kind: "cards" | "made" | "open"
   words: string
+  // The language the ask names ("in Spanish"), as said back; empty when it names none.
+  language: string
   // An open form: the fingerprint of the ask and whether its lens is still to be written for this view.
   made_for: string
   stale: boolean
@@ -221,6 +225,10 @@ export interface ViewPage {
   open_form?: string
   open_form_hash?: string
   open_form_stale?: boolean
+  // Words are still being written for items on this page (a rewritten headline, a translation).
+  writing?: boolean
+  // The language the view is shown in, when it is not its own.
+  language?: string
   revision: number
   view_id: string
   // The view's name as you wrote it (its # heading).

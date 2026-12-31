@@ -45,7 +45,9 @@ moi.act(item_id, action, text)         ask openMoi to do one of item.available_a
                                        reply with text); call it from the click on a button whose data-action is that
                                        action, inside the item's data-item-id element: the host checks your click landed
                                        on exactly that control and ignores the call otherwise
-Each entry of items is {"item": <Item>, "reasons": ["boost: author maya", "recent", "from x"], "related": [...], "mentions": [...]};
+Each entry of items is {"item": <Item>, "reasons": ["boost: author maya", "recent", "from x"], "related": [...], "mentions": [...], "rewritten": {...}};
+rewritten holds the site's own words for each part of the item (title, text) that openMoi shows rewritten or in another
+language: when it has any, say so on the card in small type and let a click show those words, without opening the item;
 related lists items a recipe shows with the card (a copy of the story, the product in another store, what a post
 mentions), each {item_id, title, url, price_text, label}; mentions lists names a post mentions, each {entity, status,
 can_look_up}. cursor is a string or null."""

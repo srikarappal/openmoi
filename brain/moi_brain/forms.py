@@ -29,6 +29,15 @@ MAX_SCENES = 12
 MAX_SCRIPT_ITEMS = 24
 MAX_ITEM_TEXT = 700
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "half": 0.5}
+# The languages a form may name ("in Spanish", "as Telugu"), as people write them, with their two letter codes.
+LANGUAGES = {
+    "english": "en", "spanish": "es", "español": "es", "french": "fr", "français": "fr", "german": "de", "deutsch": "de", "portuguese": "pt", "português": "pt",
+    "italian": "it", "italiano": "it", "dutch": "nl", "swedish": "sv", "polish": "pl", "turkish": "tr", "russian": "ru", "ukrainian": "uk", "greek": "el",
+    "hebrew": "he", "arabic": "ar", "persian": "fa", "hindi": "hi", "telugu": "te", "tamil": "ta", "kannada": "kn", "malayalam": "ml", "marathi": "mr",
+    "bengali": "bn", "gujarati": "gu", "punjabi": "pa", "urdu": "ur", "japanese": "ja", "korean": "ko", "chinese": "zh", "mandarin": "zh", "vietnamese": "vi",
+    "thai": "th", "indonesian": "id", "swahili": "sw",
+}  # fmt: skip
+LANGUAGE = re.compile(rf",?\s*(?:\b(?:in|into|to|as)\s+)?\b({'|'.join(LANGUAGES)})\b", re.IGNORECASE)
 # What may stand before a form's name without making it another form: "a newspaper" and "newspaper" are one.
 ARTICLE = re.compile(r"^(?:(?:back to|as)(?:\s+|$))?(?:(?:an?|the|my)(?:\s+|$))?")
 LENGTH = re.compile(rf"\b(\d+(?:\.\d+)?|{'|'.join(NUMBER_WORDS)})(?:\s+|-)?(?:an?\s+)?(seconds?|secs?|minutes?|mins?)\b", re.IGNORECASE)
@@ -140,14 +149,26 @@ def parse_form(text: str) -> FormSpec | None:
     return None
 
 
+def asked_language(words: str) -> tuple[str, str] | None:
+    """The language some words name ("a newspaper in Spanish", "Telugu"): as said back, and its two letter code."""
+    found = LANGUAGE.search(words)
+    return (found.group(1).capitalize(), LANGUAGES[found.group(1).lower()]) if found else None
+
+
+def without_language(words: str) -> str:
+    """The same words with the language taken out: what is left names the form, and a language alone leaves none."""
+    return " ".join(LANGUAGE.sub(" ", words, count=1).split()).strip(" ,")
+
+
 def open_form(text: str) -> OpenForm | None:
-    """Any other form, asked for in plain words; None when the words name a declared form or nothing at all."""
+    """Any other form, asked for in plain words; None when the words name a declared form or nothing at all. A
+    language in the ask is no part of the form: a newspaper is one form in every language."""
     words = " ".join(text.split())[:300]
-    plain = plain_ask(words)
+    plain = plain_ask(without_language(words))
     if not plain or parse_form(words) is not None:
         return None
     made_for = hashlib.sha256(plain.encode()).hexdigest()[:16]
-    return OpenForm(words=words, name=re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[:40] or made_for, made_for=made_for)
+    return OpenForm(words=without_language(words), name=re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[:40] or made_for, made_for=made_for)
 
 
 def known_forms() -> str:

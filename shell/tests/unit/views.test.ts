@@ -402,6 +402,58 @@ describe("ViewController rendering", () => {
     expect(views.own_form("feed")).toBe("")
   })
 
+  it("gives cards on show the words written for them, in place, until the page says all is written", async () => {
+    const entry = (title: string, rewritten: Record<string, string>, item_id = "a") => ({ item: { item_id, title, url: `https://example.com/${item_id}` }, reasons: [], rewritten })
+    const waiting = { ...PAGE, items: [entry("Hello", {})], writing: true, language: "Spanish" } as unknown as ViewPage
+    const written = { ...PAGE, revision: 1, items: [entry("[Spanish] Hello", { title: "Hello" }), entry("Other", {}, "b")], writing: false, language: "Spanish" } as unknown as ViewPage
+    const { views, context, hooks, brain } = render_setup([waiting, written])
+    context.rendered.set("a", waiting.items[0].item)
+    await views.show("feed")
+    const updates = () => (context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0]).filter((message) => message.type === "update")
+    await vi.waitFor(() => expect(updates()).toHaveLength(1))
+    // Only the card on show is touched, with the site's own words beside the new ones; nothing is rendered again.
+    expect(updates()[0].items).toEqual([written.items[0]])
+    expect(render_count(context)).toBe(1)
+    expect(hooks.labels).toEqual(["Putting feed into Spanish"])
+    expect(brain.wait_for_change).toHaveBeenCalledTimes(1)
+    // The brain refuses to sleep longer than half a minute on one call.
+    expect((brain.wait_for_change.mock.calls[0] as unknown as [number, number])[1]).toBeLessThanOrEqual(30_000)
+    expect(views.language("feed")).toBe("Spanish")
+  })
+
+  it("says so when it cannot follow the words being written, instead of leaving the cards as they are in silence", async () => {
+    const waiting = { ...PAGE, items: [], writing: true } as unknown as ViewPage
+    const { views, hooks, brain } = render_setup([waiting])
+    brain.wait_for_change.mockRejectedValueOnce(new Error("the brain said no"))
+    await views.show("feed")
+    await vi.waitFor(() => expect(hooks.notify).toHaveBeenCalledWith("Could not follow the new words for feed: the brain said no"))
+  })
+
+  it("follows one page of a view at a time and says Rewriting when no language is behind it", async () => {
+    const waiting = { ...PAGE, items: [], writing: true } as unknown as ViewPage
+    const still = { ...PAGE, version: "v2", items: [], writing: true } as unknown as ViewPage
+    const done = { ...PAGE, revision: 1, items: [], writing: false } as unknown as ViewPage
+    let release: (revision: number) => void = () => {}
+    const { views, hooks, brain } = render_setup([waiting, still, done])
+    brain.wait_for_change.mockImplementationOnce(() => new Promise<number>((resolve) => (release = resolve)))
+    await views.show("feed")
+    await views.show("feed")
+    expect(hooks.labels).toEqual(["Rewriting feed"])
+    release(1)
+    await vi.waitFor(() => expect(brain.view_page).toHaveBeenCalledTimes(3))
+    expect(brain.wait_for_change).toHaveBeenCalledTimes(1)
+  })
+
+  it("draws an open view again when what it is shown as changed, and leaves a closed one alone", async () => {
+    const { views, context, lenses } = render_setup([PAGE, PAGE])
+    await views.redraw("feed")
+    await views.redraw("feed")
+    expect(render_count(context)).toBe(2)
+    Object.assign(lenses, { get: () => undefined })
+    await views.redraw("feed")
+    expect(render_count(context)).toBe(2)
+  })
+
   it("after an edit renders at once, then again once the brain finished retagging", async () => {
     const busy = { ...PAGE, refreshing: true } as ViewPage
     const { views, context, brain } = render_setup([busy, PAGE, PAGE])
