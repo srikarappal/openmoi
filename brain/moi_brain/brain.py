@@ -52,7 +52,7 @@ from moi_brain.extractor_gen import generate_spec
 from moi_brain.exports import SOURCE_IDS, read_export
 from moi_brain.extractors import ExtractorSpec, ExtractorStore, page_domain, path_pattern_for
 from moi_brain.files import read_json, read_text, write_atomic
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, Script, script_messages
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, open_form, parse_form, script_messages
 from moi_brain.google import GoogleAccount, GoogleError
 from moi_brain.health import HealthBook, OracleReply, RunReport, Verdict, oracle_prompt
 from moi_brain.feeds import YOUTUBE_BASE, FeedError, FeedFetcher, read_takeout
@@ -77,8 +77,8 @@ from moi_brain.items import (
     watch_source_id,
     youtube_source_id,
 )
-from moi_brain.lens_gen import LensVerdict, generate_lens, judge_lens
-from moi_brain.lenses import LENS_KINDS, SITE_PREFIX, LensStore, lens_key
+from moi_brain.lens_gen import LensVerdict, form_layout, generate_form_lens, generate_lens, judge_lens
+from moi_brain.lenses import LENS_KINDS, SITE_PREFIX, LensStore, form_lens_key, lens_key
 from moi_brain.llm import Gateway, LlmError
 from moi_brain.mashups import (
     FOUND,
@@ -153,6 +153,17 @@ TEXT_WEIGHT = 0.6
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+class FormAsk(BaseModel):
+    """What asking for a view in some form comes to: its cards, a form openMoi makes by declared steps (a video, a
+    digest) or an open form, drawn by a lens written for it."""
+
+    kind: Literal["cards", "made", "open"]
+    words: str = ""
+    # An open form: the fingerprint of the ask and whether its lens is still to be written for this view.
+    made_for: str = ""
+    stale: bool = False
 
 
 class PageSource(BaseModel):
@@ -287,6 +298,11 @@ class ViewPage(BaseModel):
     lens_stale: bool = False
     # The words of the view's Form section when it names a form openMoi makes ("A two minute video"); else empty.
     form: str = ""
+    # The words of the view's Form section when it names any other form (a newspaper): the view is drawn that way.
+    # Stale says the lens for it is still to be written.
+    open_form: str = ""
+    open_form_hash: str = ""
+    open_form_stale: bool = False
     # Per source, the share of its items your rules let through, so the shell reads enough ahead.
     keep_rate: dict[str, float] = Field(default_factory=dict)
     # Feeds still being fetched for this view, apart from tagging.
@@ -1722,20 +1738,51 @@ class Brain:
         compiled = self.compiler.compiled(check_view_id(view_id))
         return self.lenses.is_stale(lens_key(view_id, kind), compiled.layout, compiled.layout_hash), compiled.layout_hash
 
-    def generate_lens(self, view_id: str, kind: str, last_error: str | None) -> tuple[str, str]:
-        """A new lens for the view's Layout as it is now, and the hash of that Layout, to accept it under."""
-        compiled = self.compiler.compiled(check_view_id(view_id))
-        current = self.lenses.html(lens_key(view_id, kind))
+    def form_ask(self, view_id: str, kind: str, words: str) -> FormAsk:
+        """What asking for a view in some form (/as) comes to. Any words that name no declared form are an open
+        form; stale says its lens is still to be written for this view."""
+        check_view_id(view_id)
+        spec = parse_form(words)
+        if spec is not None:
+            return FormAsk(kind="made" if FORMS[spec.form].steps else "cards", words=spec.words)
+        asked = self.asked_form(words)
+        return FormAsk(kind="open", words=asked.words, made_for=asked.made_for, stale=self.form_stale(view_id, kind, asked))
+
+    def asked_form(self, words: str) -> OpenForm:
+        asked = open_form(words)
+        if asked is None:
+            raise BadInput("Say which form: /as a newspaper, /as a table, /as flashcards.")
+        return asked
+
+    def form_stale(self, view_id: str, kind: str, asked: OpenForm) -> bool:
+        """No lens is kept for this view, kind and ask: none written yet, or one written for other words."""
+        return self.lenses.pointer(form_lens_key(view_id, kind, asked.name)).layout_hash != asked.made_for
+
+    def generate_lens(self, view_id: str, kind: str, last_error: str | None, form: str = "") -> tuple[str, str]:
+        """A new lens and what to accept it under: for the view's Layout as it is now, the hash of that Layout; with
+        form, for that open form, the fingerprint of the ask."""
+        check_view_id(view_id)
         tokens = self.paths.lens_tokens.read_text() if self.paths.lens_tokens.exists() else ""
+        if form:
+            asked = self.asked_form(form)
+            return generate_form_lens(self.gateway, asked.words, kind, self.paths.default_lens.read_text(), last_error, tokens), asked.made_for
+        compiled = self.compiler.compiled(view_id)
+        current = self.lenses.html(lens_key(view_id, kind))
         html = generate_lens(self.gateway, compiled.layout, kind, self.paths.default_lens.read_text(), last_error, current, tokens)
         return html, compiled.layout_hash
 
-    def judge_lens(self, view_id: str, kind: str, screenshot: bytes) -> LensVerdict:
+    def judge_lens(self, view_id: str, kind: str, screenshot: bytes, form: str = "") -> LensVerdict:
+        if form:
+            return judge_lens(self.gateway, form_layout(self.asked_form(form).words), kind, screenshot)
         compiled = self.compiler.compiled(check_view_id(view_id))
         return judge_lens(self.gateway, compiled.layout, kind, screenshot)
 
-    def accept_lens(self, view_id: str, kind: str, html: str, layout_hash: str | None = None) -> int:
-        """Makes a lens live, marked with the Layout it was made for: a Layout edited meanwhile still shows as stale."""
+    def accept_lens(self, view_id: str, kind: str, html: str, layout_hash: str | None = None, form: str = "") -> int:
+        """Makes a lens live, marked with the Layout it was made for: a Layout edited meanwhile still shows as stale.
+        With form, the lens is kept as that open form of the view, marked with the ask."""
+        if form:
+            asked = self.asked_form(form)
+            return self.lenses.save(form_lens_key(check_view_id(view_id), kind, asked.name), html, asked.made_for)
         compiled = self.compiler.compiled(check_view_id(view_id))
         key = lens_key(view_id, kind)
         if layout_hash and layout_hash != compiled.layout_hash and self.lenses.pointer(key).layout_hash == compiled.layout_hash:
@@ -1835,6 +1882,7 @@ class Brain:
         problems += self.policy_warnings(compiled) + self.judgment_conflicts(compiled)
         if match.kind == "time_window" and not any(app.app == "calendar" for source in compiled.sources for app in source.apps):
             problems.append(DAY_BOARD_NEEDS)
+        opened = self.compiler.open_form(view_id)
         return ViewPage(
             revision=revision,
             view_id=view_id,
@@ -1849,6 +1897,9 @@ class Brain:
             layout_hash=compiled.layout_hash,
             lens_stale=self.lenses.is_stale(lens_key(view_id, "feed"), compiled.layout, compiled.layout_hash),
             form=compiled.form.words if compiled.form else "",
+            open_form=opened.words if opened else "",
+            open_form_hash=opened.made_for if opened else "",
+            open_form_stale=bool(opened) and self.form_stale(view_id, "feed", opened),
             keep_rate=kept_share(items, compiled.rules, now, circles),
             reading=reading,
             edition=edition.at if edition else None,
@@ -2202,8 +2253,14 @@ class Brain:
         self.compiler.compiled(view_id)
         self.retag_if_needed()
 
-    def lens_html(self, view_id: str, kind: str) -> str:
-        return self.lenses.html(lens_key(check_view_id(view_id), kind))
+    def lens_html(self, view_id: str, kind: str, form: str | None = None) -> str:
+        """The lens a view is drawn by. With form, the open form asked for (/as); without, the one its own Form
+        section names. Cards, or a form whose lens is not written yet, is the view's usual lens."""
+        check_view_id(view_id)
+        asked = open_form(form) if form is not None else self.compiler.open_form(view_id)
+        if asked is not None and not self.form_stale(view_id, kind, asked):
+            return self.lenses.html(form_lens_key(view_id, kind, asked.name))
+        return self.lenses.html(lens_key(view_id, kind))
 
     def status_by_source(self, current: set[tuple[str, str]] | None = None) -> dict[str, str]:
         """One status per source id; when several feeds share it, a problem with any of them wins over ok.

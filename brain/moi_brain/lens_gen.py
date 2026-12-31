@@ -1,9 +1,13 @@
-"""Lens generation: the smart model changes the current lens for a view's Layout text.
+"""Lens generation: the smart model changes the current lens for a view's Layout text, or writes the lens that draws
+a view in an open form (a newspaper, a table, flashcards).
 
 Patch mode first: the model answers with small find and replace edits on the lens now live (the default lens when
 there is none yet), which keeps what already works. When it asks for a rewrite, or its edits do not apply, it writes
 the whole lens instead, starting from the example. The model sees the layout words, the item schema, the helper API,
 the shared design tokens and lens code. Never your items.
+
+A form's lens is written whole (cards are no start for a newspaper), once for a view and an ask. It meets the same
+contract and passes the same gates as any lens, so drawing the view that way afterwards needs no model.
 """
 
 import base64
@@ -92,6 +96,17 @@ grouping, density, what is shown or left out, emphasis. Ignore the made up text 
 Reply with one JSON object: {"matches": true or false, "problem": "<what does not follow the layout, one sentence, or empty>"}."""
 
 
+FORM_ASK = """Draw this view as: {words}.
+Design the whole page as that form, with the structure and the furniture people know it by. A newspaper has a nameplate with the view's title, a lead story and columns of shorter ones. A table has a header row and one row an item, with a column for each field worth comparing. Flashcards show one side and turn over on a click. A timeline runs along the items' dates. Large type shows a few words a screen. A comic is panels with captions and speech.
+Show every item you are given, in the order given, each in an element carrying its data-item-id; the first ones may be larger. Make up no content: every word and picture comes from the fields of the items.
+A click that only turns a card over, sorts a column or opens a panel must not open the item: there, only its title or a control named for it calls moi.open."""
+
+
+def form_layout(words: str) -> str:
+    """What the lens writer and the judge are told a form's page has to be."""
+    return FORM_ASK.format(words=words.strip())
+
+
 class LensVerdict(BaseModel):
     verdict: str = "skipped"
     problem: str = ""
@@ -164,6 +179,15 @@ def generate_lens(gateway: Gateway, layout: str, kind: str, example: str, last_e
         except (InvalidReply, LensPatchError):
             pass
     reply = gateway.complete_text("smart", "lens", lens_messages(layout, kind, example, last_error, tokens), contains_user_content=False)
+    return html_document(reply)
+
+
+def generate_form_lens(gateway: Gateway, words: str, kind: str, example: str, last_error: str | None, tokens_css: str = "") -> str:
+    """The lens that draws a view's items in the form asked for, written whole from `example`."""
+    if kind not in LENS_KINDS:
+        raise ValueError(f"unknown lens kind {kind}")
+    payload = {**lens_payload(form_layout(words), kind, last_error, token_names(tokens_css)), "form": words.strip(), "example_lens": example}
+    reply = gateway.complete_text("smart", "form_lens", [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": json.dumps(payload)}], contains_user_content=False)
     return html_document(reply)
 
 

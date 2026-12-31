@@ -31,6 +31,12 @@ def lens_key(view_id: str, kind: str) -> str:
     return view_id if kind == "feed" else f"{view_id}@{kind}"
 
 
+def form_lens_key(view_id: str, kind: str, name: str) -> str:
+    """The folder of the lens that draws a view in an open form (a newspaper, a table): feed@as_newspaper. No lens
+    kind starts with "as_", so a form never meets a kind."""
+    return f"{lens_key(view_id, kind)}@as_{name}"
+
+
 class LensStore:
     def __init__(self, default_path: Path, lenses_dir: Path):
         self.default_path = default_path

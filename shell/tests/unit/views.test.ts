@@ -370,6 +370,38 @@ describe("ViewController rendering", () => {
     expect(hooks.echo).toHaveBeenCalledWith("I understood: Reading X. No shorts.")
   })
 
+  it("loads the lens as the form you asked for, and as the view's own when you asked for none", async () => {
+    const { views, context, lenses, brain, hooks } = render_setup([])
+    Object.assign(lenses, { get: () => undefined })
+    await views.show("feed")
+    expect(brain.lens).toHaveBeenLastCalledWith("feed", "feed", undefined)
+    Object.assign(hooks, { drawn_as: (view_id: string) => (view_id === "feed" ? "a newspaper" : undefined) })
+    await views.show("feed")
+    expect(brain.lens).toHaveBeenLastCalledWith("feed", "feed", "a newspaper")
+    Object.assign(lenses, { get: () => context })
+    await views.reload_lens("feed")
+    expect(brain.lens).toHaveBeenCalledTimes(3)
+    expect(brain.lens).toHaveBeenLastCalledWith("feed", "feed", "a newspaper")
+    expect(lenses.load).toHaveBeenCalledExactlyOnceWith(context, "<p>lens</p>")
+  })
+
+  it("asks for the lens of the view's own form while none is written, and knows what the file names", async () => {
+    const paper = { ...PAGE, open_form: "A newspaper", open_form_hash: "ask1", open_form_stale: true } as ViewPage
+    const written = { ...paper, version: "v2", open_form_stale: false } as ViewPage
+    const plain = { ...PAGE, version: "v3" } as ViewPage
+    const { views, hooks } = render_setup([paper, written, plain])
+    const open_form = vi.fn()
+    Object.assign(hooks, { open_form })
+    expect(views.own_form("feed")).toBe("")
+    await views.show("feed")
+    expect(open_form).toHaveBeenCalledExactlyOnceWith("feed", "A newspaper", "ask1")
+    expect(views.own_form("feed")).toBe("A newspaper")
+    await views.show("feed")
+    expect(open_form).toHaveBeenCalledTimes(1)
+    await views.show("feed")
+    expect(views.own_form("feed")).toBe("")
+  })
+
   it("after an edit renders at once, then again once the brain finished retagging", async () => {
     const busy = { ...PAGE, refreshing: true } as ViewPage
     const { views, context, brain } = render_setup([busy, PAGE, PAGE])

@@ -97,6 +97,13 @@ export interface Drawing {
   scenes: Array<SceneCard>
 }
 
+export interface FormAsk {
+  kind: "cards" | "made" | "open"
+  words: string
+  made_for: string
+  stale: boolean
+}
+
 export interface Item {
   item_id: string
   source_id: string
@@ -292,6 +299,9 @@ export interface ViewPage {
   layout_hash: string
   lens_stale: boolean
   form: string
+  open_form: string
+  open_form_hash: string
+  open_form_stale: boolean
   keep_rate: Record<string, number>
   reading: boolean
   edition: string | null

@@ -44,6 +44,7 @@ import { RelayLink } from "./relay_link"
 import { ActionController, TabPage, loaded, type ActionPage } from "./actions"
 import { AgentWatcher } from "./agent_watch"
 import { Player } from "./player"
+import { OpenForms } from "./open_forms"
 import { RenditionMaker } from "./renditions"
 import { SceneStudio } from "./scenes"
 import { SmokeTester } from "./smoke"
@@ -114,6 +115,7 @@ export class Shell implements ViewHost {
   readonly player: Player
   // Makes a view into another form (a digest, audio, a video, a poster) and puts it on the stage.
   readonly renditions: RenditionMaker
+  readonly forms: OpenForms
   readonly actions: ActionController
   readonly agents: AgentWatcher
   private omnibox: Omnibox | null = null
@@ -186,7 +188,7 @@ export class Shell implements ViewHost {
       view_created: (view_id) => this.on_view_created(view_id),
       shopping: (view_id, created) => this.on_shopping(view_id, created),
       app_allowed: () => this.run({ type: "refresh" }),
-      make_as: (view_id, words) => void this.renditions.make(view_id, words),
+      make_as: (view_id, words) => void this.forms.ask(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be shown as ${words}: ${explain(error)}`)),
       everything_deleted: (boot) => this.start_over(boot),
       model_changed: () => {
         this.views.recheck(this.chat_view_id).catch((error) => this.notify(String(error)))
@@ -231,8 +233,16 @@ export class Shell implements ViewHost {
     })
     this.lens_gen = new LensGenerator(brain, new SmokeTester(this.lens_preload, this.lens_tokens, path.join(dist_dir, "axe.min.js")), {
       say: (text) => this.chat.say(text),
-      on_new_lens: (view_id, kind) => this.reload_lens(view_id, kind),
+      on_new_lens: (view_id, kind, form) => (form ? this.forms.written(view_id, form) : this.reload_lens(view_id, kind)),
       track: (label, work) => this.activity.track(label, work),
+    })
+    this.forms = new OpenForms(brain, {
+      say: (text) => this.chat.say(text),
+      title: (view_id) => this.views.title(view_id),
+      own: (view_id) => this.views.own_form(view_id),
+      make: (view_id, words) => void this.renditions.make(view_id, words),
+      write: (view_id, kind, made_for, words) => this.lens_gen.ensure(view_id, kind, made_for, words),
+      reload: (view_id) => this.views.reload_lens(view_id),
     })
     this.views = new ViewController(brain, this.lenses, this.readers, {
       ready_for_sources: () => this.scheduler.ready_for_sources(),
@@ -245,6 +255,8 @@ export class Shell implements ViewHost {
       echo: (text) => this.chat.say(text),
       less_like_this: (view_id, item) => this.less_like_this(view_id, item),
       lens_stale: (view_id, layout_hash) => this.lens_gen.ensure(view_id, "feed", layout_hash),
+      open_form: (view_id, words, made_for) => void this.forms.standing(view_id, words, made_for),
+      drawn_as: (view_id) => this.forms.of(view_id),
       form: (view_id, words) => void this.renditions.ensure(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be made into ${words}: ${explain(error)}`)),
       alert: (alert) => this.alert(alert),
       track: (label, work) => this.activity.track(label, work),

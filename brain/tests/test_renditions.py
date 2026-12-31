@@ -206,8 +206,10 @@ def test_a_view_says_the_form_its_form_section_names(client, paths, brain):
     assert client.post("/view/feed", json={}).json()["form"] == "A two minute video"
     assert brain.compiler.compiled("feed").form.model_dump() == {"form": "video", "seconds": 120, "words": "A two minute video"}
     (paths.views / "feed.md").write_text((paths.views / "feed.md").read_text().replace("* A two minute video", "* A hologram"))
+    # Any other words are a form too: one the view itself is drawn in, with nothing to warn about.
     page = client.post("/view/feed", json={}).json()
-    assert page["form"] == "" and any(warning.startswith("No form openMoi knows in: A hologram") for warning in page["warnings"])
+    assert (page["form"], page["open_form"], page["open_form_stale"]) == ("", "A hologram", True)
+    assert not any("form" in warning.lower() for warning in page["warnings"])
 
 
 def probe(path: Path) -> list[str]:

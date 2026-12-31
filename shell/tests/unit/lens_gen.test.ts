@@ -28,11 +28,11 @@ describe("LensGenerator", () => {
   it("accepts a lens that passes the smoke test and reloads it", async () => {
     const { generator, brain, smoke, hooks } = make_generator([null])
     await generator.ensure("feed", "feed", "layout1")
-    expect(brain.generate_lens).toHaveBeenCalledWith("feed", "feed", undefined)
+    expect(brain.generate_lens).toHaveBeenCalledWith("feed", "feed", undefined, "")
     expect(smoke.check).toHaveBeenCalledWith("<html>lens</html>", "feed")
-    expect(brain.judge_lens).toHaveBeenCalledWith("feed", "feed", SHOT)
-    expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>lens</html>", "layout1")
-    expect(hooks.on_new_lens).toHaveBeenCalledWith("feed", "feed")
+    expect(brain.judge_lens).toHaveBeenCalledWith("feed", "feed", SHOT, "")
+    expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>lens</html>", "layout1", "")
+    expect(hooks.on_new_lens).toHaveBeenCalledWith("feed", "feed", "")
     expect(said(hooks)[1]).toBe("New look for feed is live (version 3).")
     expect(hooks.labels).toEqual(["Designing a new look for feed"])
     expect(said(hooks)[0]).toBe("Building a new look for feed: the model writes it, then openMoi tests it before it goes live.")
@@ -51,7 +51,7 @@ describe("LensGenerator", () => {
   it("retries with the test gate problem", async () => {
     const { generator, brain } = make_generator(["0 of 30 items were not rendered", null])
     await generator.ensure("site_shop.example", "listing", "layout1")
-    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "site_shop.example", "listing", "0 of 30 items were not rendered")
+    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "site_shop.example", "listing", "0 of 30 items were not rendered", "")
     expect(brain.accept_lens).toHaveBeenCalledTimes(1)
   })
 
@@ -75,15 +75,15 @@ describe("LensGenerator", () => {
     const generate = vi.fn().mockResolvedValueOnce(made("<script>fetch('https://evil.example')</script>")).mockResolvedValue(made("<html>lens</html>"))
     const { generator, brain, smoke } = make_generator([null], generate)
     await generator.ensure("feed", "feed", "layout1")
-    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "feed", "feed", "the lens uses fetch, which lenses may not do")
+    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "feed", "feed", "the lens uses fetch, which lenses may not do", "")
     expect(smoke.check).toHaveBeenCalledTimes(1)
-    expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>lens</html>", "layout1")
+    expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>lens</html>", "layout1", "")
   })
 
   it("tries again when the visual judge says the look differs, and accepts when it matches or cannot judge", async () => {
     const { generator, brain } = make_generator([null, null], undefined, [{ verdict: "differs", problem: "one column, not two" }, { verdict: "matches", problem: "" }])
     await generator.ensure("feed", "feed", "layout1")
-    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "feed", "feed", "it does not look the way the layout asks: one column, not two")
+    expect(brain.generate_lens).toHaveBeenNthCalledWith(2, "feed", "feed", "it does not look the way the layout asks: one column, not two", "")
     expect(brain.accept_lens).toHaveBeenCalledTimes(1)
   })
 
@@ -130,6 +130,41 @@ describe("LensGenerator", () => {
     release()
     await first
     expect(brain.accept_lens.mock.calls.map((call) => (call as unknown[])[3])).toEqual(["layoutB", "layoutA"])
+  })
+
+  it("writes the lens of an open form once, under the ask, and leaves the news of it to whoever shows it", async () => {
+    const { generator, brain, hooks } = make_generator([null], vi.fn(async () => made("<html>paper</html>", "ask1")), [{ verdict: "matches", problem: "" }])
+    await generator.ensure("feed", "feed", "ask1", "a newspaper")
+    expect(brain.generate_lens).toHaveBeenCalledWith("feed", "feed", undefined, "a newspaper")
+    expect(brain.judge_lens).toHaveBeenCalledWith("feed", "feed", SHOT, "a newspaper")
+    expect(brain.accept_lens).toHaveBeenCalledWith("feed", "feed", "<html>paper</html>", "ask1", "a newspaper")
+    expect(hooks.on_new_lens).toHaveBeenCalledWith("feed", "feed", "a newspaper")
+    expect(hooks.labels).toEqual(["Drawing feed as a newspaper"])
+    expect(said(hooks)).toEqual(["Drawing feed as a newspaper: the model writes that form once, then openMoi tests it and keeps it. From then on it opens at once."])
+  })
+
+  it("tells a form that keeps failing its tests apart from a look, and does not try the same ask again", async () => {
+    const { generator, brain, hooks } = make_generator(["no items", null, null], undefined, [{ verdict: "differs", problem: "cards, not a comic" }, { verdict: "differs", problem: "still cards" }])
+    await generator.ensure("feed", "feed", "ask1", "a comic")
+    expect(brain.generate_lens).toHaveBeenNthCalledWith(3, "feed", "feed", "it does not look the way the form asks: cards, not a comic", "a comic")
+    expect(brain.accept_lens).not.toHaveBeenCalled()
+    expect(hooks.on_new_lens).not.toHaveBeenCalled()
+    expect(said(hooks).at(-1)).toBe("feed as a comic did not work after 3 tries (it does not look the way the form asks: still cards). It stays as it is.")
+    await generator.ensure("feed", "feed", "ask1", "a comic")
+    expect(brain.generate_lens).toHaveBeenCalledTimes(3)
+  })
+
+  it("builds a form beside the view's own look, each on its own", async () => {
+    const generate = vi.fn(async (_view_id: string, _kind: string, _last_error?: string, form = "") => made("<html>lens</html>", form ? "ask1" : "layout1"))
+    const { generator, brain } = make_generator([null, null, null], generate as never)
+    await Promise.all([generator.ensure("feed", "feed", "layout1"), generator.ensure("feed", "feed", "ask1", "a newspaper"), generator.ensure("feed", "feed", "ask1", "a newspaper")])
+    expect(brain.generate_lens.mock.calls.map((call) => (call as unknown[])[3])).toEqual(["", "a newspaper"])
+  })
+
+  it("says so when the brain cannot write a form", async () => {
+    const { generator, hooks } = make_generator([], vi.fn(async () => Promise.reject(new Error("the model is not set up"))))
+    await generator.ensure("feed", "feed", "ask1", "a table")
+    expect(said(hooks).at(-1)).toBe("Could not draw feed as a table: the model is not set up")
   })
 
   it("runs one build per view and kind at a time", async () => {

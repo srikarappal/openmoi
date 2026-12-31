@@ -33,7 +33,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
   { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
-  { name: "/as", usage: "/as <a digest | audio | a video | a poster> [how long, for whom]", summary: "this view in another form, made from what it shows now: to read, hear or watch" },
+  { name: "/as", usage: "/as <a newspaper | a table | flashcards | any form | a digest | audio | a video | a poster | cards>", summary: "this view in another form: drawn another way, or made into something to read, hear or watch" },
   { name: "/google", usage: "/google [connect]", summary: "sign in to Google in your browser so YouTube subscriptions come from your account" },
   { name: "/help", usage: "/help", summary: "list the commands" },
 ]

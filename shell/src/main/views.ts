@@ -44,6 +44,10 @@ export interface ViewHooks {
   lens_stale(view_id: string, layout_hash: string): void
   // The view's Form section names a form (a digest, audio, a video): it comes that way besides its cards.
   form?(view_id: string, words: string): void
+  // The view's Form section names any other form (a newspaper) and no lens is written for it yet.
+  open_form?(view_id: string, words: string, made_for: string): void
+  // What you asked the view to be drawn as (/as), when you did: its lens is loaded as that.
+  drawn_as?(view_id: string): string | undefined
   // A watched page changed in a way a view keeps.
   alert(alert: WatchAlert): void
   track: Track
@@ -138,6 +142,7 @@ export class ViewController {
   // Per view, the newest first sources whose reader got back to what was read before, with since when.
   private readonly complete = new Map<string, Map<string, string | null>>()
   private readonly complete_told = new Set<string>()
+  private readonly own_forms = new Map<string, string>()
 
   constructor(
     private readonly brain: BrainClient,
@@ -149,7 +154,7 @@ export class ViewController {
   // Opens the view's lens, or re-renders an open one whose files changed since it last rendered.
   async show(view_id: string): Promise<LensContext> {
     const existing = this.lenses.get(view_lens_key(view_id))
-    if (!existing) return this.lenses.open(view_lens_key(view_id), view_id, await this.brain.lens(view_id, "feed"))
+    if (!existing) return this.lenses.open(view_lens_key(view_id), view_id, await this.brain.lens(view_id, "feed", this.hooks.drawn_as?.(view_id)))
     await existing.serial(async () => {
       const page = await this.brain.view_page(view_id, [])
       if (render_version(page) !== this.versions.get(view_id)) this.paint(existing, page)
@@ -187,9 +192,17 @@ export class ViewController {
     this.offer_form(context, page)
   }
 
-  // A view whose Form section names a form comes that way too, once it has something to be made from.
+  // A view whose Form section names a form comes that way too, once it has something to be made from. Any other
+  // form it names is how the view is drawn: its lens is written the first time.
   private offer_form(context: LensContext, page: ViewPage): void {
     if (page.form && context.rendered.size) this.hooks.form?.(context.view_id, page.form)
+    this.own_forms.set(context.view_id, page.open_form ?? "")
+    if (page.open_form && page.open_form_stale) this.hooks.open_form?.(context.view_id, page.open_form, page.open_form_hash ?? "")
+  }
+
+  // The open form the view's own file names, as last read; empty when it names none.
+  own_form(view_id: string): string {
+    return this.own_forms.get(view_id) ?? ""
   }
 
   // A visible footer immediately requests any cursor it receives, including in saved custom lenses.
@@ -704,7 +717,7 @@ export class ViewController {
   // Loads the view's current lens HTML; the lens announces ready and gets a fresh render.
   async reload_lens(view_id: string): Promise<void> {
     const context = this.lenses.get(view_lens_key(view_id))
-    if (context) await this.lenses.load(context, await this.brain.lens(view_id, "feed"))
+    if (context) await this.lenses.load(context, await this.brain.lens(view_id, "feed", this.hooks.drawn_as?.(view_id)))
   }
 
   // Who you follow changes who counts as a stranger, so an open lens shows the view again by the new circles.

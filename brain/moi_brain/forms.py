@@ -5,8 +5,13 @@ something to read, to hear or to watch: the same items, another form. An entry n
 it, the steps that make it and the kind of file that comes out. Every form starts from one script written from the
 view's items, so a new form (a comic, a podcast in two voices) is one more entry and at most one more step; the
 compiler, the chat command, the maker and the stage take it from there and none of them names a form of its own.
+
+Any other words (a newspaper, a table, flashcards) are an open form: nothing here says how it is made. The model
+writes a lens for it once, the lens is tested and kept, and from then on the view's items are drawn that way with no
+model at all.
 """
 
+import hashlib
 import json
 import re
 from typing import Any, Literal
@@ -24,6 +29,8 @@ MAX_SCENES = 12
 MAX_SCRIPT_ITEMS = 24
 MAX_ITEM_TEXT = 700
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "half": 0.5}
+# What may stand before a form's name without making it another form: "a newspaper" and "newspaper" are one.
+ARTICLE = re.compile(r"^(?:(?:back to|as)(?:\s+|$))?(?:(?:an?|the|my)(?:\s+|$))?")
 LENGTH = re.compile(rf"\b(\d+(?:\.\d+)?|{'|'.join(NUMBER_WORDS)})(?:\s+|-)?(?:an?\s+)?(seconds?|secs?|minutes?|mins?)\b", re.IGNORECASE)
 
 
@@ -107,14 +114,40 @@ def asked_seconds(text: str) -> int | None:
     return int(min(max(seconds, MIN_SECONDS), MAX_SECONDS))
 
 
+class OpenForm(BaseModel):
+    """A form with no steps declared here, as someone asked for it: name is the folder its lens is kept in and
+    made_for the fingerprint of the ask, so a lens written for other words is not taken for this one."""
+
+    words: str
+    name: str
+    made_for: str
+
+
+def plain_ask(words: str) -> str:
+    """An ask without its article and closing mark, in small letters: "A newspaper." is "newspaper"."""
+    return ARTICLE.sub("", " ".join(words.lower().split()), count=1).strip(" .!?")
+
+
 def parse_form(text: str) -> FormSpec | None:
-    """The form some plain words ask for; None when they name none openMoi makes."""
+    """The declared form some plain words ask for; None when they name none of them."""
     words = " ".join(text.split())[:300]
     lowered = words.lower()
     for form in DECLARED:
-        if any(re.search(rf"\b{re.escape(word)}\b", lowered) for word in form.words):
+        # A form that is made is named by a word anywhere in the ask. Cards are named alone: "flash cards" and "a
+        # bulleted list" are forms of their own.
+        if (any(re.search(rf"\b{re.escape(word)}\b", lowered) for word in form.words) if form.steps else plain_ask(lowered) in form.words):
             return FormSpec(form=form.name, seconds=asked_seconds(lowered) or form.seconds, words=words)
     return None
+
+
+def open_form(text: str) -> OpenForm | None:
+    """Any other form, asked for in plain words; None when the words name a declared form or nothing at all."""
+    words = " ".join(text.split())[:300]
+    plain = plain_ask(words)
+    if not plain or parse_form(words) is not None:
+        return None
+    made_for = hashlib.sha256(plain.encode()).hexdigest()[:16]
+    return OpenForm(words=words, name=re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[:40] or made_for, made_for=made_for)
 
 
 def known_forms() -> str:

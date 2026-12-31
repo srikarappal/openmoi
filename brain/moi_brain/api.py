@@ -7,12 +7,12 @@ from datetime import datetime
 from operator import attrgetter
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, LookupStart, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
@@ -101,6 +101,14 @@ class LensGenerateRequest(BaseModel):
     view_id: str
     kind: LensKind = "feed"
     last_error: str | None = Field(default=None, max_length=2000)
+    # The words of an open form (a newspaper, a table): the lens is written for that form, not for the Layout.
+    form: str = Field(default="", max_length=300)
+
+
+class FormAskRequest(BaseModel):
+    view_id: str
+    kind: LensKind = "feed"
+    words: str = Field(min_length=1, max_length=300)
 
 
 class LensAcceptRequest(BaseModel):
@@ -109,6 +117,7 @@ class LensAcceptRequest(BaseModel):
     html: str = Field(min_length=1, max_length=MAX_LENS_HTML)
     # The Layout hash the lens was generated for; without it, the Layout's hash now.
     layout_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{8,64}$")
+    form: str = Field(default="", max_length=300)
 
 
 class LensJudgeRequest(BaseModel):
@@ -116,6 +125,7 @@ class LensJudgeRequest(BaseModel):
     kind: LensKind = "feed"
     # A PNG screenshot of the lens with made up items, base64.
     screenshot: str = Field(min_length=1, max_length=MAX_SCREENSHOT)
+    form: str = Field(default="", max_length=300)
 
 
 class ExtractorGenerateRequest(BaseModel):
@@ -685,13 +695,18 @@ def discard_edit(body: ProposalRequest, brain: BrainDep) -> dict[str, str]:
 
 
 @router.get("/lens/{view_id}", response_class=HTMLResponse)
-def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed") -> str:
-    return brain.lens_html(view_id, kind)
+def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated[str | None, Query(max_length=300)] = None) -> str:
+    return brain.lens_html(view_id, kind, form)
+
+
+@router.post("/form/ask")
+def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
+    return brain.form_ask(body.view_id, body.kind, body.words)
 
 
 @router.post("/lens/generate")
 def generate_lens(body: LensGenerateRequest, brain: BrainDep) -> dict[str, str]:
-    html, layout_hash = brain.generate_lens(body.view_id, body.kind, body.last_error)
+    html, layout_hash = brain.generate_lens(body.view_id, body.kind, body.last_error, body.form)
     return {"html": html, "layout_hash": layout_hash}
 
 
@@ -703,12 +718,12 @@ def judge_lens(body: LensJudgeRequest, brain: BrainDep) -> LensVerdict:
         raise HTTPException(status_code=422, detail="the screenshot is not base64") from error
     if not screenshot.startswith(PNG_SIGNATURE):
         raise HTTPException(status_code=422, detail="the screenshot is not a PNG")
-    return brain.judge_lens(body.view_id, body.kind, screenshot)
+    return brain.judge_lens(body.view_id, body.kind, screenshot, body.form)
 
 
 @router.post("/lens/accept")
 def accept_lens(body: LensAcceptRequest, brain: BrainDep) -> dict[str, int]:
-    return {"version": brain.accept_lens(body.view_id, body.kind, body.html, body.layout_hash)}
+    return {"version": brain.accept_lens(body.view_id, body.kind, body.html, body.layout_hash, body.form)}
 
 
 @router.get("/extractor")

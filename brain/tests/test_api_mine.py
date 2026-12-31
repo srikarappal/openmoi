@@ -149,3 +149,90 @@ def test_explicit_layout_only_sends_design_to_the_model_after_confirmation(clien
     assert client.post("/lens/accept", json={"view_id": "feed", **made}).status_code == 400
     assert '<body data-layout="grid">' in client.get("/lens/feed").text
     assert not client.post("/view/feed", json={}).json()["lens_stale"]
+
+
+def set_form(paths, words: str) -> None:
+    view = paths.views / "feed.md"
+    view.write_text(f"{view.read_text().rstrip()}\n\n## Form\n* {words}\n")
+
+
+def test_asking_for_a_form_says_whether_it_is_cards_made_by_steps_or_open(client):
+    assert client.post("/form/ask", json={"view_id": "feed", "words": "cards"}).json()["kind"] == "cards"
+    assert client.post("/form/ask", json={"view_id": "feed", "words": "a two minute video"}).json() == {"kind": "made", "words": "a two minute video", "made_for": "", "stale": False}
+    asked = client.post("/form/ask", json={"view_id": "feed", "words": "a newspaper"}).json()
+    assert (asked["kind"], asked["words"], asked["stale"]) == ("open", "a newspaper", True)
+    assert len(asked["made_for"]) == 16
+    assert client.post("/form/ask", json={"view_id": "feed", "words": " "}).status_code == 400
+    assert client.post("/form/ask", json={"view_id": "feed", "words": ""}).status_code == 422
+    assert client.post("/form/ask", json={"view_id": "no such view!", "words": "a newspaper"}).status_code == 400
+
+
+def test_an_open_form_is_written_once_kept_for_the_view_and_served_without_a_model(client, services):
+    cards = client.get("/lens/feed").text
+    made = client.post("/lens/generate", json={"view_id": "feed", "form": "a newspaper"}).json()
+    asked = client.post("/form/ask", json={"view_id": "feed", "words": "a newspaper"}).json()
+    assert made["layout_hash"] == asked["made_for"]
+    assert "Form: a newspaper" in made["html"]
+    # The form is written whole: nobody patches the cards into a newspaper.
+    assert services.model_calls("lens_patch") == [] and services.model_calls("lens") == []
+    [call] = services.model_calls("form_lens")
+    request = json.loads(call["payload"]["messages"][1]["content"])
+    assert request["form"] == "a newspaper"
+    assert request["layout"].startswith("Draw this view as: a newspaper.")
+    assert "Show every item you are given" in request["layout"]
+    assert client.get("/debug").json()["llm_calls"][-1]["contained_user_content"] is False
+    # Until it is accepted the view is drawn as before, whoever asks.
+    assert client.get("/lens/feed", params={"form": "a newspaper"}).text == cards
+    assert client.post("/lens/accept", json={"view_id": "feed", "html": made["html"], "layout_hash": made["layout_hash"], "form": "a newspaper"}).json() == {"version": 1}
+    assert client.post("/form/ask", json={"view_id": "feed", "words": "Newspaper"}).json()["stale"] is False
+    assert client.get("/lens/feed", params={"form": "newspaper"}).text == made["html"]
+    # The view itself is untouched: its cards, its Layout and its other kinds of page.
+    assert client.get("/lens/feed").text == cards
+    assert client.get("/lens/feed", params={"form": "cards"}).text == cards
+    assert client.get("/lens/feed", params={"form": "a comic"}).text == cards
+    assert "Form:" not in client.get("/lens/feed", params={"kind": "listing", "form": "a newspaper"}).text
+    assert client.post("/view/feed", json={}).json()["lens_stale"] is False
+    assert len(services.model_calls("form_lens")) == 1
+
+
+def test_a_form_that_fails_its_tests_is_written_again_with_what_failed(client, services):
+    broken = client.post("/lens/generate", json={"view_id": "feed", "form": "a FIXABLE comic"}).json()["html"]
+    assert "Form:" not in broken
+    fixed = client.post("/lens/generate", json={"view_id": "feed", "form": "a FIXABLE comic", "last_error": "0 of 30 items rendered"}).json()["html"]
+    assert "Form: a FIXABLE comic" in fixed
+    assert json.loads(services.model_calls("form_lens")[-1]["payload"]["messages"][1]["content"])["last_error"] == "0 of 30 items rendered"
+
+
+def test_a_declared_form_is_never_written_as_a_lens(client, services):
+    assert client.post("/lens/generate", json={"view_id": "feed", "form": "a two minute video"}).status_code == 400
+    # A view id that is no view id is refused before any folder is looked at or any model asked.
+    assert client.post("/lens/generate", json={"view_id": "../feed", "form": "a newspaper"}).status_code == 400
+    assert client.get("/lens/a b", params={"form": "a newspaper"}).status_code == 400
+    assert client.post("/lens/accept", json={"view_id": "feed", "html": "<p>x</p>", "form": "cards"}).status_code == 400
+    assert services.model_calls("form_lens") == []
+
+
+def test_a_view_whose_form_section_names_an_open_form_is_drawn_that_way_once_its_lens_is_written(client, paths):
+    cards = client.get("/lens/feed").text
+    page = client.post("/view/feed", json={}).json()
+    assert (page["open_form"], page["open_form_stale"]) == ("", False)
+    set_form(paths, "A newspaper")
+    page = client.post("/view/feed", json={}).json()
+    assert (page["open_form"], page["open_form_stale"], page["form"], page["warnings"]) == ("A newspaper", True, "", [])
+    assert client.get("/lens/feed").text == cards
+    made = client.post("/lens/generate", json={"view_id": "feed", "form": page["open_form"]}).json()
+    assert made["layout_hash"] == page["open_form_hash"]
+    client.post("/lens/accept", json={"view_id": "feed", "html": made["html"], "form": page["open_form"]})
+    assert client.post("/view/feed", json={}).json()["open_form_stale"] is False
+    assert client.get("/lens/feed").text == made["html"]
+    # Asking for cards wins over the file for as long as you ask.
+    assert client.get("/lens/feed", params={"form": "cards"}).text == cards
+
+
+def test_a_form_is_kept_per_page_kind_of_a_site(client):
+    made = client.post("/lens/generate", json={"view_id": "site_shop.example", "kind": "listing", "form": "one honest table"}).json()
+    assert 'data-kind="listing"' in made["html"]
+    client.post("/lens/accept", json={"view_id": "site_shop.example", "kind": "listing", "html": made["html"], "form": "one honest table"})
+    assert client.get("/lens/site_shop.example", params={"kind": "listing", "form": "one honest table"}).text == made["html"]
+    assert "Form:" not in client.get("/lens/site_shop.example", params={"kind": "article", "form": "one honest table"}).text
+    assert "Form:" not in client.get("/lens/site_shop.example", params={"kind": "listing"}).text

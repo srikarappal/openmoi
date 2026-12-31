@@ -203,9 +203,24 @@ export interface PageSource {
   capture?: boolean
 }
 
+// What asking for a view in some form (/as) comes to: its cards, a form openMoi makes by its own steps (a video, a
+// digest) or an open form (a newspaper, a table), drawn by a lens written for it once.
+export interface FormAsk {
+  kind: "cards" | "made" | "open"
+  words: string
+  // An open form: the fingerprint of the ask and whether its lens is still to be written for this view.
+  made_for: string
+  stale: boolean
+}
+
 export interface ViewPage {
   // The words of the view's Form section when it names a form openMoi makes ("A two minute video").
   form?: string
+  // The words of the view's Form section when it names any other form ("A newspaper"): the view is drawn that way.
+  // Stale says the lens for it is still to be written.
+  open_form?: string
+  open_form_hash?: string
+  open_form_stale?: boolean
   revision: number
   view_id: string
   // The view's name as you wrote it (its # heading).

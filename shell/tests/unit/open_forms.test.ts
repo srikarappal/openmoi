@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from "vitest"
+import { OpenForms } from "../../src/main/open_forms"
+import type { FormAsk } from "../../src/shared/types"
+
+function ask_of(kind: FormAsk["kind"], words: string, stale = false): FormAsk {
+  return { kind, words, made_for: kind === "open" ? "ask1" : "", stale }
+}
+
+function make_forms(answers: FormAsk[], own = "") {
+  const brain = { form_ask: vi.fn(async () => answers.shift() as FormAsk) }
+  const hooks = {
+    say: vi.fn(),
+    title: (view_id: string) => (view_id === "feed" ? "Feed" : view_id),
+    own: vi.fn(() => own),
+    make: vi.fn(),
+    write: vi.fn(async () => {}),
+    reload: vi.fn(async () => {}),
+  }
+  return { forms: new OpenForms(brain, hooks), brain, hooks }
+}
+
+function said(hooks: { say: ReturnType<typeof vi.fn> }): string[] {
+  return hooks.say.mock.calls.map((call) => String(call[0]))
+}
+
+describe("OpenForms", () => {
+  it("sends a form openMoi makes by its own steps to the maker and draws nothing", async () => {
+    const { forms, brain, hooks } = make_forms([ask_of("made", "a two minute video")])
+    await forms.ask("feed", "a two minute video")
+    expect(brain.form_ask).toHaveBeenCalledWith("feed", "feed", "a two minute video")
+    expect(hooks.make).toHaveBeenCalledWith("feed", "a two minute video")
+    expect(hooks.reload).not.toHaveBeenCalled()
+    expect(forms.of("feed")).toBeUndefined()
+  })
+
+  it("has the lens of a new form written, and shows the view that way only once it went live", async () => {
+    const { forms, hooks } = make_forms([ask_of("open", "a newspaper", true)])
+    await forms.ask("feed", "a newspaper")
+    expect(hooks.write).toHaveBeenCalledWith("feed", "feed", "ask1", "a newspaper")
+    expect(hooks.reload).not.toHaveBeenCalled()
+    expect(forms.of("feed")).toBeUndefined()
+    await forms.written("feed", "a newspaper")
+    expect(forms.of("feed")).toBe("a newspaper")
+    expect(hooks.reload).toHaveBeenCalledWith("feed")
+    expect(said(hooks)).toEqual(["Feed is drawn as a newspaper now. /as cards goes back."])
+  })
+
+  it("shows a form whose lens is kept at once, with nothing written", async () => {
+    const { forms, hooks } = make_forms([ask_of("open", "a newspaper")])
+    await forms.ask("feed", "a newspaper")
+    expect(hooks.write).not.toHaveBeenCalled()
+    expect(hooks.reload).toHaveBeenCalledTimes(1)
+    expect(forms.of("feed")).toBe("a newspaper")
+    expect(said(hooks)).toEqual(["Feed is drawn as a newspaper now. /as cards goes back."])
+  })
+
+  it("goes back to the cards, and says so when the cards are what is shown", async () => {
+    const { forms, hooks } = make_forms([ask_of("cards", "cards"), ask_of("open", "a table"), ask_of("cards", "cards"), ask_of("cards", "cards")])
+    await forms.ask("feed", "cards")
+    expect(hooks.reload).not.toHaveBeenCalled()
+    expect(said(hooks)[0]).toMatch(/^Feed shows its cards already\. Ask for any other form by name: \/as a newspaper/)
+    await forms.ask("feed", "a table")
+    await forms.ask("feed", "cards")
+    expect(forms.of("feed")).toBe("cards")
+    expect(hooks.reload).toHaveBeenCalledTimes(2)
+    expect(said(hooks).at(-1)).toBe("Feed is back to its cards.")
+    await forms.ask("feed", "cards")
+    expect(hooks.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it("lets you ask for the cards of a view whose own file names a form", async () => {
+    const { forms, hooks } = make_forms([ask_of("cards", "cards")], "A newspaper")
+    await forms.ask("feed", "cards")
+    expect(forms.of("feed")).toBe("cards")
+    expect(hooks.reload).toHaveBeenCalledWith("feed")
+    expect(said(hooks)).toEqual(["Feed is back to its cards."])
+  })
+
+  it("has the lens of a view's own form written the first time the view says it has none", async () => {
+    const { forms, brain, hooks } = make_forms([])
+    await forms.standing("morning", "A newspaper", "ask9")
+    expect(hooks.write).toHaveBeenCalledWith("morning", "feed", "ask9", "A newspaper")
+    expect(brain.form_ask).not.toHaveBeenCalled()
+  })
+
+  it("keeps what each view is drawn as apart", async () => {
+    const { forms } = make_forms([ask_of("open", "a newspaper"), ask_of("open", "a table")])
+    await forms.ask("feed", "a newspaper")
+    await forms.ask("mail", "a table")
+    expect([forms.of("feed"), forms.of("mail"), forms.of("other")]).toEqual(["a newspaper", "a table", undefined])
+  })
+})

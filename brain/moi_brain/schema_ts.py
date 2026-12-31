@@ -18,6 +18,7 @@ from moi_brain.agents import AgentRun
 from moi_brain.brain import (
     AppAccess,
     CollectionInfo,
+    FormAsk,
     LookupStart,
     PeopleReply,
     SearchHit,
@@ -36,6 +37,7 @@ REPLIES: dict[str, type[BaseModel]] = {
     "ActionDecision": ActionDecision,
     "AgentRun": AgentRun,
     "Proposal": Proposal,
+    "FormAsk": FormAsk,
     "LookupStart": LookupStart,
     "PeopleReply": PeopleReply,
     "AppAccess": AppAccess,

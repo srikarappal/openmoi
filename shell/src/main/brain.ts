@@ -21,6 +21,7 @@ import type {
   IngestResult,
   Item,
   LensKind,
+  FormAsk,
   LensVerdict,
   LookupStart,
   Mirror,
@@ -370,21 +371,31 @@ export class BrainClient {
     return this.request("POST", "/schedule/done", { view_id, edition })
   }
 
-  lens(view_id: string, kind: LensKind): Promise<string> {
-    return this.request("GET", `/lens/${encodeURIComponent(view_id)}?kind=${kind}`)
+  // The lens a view is drawn by. form is what you asked for with /as ("cards" for its cards); left out, the view's
+  // own Form section decides.
+  lens(view_id: string, kind: LensKind, form?: string): Promise<string> {
+    const asked = form === undefined ? "" : `&form=${encodeURIComponent(form)}`
+    return this.request("GET", `/lens/${encodeURIComponent(view_id)}?kind=${kind}${asked}`)
   }
 
-  // A new lens and the hash of the Layout it was made for.
-  generate_lens(view_id: string, kind: LensKind, last_error?: string): Promise<{ html: string; layout_hash: string }> {
-    return this.request("POST", "/lens/generate", { view_id, kind, last_error })
+  // What asking for a view in some form comes to: its cards, something made, or an open form and whether its lens
+  // is still to be written.
+  form_ask(view_id: string, kind: LensKind, words: string): Promise<FormAsk> {
+    return this.request("POST", "/form/ask", { view_id, kind, words })
   }
 
-  judge_lens(view_id: string, kind: LensKind, screenshot: string): Promise<LensVerdict> {
-    return this.request("POST", "/lens/judge", { view_id, kind, screenshot })
+  // A new lens and what to accept it under: the hash of the Layout it was made for or, with form (the words of an
+  // open form), the fingerprint of that ask.
+  generate_lens(view_id: string, kind: LensKind, last_error?: string, form = ""): Promise<{ html: string; layout_hash: string }> {
+    return this.request("POST", "/lens/generate", { view_id, kind, last_error, form })
   }
 
-  async accept_lens(view_id: string, kind: LensKind, html: string, layout_hash?: string): Promise<number> {
-    return (await this.request<{ version: number }>("POST", "/lens/accept", { view_id, kind, html, layout_hash })).version
+  judge_lens(view_id: string, kind: LensKind, screenshot: string, form = ""): Promise<LensVerdict> {
+    return this.request("POST", "/lens/judge", { view_id, kind, screenshot, form })
+  }
+
+  async accept_lens(view_id: string, kind: LensKind, html: string, layout_hash?: string, form = ""): Promise<number> {
+    return (await this.request<{ version: number }>("POST", "/lens/accept", { view_id, kind, html, layout_hash, form })).version
   }
 
   previous_extractors(url: string, version: number): Promise<ExtractorSpec[]> {

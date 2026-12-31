@@ -20,7 +20,7 @@ from moi_brain.collections import COLLECTION_PREFIX, collection_name, is_collect
 from moi_brain.config import Paths
 from moi_brain.feeds import CHANNEL_ID, read_takeout
 from moi_brain.fields import FIELDS, WORD_SENTENCE, filter_of, rule_fields
-from moi_brain.forms import FORMS, FormSpec, known_forms, parse_form
+from moi_brain.forms import FORMS, FormSpec, OpenForm, open_form, parse_form
 from moi_brain.files import read_text, write_atomic
 from moi_brain.items import (
     JUDGED_PREFIX,
@@ -396,16 +396,15 @@ class MatchSpec(BaseModel):
     summary: str = Field(default="", max_length=300)
 
 
-def parse_form_section(text: str) -> tuple[FormSpec | None, list[str]]:
-    """A view's Form section: the form it comes in besides its cards. No model reads it; cards, or nothing written,
-    is no form at all."""
+def parse_form_section(text: str) -> tuple[FormSpec | None, OpenForm | None]:
+    """A view's Form section: a form openMoi makes beside the cards (a digest, audio, a video), or any other form (a
+    newspaper, a table), which is how the view itself is drawn. No model reads the section; cards, or nothing
+    written, is no form at all."""
     words = " ".join(line.lstrip("*- ").strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("<!--"))
-    if not words:
-        return None, []
     spec = parse_form(words)
     if spec is None:
-        return None, [f"No form openMoi knows in: {words[:80]} (it can make {known_forms()})"]
-    return (spec if FORMS[spec.form].steps else None), []
+        return None, open_form(words)
+    return (spec if FORMS[spec.form].steps else None), None
 
 
 def less_name(kind: str) -> str:
@@ -754,6 +753,11 @@ class Compiler:
         path = self.paths.views / f"{check_view_id(view_id)}.md"
         return read_text(path)
 
+    def open_form(self, view_id: str) -> OpenForm | None:
+        """Any other form a view's Form section names (a newspaper, a table), which is how the view itself is drawn.
+        Read from the file as it is now: opening a view never waits for a compile."""
+        return parse_form_section(section_text(parse_sections(self.view_text(view_id))[1], "form"))[1]
+
     def input_hash(self, view_text: str) -> str:
         """Everything a compiled view depends on, plus the compiler's version, so a cached view made by an older
         openMoi (say with source ids named differently) is compiled again."""
@@ -815,8 +819,7 @@ class Compiler:
         except LlmError as error:
             match, succeeded = (previous.match if previous else MatchSpec()), False
             warnings.append(f"Match not updated: {error}")
-        form, form_warnings = parse_form_section(section_text(sections, "form"))
-        warnings += form_warnings
+        form, _ = parse_form_section(section_text(sections, "form"))
         compiled = CompiledView(
             view_id=view_id,
             title=title or view_id,

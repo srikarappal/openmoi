@@ -347,6 +347,17 @@ def lens(payload: dict[str, Any], base_url: str) -> str:
     return "Here is your lens:\n```html\n" + request["example_lens"].replace("<body>", f"<body>{banner}", 1) + "\n```"
 
 
+def form_lens(payload: dict[str, Any], base_url: str) -> str:
+    """The example lens with a visible banner naming the form asked for; BROKEN forms never render items, FIXABLE
+    ones only on retry."""
+    request = request_of(payload)
+    words = request["form"]
+    if "BROKEN" in words or ("FIXABLE" in words and not request["last_error"]):
+        return BROKEN_LENS
+    banner = f'<div id="look" data-kind="{request["kind"]}" data-form="{html.escape(words)}">Form: {html.escape(words)}</div>'
+    return "Here is your lens:\n```html\n" + request["example_lens"].replace("<body>", f"<body>{banner}", 1) + "\n```"
+
+
 LOOK_BANNER = re.compile(r'<div id="look"[^>]*>[^<]*</div>')
 
 
@@ -488,7 +499,7 @@ def script(payload: dict[str, Any], base_url: str) -> str:
     return json.dumps({"title": f"{request['view']} in brief", "scenes": scenes})
 
 
-HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
+HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "form_lens": form_lens, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}
 
 
 def model_reply(task: str, payload: dict[str, Any], base_url: str) -> str:

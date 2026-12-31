@@ -11,6 +11,7 @@ export const replies_fit: Array<true> = [
   true as Fits<Sent.ActionDecision, Read.ActionDecision>,
   true as Fits<Sent.AgentRun, Read.AgentRun>,
   true as Fits<Sent.Proposal, Read.Proposal>,
+  true as Fits<Sent.FormAsk, Read.FormAsk>,
   true as Fits<Sent.LookupStart, Read.LookupStart>,
   true as Fits<Sent.PeopleReply, Read.PeopleReply>,
   true as Fits<Sent.AppAccess, Read.AppAccess>,
