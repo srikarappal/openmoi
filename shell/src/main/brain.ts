@@ -43,6 +43,7 @@ import type {
   SearchHit,
   ShopStart,
   ViewInfo,
+  SiteInfo,
   ViewPage,
   ViewSchedule,
   WatchReport,
@@ -394,6 +395,11 @@ export class BrainClient {
   // page you turned into your own or of one item, not of the whole view.
   form_sheet(view_id: string, kind: LensKind, form: string, item_ids: string[] = []): Promise<Sheet> {
     return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
+  }
+
+  // Every site some view reads as you, once each.
+  sites(): Promise<SiteInfo[]> {
+    return this.request("GET", "/sites")
   }
 
   // Which voice reads audio and video aloud, and whether a human one can be fetched; then fetching it.

@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, SiteInfo, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
@@ -744,6 +744,11 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.get("/sites")
+def sites(brain: BrainDep) -> list[SiteInfo]:
+    return brain.sites()
 
 
 @router.get("/voice")

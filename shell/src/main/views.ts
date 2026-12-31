@@ -5,6 +5,7 @@ import { site_domain } from "../shared/address"
 import { source_name } from "../shared/names"
 import { sleep } from "../shared/timing"
 import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewItem, ViewPage, WatchAlert } from "../shared/types"
+import type { SiteRead } from "../shared/sites"
 import type { Track } from "./activity"
 import type { BrainClient } from "./brain"
 import type { DriverKind } from "./drivers"
@@ -122,7 +123,10 @@ function label_of(item: Item): string {
   return item.title || item.text?.slice(0, MAX_TITLE) || item.url
 }
 
-function source_tag(source_id: string): string {
+// What a finished read says about its site; a read that was skipped or stopped by you says nothing new.
+const READ_STATES: Record<string, SiteRead["state"] | undefined> = { read: "read", ended: "read", complete: "read", exhausted: "limit", challenge: "sign_in", failed: "failed" }
+
+export function source_tag(source_id: string): string {
   return `source:${source_id}`
 }
 
@@ -141,6 +145,8 @@ export class ViewController {
   // Sources that hit a sign in wall in openMoi's own session: read again once you signed in (or Chrome connects).
   // wall is the page the site sent the reader to, where the tab you sign in on opens.
   private readonly waiting_for_chrome = new Map<string, { view_id: string; source: PageSource; wall?: string }>()
+  // What the last read of each site came to since openMoi opened: the sign in sheet is drawn from it.
+  readonly site_reads = new Map<string, SiteRead>()
   private readonly reading_again = new Set<string>()
   private readonly read_again_at = new Map<string, number>()
   private readonly page_sources = new Map<string, PageSource[]>()
@@ -378,6 +384,11 @@ export class ViewController {
   private open_sources(view_id: string): PageSource[] {
     const finished = this.finished.get(view_id)
     return (this.page_sources.get(view_id) ?? []).filter((source) => (source.purpose ?? "items") === "items" && !finished?.has(source.source_id))
+  }
+
+  // Keeps what a read of a site came to, for the sign in sheet; a read that says nothing new leaves it as it was.
+  private note_read(source: PageSource, state: SiteRead["state"] | undefined): void {
+    if (state && (!source.purpose || source.purpose === "items")) this.site_reads.set(source.source_id, { state, at: Date.now() })
   }
 
   private finish_source(view_id: string, source: PageSource, note = ""): void {
@@ -742,7 +753,9 @@ export class ViewController {
         source,
         wanted.get(source.source_id) ?? FIRST_FILL_RECORDS,
         (records) => {
+          // Items came: openMoi is past any wall, long before the read itself ends.
           this.hooks.retract(tag)
+          this.note_read(source, "read")
           return source.purpose === "follows" ? this.store_follows(view_id, source, records) : this.ingest_batch(view_id, source, records)
         },
         force,
@@ -751,6 +764,7 @@ export class ViewController {
     )
     const name = source_name(source.source_id)
     const sign_in = `Sign in to ${name} here in openMoi to continue.`
+    this.note_read(source, READ_STATES[outcome.status])
     if (outcome.status === "skipped") {
       if (outcome.failed) this.finish_source(view_id, source, `Could not read ${name}. Refresh to retry.`)
       if (outcome.resting) this.finish_source(view_id, source, sign_in)

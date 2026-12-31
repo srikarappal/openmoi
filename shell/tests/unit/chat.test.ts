@@ -37,6 +37,7 @@ function make_chat(brain: Partial<BrainClient>) {
     shopping: vi.fn(async () => {}),
     app_allowed: vi.fn(async () => {}),
     make_as: vi.fn(),
+    site_sheet: vi.fn(async (sites: Array<{ name: string }>) => `sheet of ${sites.map((site) => site.name).join(", ")}`),
     everything_deleted: vi.fn(async () => {}),
     model_changed: vi.fn(),
     open_folder: vi.fn(),
@@ -442,6 +443,14 @@ describe("ChatController voice", () => {
     expect(install_voice).toHaveBeenCalledTimes(1)
     expect(labels).toContain("Fetching the human voice")
     expect(last_reply(chat)).toBe("The human voice is installed. Audio and video are read in it from now on.")
+  })
+
+  it("answers /sites with the sign in sheet for the sites the brain says your views read", async () => {
+    const sites = vi.fn(async () => [{ source_id: "page:instagram.com", name: "instagram.com", start_url: "https://www.instagram.com/" }, { source_id: "x", name: "X", start_url: "https://x.com/home" }])
+    const { chat, hooks } = make_chat({ sites } as unknown as Partial<BrainClient>)
+    await chat.send("/sites")
+    expect(hooks.site_sheet).toHaveBeenCalledWith(await sites.mock.results[0].value)
+    expect(last_reply(chat)).toBe("sheet of instagram.com, X")
   })
 })
 

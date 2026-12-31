@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { BrainClient } from "../../src/main/brain"
 import type { DriverKind, PageDriver } from "../../src/main/drivers"
-import { ReaderPool } from "../../src/main/readers"
+import { ReaderPool, shape_spec } from "../../src/main/readers"
 import type { ExtractorSpec, PageSource, RawRecord } from "../../src/shared/types"
 
 const SPEC = { item_root: "article", fields: {}, pagination: { kind: "scroll", step_px: 900 } } as unknown as ExtractorSpec
@@ -723,6 +723,83 @@ describe("ReaderPool feeds and captured JSON", () => {
       expect((await filling).status).toBe("read")
       expect(offered).not.toHaveBeenCalled()
     }
+  })
+})
+
+// A site with a reader of its own: its first posts are in the page's own JSON, more come with every scroll, and no
+// part of the page is named by any spec.
+class ShapedFeed extends FakeFeed {
+  embedded: RawRecord[] = [1, 2, 3].map((number) => ({ native_id: `v${number}`, url: `https://www.tiktok.com/@a/video/${number}`, text: `Video ${number}` }))
+  fetched: RawRecord[] = []
+  extracts: string[] = []
+
+  override async run<T>(handle: string, op: string, args?: Record<string, unknown>): Promise<T> {
+    if (op === "structured") return { page_type: "feed", records: this.wall ? [] : this.embedded, feeds: [] } as T
+    if (op === "extract") {
+      this.extracts.push((args?.spec as { item_root: string }).item_root)
+      return [] as T
+    }
+    if (op === "scroll") {
+      this.scrolls += 1
+      if (this.scrolls <= 2) this.fetched.push({ native_id: `more${this.scrolls}`, url: `https://www.tiktok.com/@a/video/more${this.scrolls}`, text: `More ${this.scrolls}` })
+      return true as T
+    }
+    return super.run<T>(handle, op)
+  }
+
+  captured(): RawRecord[] {
+    const taken = this.fetched
+    this.fetched = []
+    return taken
+  }
+}
+
+describe("ReaderPool on a site with a reader of its own", () => {
+  const tiktok = () => source("page:tiktok.com/following", { start_url: "https://www.tiktok.com/following", spec: null, capture: true })
+
+  it("reads the site from its own JSON, asking no model for a spec and scrolling for more", async () => {
+    vi.useFakeTimers()
+    const page = new ShapedFeed("openmoi")
+    const propose_extractor = vi.fn()
+    const report_extractor = vi.fn()
+    const pool = make_pool(page, { propose_extractor, report_extractor } as unknown as Partial<BrainClient>)
+    const delivered = new Delivered()
+    const filling = pool.fill(tiktok(), 5, delivered.take, true, true)
+    await pass_time(6_000)
+    expect((await filling).status).toBe("read")
+    expect(delivered.ids).toEqual(["v1", "v2", "v3", "more1", "more2"])
+    expect(propose_extractor).not.toHaveBeenCalled()
+    expect(report_extractor).not.toHaveBeenCalled()
+    // The spec in use names no part of the page.
+    expect(new Set(page.extracts)).toEqual(new Set(["moi-no-items"]))
+    expect(shape_spec("https://www.tiktok.com/following")).toMatchObject({ domain: "tiktok.com", fields: {}, pagination: { kind: "scroll" } })
+  })
+
+  it("still stops at a sign in wall", async () => {
+    vi.useFakeTimers()
+    const page = Object.assign(new ShapedFeed("openmoi"), { wall: true, url_now: "https://www.tiktok.com/login" })
+    const pool = make_pool(page)
+    const filling = pool.fill(tiktok(), 5, new Delivered().take, true, true)
+    await pass_time(6_000)
+    expect((await filling).status).toBe("challenge")
+  })
+
+  it("reads the page like any other once the site's JSON gives no posts, or when its policy does not capture", async () => {
+    vi.useFakeTimers()
+    const page = Object.assign(new ShapedFeed("openmoi"), { embedded: [] })
+    const pool = make_pool(page)
+    const delivered = new Delivered()
+    // A saved spec is used after the wait for the site's JSON ends: the fake page gives that spec nothing either.
+    const filling = pool.fill(source("page:tiktok.com/following", { start_url: "https://www.tiktok.com/following", capture: true }), 5, delivered.take, true, true)
+    await pass_time(40_000)
+    await filling
+    expect(page.extracts).toContain(SPEC.item_root)
+    const plain = new ShapedFeed("openmoi")
+    const other = make_pool(plain)
+    const reading = other.fill(source("page:tiktok.com/following", { start_url: "https://www.tiktok.com/following" }), 5, new Delivered().take, true, true)
+    await pass_time(40_000)
+    await reading
+    expect(plain.extracts).not.toContain("moi-no-items")
   })
 })
 

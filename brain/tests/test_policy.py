@@ -30,7 +30,18 @@ def test_an_unknown_site_is_read_by_a_reader_tab_with_the_usual_cap():
 
 def test_the_built_in_policy_reads_facebook_only_while_you_browse_it(tmp_path):
     shipped = load_policy(Paths(home=tmp_path, assets=REPO_DIR).site_policy)
-    assert policy_for(shipped, "https://www.facebook.com/").mode == "assist"
+    # Facebook is read in the background like the others since the owner asked for it; a Page line may still say assist.
+    assert policy_for(shipped, "https://www.facebook.com/").mode == "pilot"
+    # The sites with a reader of their own are read from the JSON their own pages fetch; the others from the page.
+    assert {site: policy_for(shipped, f"https://www.{site}/").capture for site in ("tiktok.com", "youtube.com", "instagram.com", "linkedin.com", "facebook.com", "reddit.com")} == {
+        "tiktok.com": True,
+        "youtube.com": True,
+        "instagram.com": True,
+        "linkedin.com": True,
+        "facebook.com": False,
+        "reddit.com": False,
+    }
+    assert policy_for(shipped, "https://www.youtube.com/").daily_steps == policy_for(shipped, "https://www.reddit.com/").daily_steps == 200
     assert policy_for(shipped, "https://www.instagram.com/").daily_steps == 60
     (tmp_path / "bad.json").write_text('{"sites": {"a.com": {"mode": "fast"}}}')
     assert load_policy(tmp_path / "bad.json") == PolicyFile()
@@ -99,3 +110,25 @@ def test_a_site_policy_can_turn_capture_of_its_own_json_on(client, paths):
     (paths.views / "news.md").write_text("# News\n\n## Sources\n* Page: https://news.example/\n* Page: https://other.example/\n")
     sources = {source["start_url"]: source for source in client.post("/refresh", json={"view_id": "news"}).json()["page_sources"]}
     assert sources["https://news.example/"]["capture"] is True and sources["https://other.example/"]["capture"] is False
+
+
+def test_a_sources_line_may_name_a_site_alone_and_is_then_its_page():
+    [source], warnings = parse_sources("* Instagram\n* LinkedIn\n* TikTok\n* YouTube home\n* Facebook\n* reddit", [])
+    assert warnings == []
+    assert source.pages == ["https://www.instagram.com/", "https://www.linkedin.com/feed/", "https://www.tiktok.com/following", "https://www.youtube.com/", "https://www.facebook.com/", "https://www.reddit.com/"]
+    # A name openMoi does not know is still an unknown line, and YouTube with channels is still channels.
+    assert parse_sources("* Myspace", [])[1] == ["Unknown source line: Myspace"]
+    assert parse_sources("* YouTube: @veritasium", [])[0][0].source_id == "youtube"
+
+
+def test_the_sites_views_read_as_you_are_listed_once_each(client, paths):
+    (paths.views / "social.md").write_text("# Social\n\n## Sources\n* Instagram\n* TikTok\n* RSS: https://x.example/rss\n")
+    (paths.views / "more.md").write_text("# More\n\n## Sources\n* Instagram\n* Page: https://news.example/latest\n")
+    listed = client.get("/sites").json()
+    by_name = {site["name"]: site["start_url"] for site in listed}
+    assert by_name["instagram.com"] == "https://www.instagram.com/" and by_name["tiktok.com/following"] == "https://www.tiktok.com/following"
+    assert by_name["news.example/latest"] == "https://news.example/latest"
+    assert len([site for site in listed if site["start_url"] == "https://www.instagram.com/"]) == 1
+    # A feed is no site you sign in to.
+    assert not any("x.example" in site["start_url"] for site in listed)
+    assert [site["name"].lower() for site in listed] == sorted(site["name"].lower() for site in listed)

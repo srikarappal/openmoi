@@ -713,6 +713,13 @@ export interface TabInfo {
 
 export type ActiveTarget = { kind: "view"; view_id: string } | { kind: "tab"; tab_id: number } | { kind: "chrome"; page_id: number }
 
+// A site a view reads as you, in openMoi's own session: what it is called and the page it is read at.
+export interface SiteInfo {
+  source_id: string
+  name: string
+  start_url: string
+}
+
 export interface Notice {
   notice_id: number
   text: string

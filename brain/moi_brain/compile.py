@@ -53,6 +53,16 @@ NO_EXPLORE = re.compile(r"\b(?:no|without|stop|turn off)\s+(?:explor\w*|surprise
 # "(assist)" reads a page only while you browse it yourself; "(pilot)" lets a reader tab read it.
 READ_MODE = re.compile(r"\b(assist|pilot)\b", re.IGNORECASE)
 X_LINE = re.compile(r"^(x|twitter)\b", re.IGNORECASE)
+# Sites a Sources line may name alone ("Instagram", "TikTok", "YouTube home"): the page each is read at, signed in as
+# you, in openMoi's own session. Such a line is the same as a Page line with that address.
+SITE_PAGES = {
+    "instagram": "https://www.instagram.com/",
+    "linkedin": "https://www.linkedin.com/feed/",
+    "tiktok": "https://www.tiktok.com/following",
+    "youtube home": "https://www.youtube.com/",
+    "facebook": "https://www.facebook.com/",
+    "reddit": "https://www.reddit.com/",
+}
 DEFAULT_BOOST = 3.0
 QUERY_SLOT = "{query}"
 # Stores a Shop line may name instead of giving an address.
@@ -594,6 +604,8 @@ def parse_sources(body: str, takeout_channels: list[str]) -> tuple[list[SourceRe
             warnings += app_warnings
         elif X_LINE.match(line):
             has_x = True
+        elif line.strip().lower() in SITE_PAGES:
+            pages.append(SITE_PAGES[line.strip().lower()])
         else:
             warnings.append(f"Unknown source line: {line}")
     sources = [SourceRef(source_id="x", page_type="home_timeline")] if has_x else []

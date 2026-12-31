@@ -72,6 +72,8 @@ export function fixture_view(name: string, base_url: string): string {
 
 export interface LaunchOptions {
   x_page?: string
+  // Chromium switches for this launch, such as a host name sent to the fake world.
+  switches?: string[]
   views?: Record<string, string>
   fast_slot?: { base_url: string; model: string }
   // The fake model also judges lenses from screenshots.
@@ -112,7 +114,7 @@ export class Harness {
     const brain_socket = path.join(root, "brain.sock")
     const relay_port = await free_port()
     const app = await electron.launch({
-      ...(options.executable ? { executablePath: options.executable, args: [] } : { args: [path.join(SHELL_DIR, "dist", "main.js")] }),
+      ...(options.executable ? { executablePath: options.executable, args: [] } : { args: [path.join(SHELL_DIR, "dist", "main.js"), ...(options.switches ?? [])] }),
       env: {
         ...process.env,
         MOI_HOME: home,

@@ -2,6 +2,7 @@
 // the largest array of objects that mostly have something to read and a link. Each object becomes a record by
 // common field names, so no spec is needed; objects without a link are left out.
 
+import { shaped_records } from "./site_shapes"
 import type { RawRecord } from "./types"
 
 const MIN_ITEMS = 3
@@ -87,8 +88,11 @@ function record_of(node: Node, page_url: string): RawRecord | null {
   return record
 }
 
-// Records from the largest item-like list in the JSON; none when nothing in it looks like items with links.
+// Records from the largest item-like list in the JSON; none when nothing in it looks like items with links. A site
+// with a reader of its own (its posts carry no link) is read by that alone: a guess would take its side lists for posts.
 export function json_records(value: unknown, page_url: string): RawRecord[] {
+  const shaped = shaped_records(value, page_url)
+  if (shaped) return shaped
   const lists: Node[][] = []
   candidate_lists(value, lists)
   const records = lists

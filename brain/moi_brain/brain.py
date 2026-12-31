@@ -229,6 +229,14 @@ def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Scrip
     return Script(title=draft.title or title, scenes=scenes)
 
 
+class SiteInfo(BaseModel):
+    """A site a view reads as you: what it is called and the page it is read at, where you would sign in."""
+
+    source_id: str
+    name: str
+    start_url: str
+
+
 class VoiceState(BaseModel):
     """Which voice reads aloud: a human one you installed, or the Mac's own; and what to tell you about it."""
 
@@ -907,6 +915,15 @@ class Brain:
 
     def budget_for(self, url: str) -> dict[str, int]:
         return {**PILOT_BUDGET, "daily_steps": policy_for(self.policies, url).daily_steps}
+
+    def sites(self) -> list[SiteInfo]:
+        """Every site some view reads as you, in openMoi's own session: once each, with the page it is read at."""
+        found: dict[str, SiteInfo] = {}
+        for compiled in self.compiler.all_compiled(use_model=False):
+            for source in self.page_sources(compiled):
+                if source.purpose == "items" and not source.source_id.startswith("shop:"):
+                    found.setdefault(source.source_id, SiteInfo(source_id=source.source_id, name=source_name(source.source_id), start_url=source.start_url))
+        return sorted(found.values(), key=lambda site: site.name.lower())
 
     def page_sources(self, compiled: CompiledView) -> list[PageSource]:
         """Pages to read in your session, each by its site's policy: a removed site is never read; a page's own

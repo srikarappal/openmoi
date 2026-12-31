@@ -1,9 +1,12 @@
 // Rung 2: what a page already says about itself in structured data, read without any extractor. JSON-LD, OpenGraph,
 // microdata and the hydration state that Next.js and Nuxt pages ship, plus the feeds a page advertises. Records come
 // from items the data names (an ItemList, products, articles), so a page can be read before or without a spec.
+import { has_shape } from "./site_shapes"
 import type { RawRecord } from "./types"
 
 const MAX_RECORDS = 200
+const MAX_EMBEDDED = 60
+const MAX_EMBEDDED_CHARS = 4_000_000
 const MAX_DEPTH = 12
 const FEED_TYPES = ["application/rss+xml", "application/atom+xml", "application/feed+json"]
 const ITEM_TYPES = new Set(["Product", "Article", "NewsArticle", "BlogPosting", "VideoObject", "SocialMediaPosting", "Event", "Recipe", "CreativeWork"])
@@ -50,6 +53,20 @@ function microdata_item(root: Element): Node {
   return item
 }
 
+// What a site with a reader of its own ships inside the page for its first screen: its JSON scripts, and the data
+// YouTube assigns to a variable in a script of its own.
+function embedded_json(doc: Document): unknown[] {
+  const scripts = Array.from(doc.querySelectorAll('script[type="application/json"]')).slice(0, MAX_EMBEDDED)
+  const found = scripts.filter((script) => (script.textContent ?? "").length <= MAX_EMBEDDED_CHARS).map((script) => parse_json(script.textContent))
+  for (const script of Array.from(doc.querySelectorAll("script:not([src]):not([type])"))) {
+    const text = script.textContent ?? ""
+    const start = text.indexOf("ytInitialData")
+    if (start < 0 || text.length > MAX_EMBEDDED_CHARS) continue
+    found.push(parse_json(text.slice(text.indexOf("{", start), text.lastIndexOf("}") + 1)))
+  }
+  return found.filter((value) => value !== null)
+}
+
 export function read_structured(doc: Document, page_url: string): Structured {
   const json_ld = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))
     .map((script) => parse_json(script.textContent))
@@ -62,7 +79,8 @@ export function read_structured(doc: Document, page_url: string): Structured {
   const microdata = Array.from(doc.querySelectorAll("[itemscope]"))
     .filter((element) => !element.parentElement?.closest("[itemscope]"))
     .map(microdata_item)
-  const hydration = ["script#__NEXT_DATA__", "script#__NUXT_DATA__"].map((selector) => parse_json(doc.querySelector(selector)?.textContent)).filter((value) => value !== null)
+  const hydration: unknown[] = ["script#__NEXT_DATA__", "script#__NUXT_DATA__"].map((selector) => parse_json(doc.querySelector(selector)?.textContent)).filter((value) => value !== null)
+  if (has_shape(page_url)) hydration.push(...embedded_json(doc))
   const feeds = Array.from(doc.querySelectorAll("link[rel~=alternate][href]"))
     .filter((link) => FEED_TYPES.includes((link.getAttribute("type") ?? "").toLowerCase()))
     .map((link) => ({ title: link.getAttribute("title") ?? "", url: absolute(link.getAttribute("href") ?? "", page_url) }))

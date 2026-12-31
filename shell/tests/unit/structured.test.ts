@@ -50,6 +50,22 @@ describe("rung 2 structured data", () => {
 })
 
 describe("item lists in any JSON", () => {
+  it("reads what a site with a reader of its own ships inside the page for its first screen, and only there", () => {
+    const video = { videoId: "abc12345678", title: { simpleText: "First video" }, thumbnail: { thumbnails: [{ url: "https://i.ytimg.example/a.jpg" }] } }
+    const post = { id: "73", desc: "First post", author: { uniqueId: "maker" }, video: { cover: "https://p16.example/c.jpg" } }
+    const html = `<html><head>
+      <script>var ytInitialData = ${JSON.stringify({ contents: [{ videoRenderer: video }] })};</script>
+      <script type="application/json" id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${JSON.stringify({ scope: { items: [post] } })}</script>
+      <script type="application/json">not json at all</script>
+      <script>window.other = {"videoId": "zzz"}</script>
+    </head><body></body></html>`
+    const shipped = (address: string) => read_structured(new DOMParser().parseFromString(html, "text/html"), address).hydration
+    expect(shipped("https://www.youtube.com/").flatMap((value) => json_records(value, "https://www.youtube.com/")).map((record) => record.url)).toEqual(["https://www.youtube.com/watch?v=abc12345678"])
+    expect(shipped("https://www.tiktok.com/following").flatMap((value) => json_records(value, "https://www.tiktok.com/following")).map((record) => record.url)).toEqual(["https://www.tiktok.com/@maker/video/73"])
+    // Any other site keeps to the hydration state it is known to ship.
+    expect(shipped("https://news.example/")).toEqual([])
+  })
+
   it("finds the posts in Next.js hydration state", () => {
     const [hydration] = read_structured(page(), URL_NOW).hydration
     const records = json_records(hydration, URL_NOW)

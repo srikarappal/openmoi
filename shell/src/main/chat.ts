@@ -1,7 +1,7 @@
 // The chat panel: slash commands for each kind of setting, free form for everything else.
 // Every change to your .md files is a proposed edit you confirm or discard; /model, /settings and /help answer directly.
 import { format_answer, format_collections, format_mirror, format_model, format_overview, format_search, help_text, parse_chat, type ChatCommand } from "../shared/commands"
-import type { AgentRun, ChatEntry, EditScope, KeepDays, Proposal } from "../shared/types"
+import type { AgentRun, ChatEntry, EditScope, KeepDays, Proposal, SiteInfo } from "../shared/types"
 import type { Track } from "./activity"
 import { sleep } from "../shared/timing"
 import { BrainError, type BrainClient } from "./brain"
@@ -19,6 +19,8 @@ export interface ChatHooks {
   app_allowed(): Promise<void>
   // The view in another form ("a two minute video"): made in the background, shown when it is ready.
   make_as(view_id: string, words: string): void
+  // The sign in sheet for these sites, in words; a site that needs you also gets a notice with its button.
+  site_sheet(sites: SiteInfo[]): Promise<string>
   // Everything was deleted: forget openMoi's web sessions, and start again once a new brain (not the one that
   // deleted, given by its boot) answers.
   everything_deleted(boot: string): Promise<void>
@@ -178,6 +180,9 @@ export class ChatController {
       }
       case "as":
         this.hooks.make_as(view_id, command.words)
+        return
+      case "sites":
+        this.say(await this.hooks.site_sheet(await this.brain.sites()))
         return
       case "voice": {
         // Fetching it takes a while (about 2.5 GB), so the status line says what is going on meanwhile.

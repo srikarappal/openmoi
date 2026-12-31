@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto"
 import { site_domain } from "../shared/address"
 import { record_key } from "../shared/extract"
+import { has_shape } from "../shared/site_shapes"
 import { Throttle, sleep } from "../shared/timing"
 import { MAX_FULL_TEXT } from "../shared/article"
 import type { ExtractorSpec, ItemContent, PageSource, PageText, RawRecord, StructuredPage, TranscriptSource } from "../shared/types"
@@ -19,6 +20,7 @@ const MAX_TABS = 4
 const FIRST_ITEMS_TIMEOUT_MS = 10_000
 const SPEC_SETTLE_MS = 2_000
 const POLL_MS = 400
+const SHAPE_STEP_PX = 1400
 const EMPTY_STEPS_TO_END = 3
 const RETRY_PAUSE_MS = 2_000
 // After a sign in wall or a check, a source rests this long unless you ask for it yourself.
@@ -74,6 +76,11 @@ function ignore(): void {}
 class ItemsNotFound extends Error {}
 
 // A spec a reader can scroll with, or the reason none was found (final: trying again in Chrome cannot help).
+// The spec of a site read from its own JSON: it names no part of the page, only that the page is scrolled for more.
+export function shape_spec(start_url: string): ExtractorSpec {
+  return { domain: new URL(start_url).hostname.replace(/^www\./, ""), path_pattern: "/*", page_type: "feed", version: 0, start_url, item_root: "moi-no-items", fields: {}, pagination: { kind: "scroll", step_px: SHAPE_STEP_PX } }
+}
+
 function found_spec(found: SpecResult, source: PageSource): { spec: ExtractorSpec; records: RawRecord[] } {
   if ("problem" in found) throw new ItemsNotFound(`could not find the items on ${source.start_url}: ${found.problem}`)
   if (!found.spec) throw new ItemsNotFound(`could not find the items on ${source.start_url}`)
@@ -306,6 +313,13 @@ export class ReaderPool {
   // A page without a saved spec gets one made from its skeleton once its content had a moment to load. A saved spec
   // whose health check fails (the site changed its markup) gives way to its earlier versions, then to a new spec.
   private async first_records(driver: PageDriver, handle: string, source: PageSource): Promise<{ spec: ExtractorSpec; records: RawRecord[] } | null> {
+    // A site with a reader of its own is read from its own JSON, what the page ships and what it fetches: no spec is
+    // made or asked for while that gives posts. If it gives none (the site changed), the page is read like any other.
+    if (source.capture && has_shape(source.start_url)) {
+      const shaped = await this.shaped_first(driver, handle)
+      if (shaped === null) return null
+      if (shaped.length) return { spec: shape_spec(source.start_url), records: shaped }
+    }
     if (!source.spec) {
       await sleep(SPEC_SETTLE_MS)
       if (await driver.run<boolean>(handle, "challenge")) return null
@@ -323,6 +337,19 @@ export class ReaderPool {
     const verdict = await this.brain.report_extractor(run_report(source.spec, records, source.start_url))
     if (verdict.healthy) return { spec: source.spec, records }
     return found_spec(await find_listing_spec(this.brain, driver, handle, source.start_url, null, { spec: source.spec, problem: verdict.problem }), source)
+  }
+
+  // The first posts of a site with a reader of its own: none if its JSON gave nothing in time, null at a sign in wall.
+  private async shaped_first(driver: PageDriver, handle: string): Promise<RawRecord[] | null> {
+    const deadline = this.clock() + FIRST_ITEMS_TIMEOUT_MS
+    for (;;) {
+      const page = await driver.run<StructuredPage | null>(handle, "structured").catch(() => null)
+      const records = [...(page?.records ?? []), ...(driver.captured?.(handle) ?? [])]
+      if (records.length) return records
+      if (await driver.run<boolean>(handle, "challenge")) return null
+      if (this.clock() >= deadline) return []
+      await sleep(POLL_MS)
+    }
   }
 
   // New records go to the brain; those it says it had stored before count as read before this tab opened.

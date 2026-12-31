@@ -17,6 +17,29 @@ interface ResponseBody {
 
 function ignore(): void {}
 
+// Whether an answer is JSON: by what it says it is, or (some sites send their data as script or text) by where it
+// was asked: a graphql or api address.
+export function carries_json(mime_type: string, url: string): boolean {
+  if (/json/i.test(mime_type)) return true
+  return /javascript|text\/plain|text\/html/i.test(mime_type) && /\/graphql\b|\/api\//i.test(url)
+}
+
+function parsed(text: string): unknown[] {
+  try {
+    return [JSON.parse(text)]
+  } catch {
+    return []
+  }
+}
+
+// The JSON values in an answer: the whole of it, or one value a line when a site streams several, after the guard
+// some sites put in front ("for (;;);").
+export function json_values(body: string): unknown[] {
+  const text = body.replace(/^\s*for\s*\(;;\);/, "").trim()
+  const whole = parsed(text)
+  return whole.length ? whole : text.split("\n").flatMap((line) => (line.trim().startsWith("{") ? parsed(line.trim()) : []))
+}
+
 export class JsonCapture {
   private readonly pending = new Set<string>()
   private records: RawRecord[] = []
@@ -39,8 +62,8 @@ export class JsonCapture {
   private on_message(method: string, params: Record<string, unknown>): void {
     const request_id = String(params.requestId ?? "")
     if (method === "Network.responseReceived") {
-      const response = params.response as { mimeType?: string } | undefined
-      if (/json/i.test(response?.mimeType ?? "")) this.pending.add(request_id)
+      const response = params.response as { mimeType?: string; url?: string } | undefined
+      if (carries_json(response?.mimeType ?? "", response?.url ?? "")) this.pending.add(request_id)
     } else if (method === "Network.loadingFinished" && this.pending.delete(request_id)) {
       this.read(request_id).catch(ignore)
     }
@@ -50,7 +73,8 @@ export class JsonCapture {
     const { body, base64Encoded } = (await this.contents.debugger.sendCommand("Network.getResponseBody", { requestId: request_id })) as ResponseBody
     if (body.length > MAX_BODY) return
     const text = base64Encoded ? Buffer.from(body, "base64").toString("utf-8") : body
-    const found = json_records(JSON.parse(text), this.contents.getURL())
+    const page_url = this.contents.getURL()
+    const found = json_values(text).flatMap((value) => json_records(value, page_url))
     this.records = [...this.records, ...found].slice(-MAX_RECORDS)
   }
 

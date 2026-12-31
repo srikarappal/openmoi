@@ -34,6 +34,54 @@ def png_chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
+# A feed page in the manner of a video site: its posts come as JSON (four a fetch, twelve in all), are drawn with
+# no link and no steady class names, and more are fetched as the page is scrolled.
+JSON_FED_PAGE = """<!doctype html><title>Following</title>
+<body style="margin:0"><div id="app"></div>
+<script>
+let cursor = 0, busy = false, more = true
+async function load() {
+  if (busy || !more) return
+  busy = true
+  const answer = await (await fetch(`/api/following/item_list?cursor=${cursor}`)).json()
+  for (const item of answer.itemList) {
+    const box = document.createElement("div")
+    box.className = "x" + Math.random().toString(36).slice(2, 8)
+    box.style.height = "700px"
+    box.textContent = item.desc
+    document.getElementById("app").append(box)
+  }
+  cursor = answer.cursor
+  more = answer.hasMore
+  busy = false
+}
+addEventListener("scroll", () => { if (innerHeight + scrollY > document.body.scrollHeight - 1500) load() })
+load()
+</script>"""
+JSON_FED_TOTAL = 12
+JSON_FED_STEP = 4
+
+
+def json_fed_items(base_url: str, cursor: int) -> dict[str, Any]:
+    """One fetch of the JSON fed page's posts, in the shape a video site sends them; the second one is paid for."""
+    numbers = range(cursor, min(cursor + JSON_FED_STEP, JSON_FED_TOTAL))
+    # Posted within the last hours, newest first, as a feed you follow is.
+    posted = int(time.time()) - 600
+    items = [
+        {
+            "id": f"73000000000000000{number:02d}",
+            "desc": f"Clip number {number} from the makers you follow",
+            "createTime": posted - number * 600,
+            "author": {"uniqueId": f"maker{number % 3}", "nickname": f"Maker {number % 3}", "avatarThumb": f"{base_url}/images/art/face{number % 3}.png"},
+            "video": {"cover": f"{base_url}/images/art/clip{number}.png", "duration": 20 + number},
+            "stats": {"diggCount": 100 * (number + 1), "playCount": 5_000 * (number + 1)},
+            **({"isAd": True} if number == 1 else {}),
+        }
+        for number in numbers
+    ]
+    return {"statusCode": 0, "itemList": items, "cursor": cursor + len(items), "hasMore": cursor + len(items) < JSON_FED_TOTAL}
+
+
 def art_png(seed: str) -> bytes:
     """A picture for a post, made from its name: a soft two color gradient, the same every time for one name."""
     width, height = ART_SIZE
@@ -239,6 +287,12 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path.startswith("/embed/"):
             video_id = html.escape(parts.path.removeprefix("/embed/"))
             self.reply(200, "text/html", f"<!doctype html><title>Player {video_id}</title><p>Playing {video_id}</p>")
+        elif parts.path == "/following" and self.headers.get("host", "").startswith("www.tiktok.com"):
+            # A site that draws its feed from JSON it fetches, with no link anywhere in the page: read by its own reader.
+            self.reply(200, "text/html", JSON_FED_PAGE)
+        elif parts.path == "/api/following/item_list":
+            cursor = int(parse_qs(parts.query).get("cursor", ["0"])[0])
+            self.reply(200, "application/json", json.dumps(json_fed_items(base, cursor)))
         elif parts.path == "/favicon.ico":
             # The site's own mark, as any site serves it.
             self.reply_bytes(200, "image/png", art_png("favicon"))

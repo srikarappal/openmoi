@@ -27,6 +27,7 @@ import type {
   StopScreen,
   StorageSheet,
   ViewInfo,
+  SiteInfo,
   ViewSchedule,
   WatchAlert,
 } from "../shared/types"
@@ -51,10 +52,11 @@ import { SmokeTester } from "./smoke"
 import { configure_stage } from "./stage"
 import { ReaderPool } from "./readers"
 import { Scheduler } from "./scheduler"
+import { site_rows, sites_sheet } from "../shared/sites"
 import { LENS_PARTITION, PLAYER_PARTITION, WEB_PARTITION } from "./sessions"
 import { TabManager, type Tab } from "./tabs"
 import { wait_for } from "../shared/timing"
-import { ViewController, clock_time, view_lens_key } from "./views"
+import { ViewController, clock_time, source_tag, view_lens_key } from "./views"
 
 function ignore(): void {}
 
@@ -188,6 +190,7 @@ export class Shell implements ViewHost {
       view_created: (view_id) => this.on_view_created(view_id),
       shopping: (view_id, created) => this.on_shopping(view_id, created),
       app_allowed: () => this.run({ type: "refresh" }),
+      site_sheet: (sites) => this.site_sheet(sites),
       make_as: (view_id, words) => void this.forms.ask(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be shown as ${words}: ${explain(error)}`)),
       everything_deleted: (boot) => this.start_over(boot),
       model_changed: () => {
@@ -571,6 +574,21 @@ export class Shell implements ViewHost {
 
   // A tagged notice stands for one thing (an action's undo, an edition) and replaces its own earlier one; an untagged
   // one is not repeated. The oldest go first, but never an Undo: it is your only way to stop an action in time.
+  // The sign in sheet: each site with what its last read came to. A site that needs you (a sign in wall, or one
+  // openMoi's own session never saw) gets a notice with a button that opens it here; the notice goes once it reads.
+  private async site_sheet(sites: SiteInfo[]): Promise<string> {
+    const cookies = session.fromPartition(WEB_PARTITION).cookies
+    const seen = await Promise.all(sites.map((site) => cookies.get({ url: site.start_url }).then((found) => found.length > 0, () => false)))
+    const opened = new Set(sites.filter((_, index) => seen[index]).map((site) => site.source_id))
+    const rows = site_rows(sites, this.views.site_reads, opened, Date.now())
+    for (const row of rows.filter((found) => found.needs_you)) {
+      // A site that already met its wall has a notice that opens the wall itself: that one stays.
+      if (this.notices.some((notice) => notice.tag === source_tag(row.site.source_id))) continue
+      this.notify(`Sign in to ${row.site.name} here inside openMoi: another browser does not count.`, undefined, { label: "Sign in here", command: { type: "open_tab", url: row.site.start_url } }, source_tag(row.site.source_id))
+    }
+    return sites_sheet(rows)
+  }
+
   notify(text: string, url?: string, action?: Notice["action"], tag?: string): void {
     const kept = tag ? this.notices.filter((notice) => notice.tag !== tag) : this.notices
     if (!tag && kept.some((notice) => notice.text === text)) return
