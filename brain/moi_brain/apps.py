@@ -36,6 +36,8 @@ MAIL_BUDGET_MS = 8_000
 MAIL_TIMEOUT = 45
 # A macOS permission prompt waits for you; asking gets this long.
 REQUEST_TIMEOUT = 300
+# A person takes a while to find the key or type a password.
+OWNER_TIMEOUT = 120
 SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
 DEFAULT_HELPER = REPO_DIR / "helper" / "build" / "moi_mac_helper"
 MAIL_DAYS = 14
@@ -108,6 +110,21 @@ class MacHelper:
     def status(self) -> dict[str, str]:
         found = self.run("status", {})
         return {str(name): str(value) for name, value in found.items()} if isinstance(found, dict) else {}
+
+    def owner_can(self) -> bool:
+        """Whether this Mac can be asked for its owner here (Touch ID or its password); nothing is shown. A helper
+        built before it learned to ask, or none at all, cannot."""
+        try:
+            found = self.run("owner", {"check": True})
+        except AppError:
+            return False
+        return bool(found.get("can")) if isinstance(found, dict) else False
+
+    def owner_ask(self, reason: str) -> bool:
+        """Asks macOS for this Mac's owner in the system's own dialog: Touch ID, an Apple Watch or the password. The
+        answer is only yes or no; openMoi never sees a password."""
+        found = self.run("owner", {"reason": reason}, OWNER_TIMEOUT)
+        return bool(found.get("owner")) if isinstance(found, dict) else False
 
     def allow(self, capability: Capability) -> str:
         found = self.run("request", {"capability": capability}, REQUEST_TIMEOUT)

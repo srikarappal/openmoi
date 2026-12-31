@@ -91,6 +91,14 @@ def main() -> None:
             answer({"ok": False, "kind": "not_found", "error": f"Apple Maps knows no way from {start} to {end}"})
         pace = {"driving": 1, "transit": 2, "walking": 10}.get(args.get("by", "driving"), 1)
         answer({"ok": True, "data": {"minutes": (len(start) + len(end)) * pace, "km": len(start), "from": start, "to": end}})
+    if command == "owner":
+        # The world says who is at the Mac: "yes" its owner, "no" someone else, "none" a Mac that cannot ask.
+        here = world.get("owner", "yes")
+        if args.get("check"):
+            answer({"ok": True, "data": {"can": here != "none"}})
+        if here == "none":
+            answer({"ok": False, "kind": "unavailable", "error": "this Mac cannot ask for its owner: no password is set"})
+        answer({"ok": True, "data": {"owner": here == "yes"}})
     if command == "files":
         folders = args.get("folders") or []
         if not folders:

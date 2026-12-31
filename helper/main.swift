@@ -12,6 +12,7 @@
 import CoreServices
 import EventKit
 import Foundation
+import LocalAuthentication
 import MapKit
 
 let MAX_BODY = 4000
@@ -337,6 +338,29 @@ func status() -> [String: String] {
     ]
 }
 
+// Asks macOS whether this Mac's owner is here: Touch ID, an Apple Watch or the account's password, in the system's
+// own dialog. With "check" it only says whether this Mac can ask at all, and shows nothing. {"can"} or {"owner"}.
+func owner(_ args: [String: Any]) throws -> [String: Any] {
+    let context = LAContext()
+    var problem: NSError?
+    let can = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem)
+    if (args["check"] as? Bool) == true {
+        return ["can": can]
+    }
+    guard can else {
+        throw HelperError(kind: "unavailable", message: "this Mac cannot ask for its owner: \(problem?.localizedDescription ?? "no password is set")")
+    }
+    let reason = (args["reason"] as? String) ?? "unlock openMoi"
+    let waiting = DispatchSemaphore(value: 0)
+    var passed = false
+    context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+        passed = success
+        waiting.signal()
+    }
+    waiting.wait()
+    return ["owner": passed]
+}
+
 func request(_ args: [String: Any]) throws -> [String: String] {
     switch args["capability"] as? String {
     case "calendar": return ["calendar": request_calendar()]
@@ -349,7 +373,7 @@ func request(_ args: [String: Any]) throws -> [String: String] {
 func main() -> Never {
     let arguments = CommandLine.arguments
     guard arguments.count == 2 else {
-        answer(["ok": false, "kind": "bad_input", "error": "usage: moi_mac_helper status|request|calendar|mail|notes|files|travel, with JSON arguments on stdin"])
+        answer(["ok": false, "kind": "bad_input", "error": "usage: moi_mac_helper status|request|calendar|mail|notes|files|travel|owner, with JSON arguments on stdin"])
     }
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let parsed = input.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
@@ -366,6 +390,7 @@ func main() -> Never {
         case "notes": data = try notes_list(args)
         case "files": data = try folder_files(args)
         case "travel": data = try travel(args)
+        case "owner": data = try owner(args)
         default: throw HelperError(kind: "bad_input", message: "unknown command \(arguments[1])")
         }
         answer(["ok": true, "data": data])

@@ -34,6 +34,8 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
   { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/lock", usage: "/lock", summary: "hold openMoi to this view: nothing changes it or leads out of it, and its time for the day cannot be stretched, until this Mac's owner unlocks" },
+  { name: "/unlock", usage: "/unlock", summary: "open the lock: macOS asks for Touch ID or the Mac's password" },
   { name: "/library", usage: "/library [take <name> | rules <name> | rule <name> <number> | update <name> | at <https address of an index>|none]", summary: "files other people wrote: take one whole as a view, take one rule into this view, or see what changed in one you took" },
   { name: "/file", usage: "/file", summary: "this view's own file, to read and edit here; any editor works too and openMoi follows the file as it is saved" },
   { name: "/sites", usage: "/sites", summary: "every site openMoi reads as you, what its last read came to and where to sign in" },
@@ -74,6 +76,7 @@ export type ChatCommand =
   | { kind: "sites" }
   | { kind: "file" }
   | { kind: "library"; ask: LibraryAsk }
+  | { kind: "lock"; on: boolean }
   | { kind: "as"; words: string }
   | { kind: "google"; connect: boolean }
   | { kind: "help" }
@@ -172,6 +175,7 @@ export function parse_chat(input: string): ChatCommand {
     const capability = words[0].toLowerCase()
     return words.length === 1 && is_capability(capability) ? { kind: "allow", capability } : usage_error(command)
   }
+  if (command === "/lock" || command === "/unlock") return words.length === 0 ? { kind: "lock", on: command === "/lock" } : usage_error(command)
   if (command === "/library") {
     const ask = parse_library(words)
     return ask ? { kind: "library", ask } : usage_error("/library")

@@ -51,7 +51,7 @@ function TopBar({ state }: { state: ShellState }) {
     <header className="top">
       <Brand />
       <nav className="tabs" aria-label="Views and tabs">
-        {state.views.map((view) => (
+        {state.views.filter((view) => !state.lock || view.view_id === state.lock.view_id).map((view) => (
           <button
             key={view.view_id}
             className={state.active.kind === "view" && state.active.view_id === view.view_id ? "tab view active" : "tab view"}
@@ -60,7 +60,7 @@ function TopBar({ state }: { state: ShellState }) {
             {view.title}
           </button>
         ))}
-        <button className="tab add_view" title="Set up a view" aria-label="Set up a view" onClick={() => send({ type: "setup" })}>+</button>
+        {!state.lock && <button className="tab add_view" title="Set up a view" aria-label="Set up a view" onClick={() => send({ type: "setup" })}>+</button>}
         {state.tabs.length + state.chrome_pages.length > 0 && <span className="divider" />}
         {state.tabs.map((tab) => (
           <span key={tab.tab_id} className={state.active.kind === "tab" && state.active.tab_id === tab.tab_id ? "tab web active" : "tab web"}>
@@ -72,7 +72,7 @@ function TopBar({ state }: { state: ShellState }) {
             </button>
           </span>
         ))}
-        {state.chrome_pages.map((page) => (
+        {!state.lock && state.chrome_pages.map((page) => (
           <span key={page.page_id} className={state.active.kind === "chrome" && state.active.page_id === page.page_id ? "tab chrome active" : "tab chrome"}>
             <button className="tab_title" title={page.url} onClick={() => send({ type: "select_chrome_page", page_id: page.page_id })}>
               Mine: {page.title}
@@ -86,21 +86,28 @@ function TopBar({ state }: { state: ShellState }) {
       <span className={state.relay.connected ? "relay on" : "relay"} title="openMoi reads pages through your Chrome when the extension is connected">
         {state.relay.connected ? "Chrome connected" : state.relay.waiting_for_approval ? "Chrome waiting" : state.relay.unrecognized ? "Chrome: pair again" : "Chrome not connected"}
       </span>
-      <form className="address" onSubmit={submit}>
-        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" /><path d="m12.5 12.5 5 5"/>
-        </svg>
-        <input
-          value={address}
-          aria-label="Search or open a website"
-          placeholder="Search or open a website"
-          onChange={(event) => {
-            set_typed(true)
-            set_address(event.target.value)
-          }}
-        />
-      </form>
-      {active_tab && (
+      {state.lock ? (
+        <span className="lock_chip" role="status">
+          Locked to {state.lock.title}
+          <button title="macOS asks for Touch ID or the Mac's password" onClick={() => send({ type: "unlock" })}>Unlock</button>
+        </span>
+      ) : (
+        <form className="address" onSubmit={submit}>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" /><path d="m12.5 12.5 5 5"/>
+          </svg>
+          <input
+            value={address}
+            aria-label="Search or open a website"
+            placeholder="Search or open a website"
+            onChange={(event) => {
+              set_typed(true)
+              set_address(event.target.value)
+            }}
+          />
+        </form>
+      )}
+      {active_tab && !state.lock && (
         <button className={active_tab.mine ? "action mine on" : "action mine"} title="Your version of this page" onClick={() => send({ type: "toggle_mine" })}>
           Mine
         </button>
@@ -324,7 +331,8 @@ function Chat({ state }: { state: ShellState }) {
   const input = useRef<HTMLInputElement>(null)
   const [customizing, set_customizing] = useState(false)
   const conversation = state.chat.some(entry => entry.role === "you" || entry.proposal || entry.plan)
-  const show_choices = !conversation || customizing
+  // Locked: nothing here changes the view, so the choices to change it are not offered.
+  const show_choices = !state.lock && (!conversation || customizing)
   const feed = state.active.kind === "view"
   const draft = (value: string) => {
     set_text(value)
@@ -356,7 +364,7 @@ function Chat({ state }: { state: ShellState }) {
       {dragging && <div className="drop_hint">Drop a view file, or a data export from Facebook or Amazon</div>}
       <div className="chat_heading">
         <span>Chat</span>
-        {conversation && <button aria-expanded={customizing} onClick={() => set_customizing(!customizing)}>{customizing ? "Close" : "Customize"}</button>}
+        {conversation && !state.lock && <button aria-expanded={customizing} onClick={() => set_customizing(!customizing)}>{customizing ? "Close" : "Customize"}</button>}
       </div>
       {show_choices && <div className="customize">
         <h2>What would you<br /><em>change?</em></h2>
@@ -381,7 +389,7 @@ function Chat({ state }: { state: ShellState }) {
         <CommandHints text={text} pick={(name) => draft(`${name} `)} />
         <div className="chat_view">{text.startsWith("/memory ") ? "Shared across all views" : "Changes apply to " + state.chat_view}</div>
         <div className="compose_box">
-          <input ref={input} aria-label="Message openMoi" value={text} placeholder="Ask or change anything" onChange={(event) => set_text(event.target.value)} />
+          <input ref={input} aria-label="Message openMoi" value={text} placeholder={state.lock ? "Locked: /unlock asks this Mac's owner" : "Ask or change anything"} onChange={(event) => set_text(event.target.value)} />
           <div className="compose_tools">
             <button type="button" onClick={() => draft("/")} aria-label="Show commands">/ <span>Commands</span></button>
             <button type="submit" aria-label="Send message" disabled={!text.trim()}>
@@ -463,7 +471,7 @@ function Gate({ choices }: { choices: GateChoice[] }) {
 }
 
 // The end of a visit: what you read, and a choice to stop or take a few more minutes.
-function Stop({ stop }: { stop: StopScreen }) {
+function Stop({ stop, locked }: { stop: StopScreen; locked: boolean }) {
   return (
     <main className="content stop">
       <h1>
@@ -482,14 +490,23 @@ function Stop({ stop }: { stop: StopScreen }) {
         <p>You did not stop on anything this time.</p>
       )}
       {stop.next_edition && <p className="next">The next edition comes out at {clock(stop.next_edition)}.</p>}
-      <div className="stop_actions">
-        <button type="button" className="primary" onClick={() => send({ type: "end_visit" })}>
-          Done
-        </button>
-        <button type="button" onClick={() => send({ type: "extend_visit" })}>
-          5 more minutes
-        </button>
-      </div>
+      {locked ? (
+        <div className="stop_actions">
+          <p className="next">That is all for today. This Mac's owner can unlock for more.</p>
+          <button type="button" title="macOS asks for Touch ID or the Mac's password" onClick={() => send({ type: "unlock" })}>
+            Unlock
+          </button>
+        </div>
+      ) : (
+        <div className="stop_actions">
+          <button type="button" className="primary" onClick={() => send({ type: "end_visit" })}>
+            Done
+          </button>
+          <button type="button" onClick={() => send({ type: "extend_visit" })}>
+            5 more minutes
+          </button>
+        </div>
+      )}
     </main>
   )
 }
@@ -712,7 +729,7 @@ function App() {
   return (
     <>
       <TopBar state={state} />
-      {state.stop ? <Stop stop={state.stop} /> : state.gate && <Gate choices={state.gate} />}
+      {state.stop ? <Stop stop={state.stop} locked={state.lock?.view_id === state.stop.view_id} /> : state.gate && <Gate choices={state.gate} />}
       <SidePanel state={state} />
     </>
   )

@@ -11,8 +11,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, HTTPEx
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LibraryRules, LookupStart, SiteInfo, ViewFile, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.apps import AppError, Capability
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LibraryRules, LookupStart, OwnerLock, SiteInfo, ViewFile, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
@@ -121,6 +121,20 @@ class SheetRequest(BaseModel):
     form: str = Field(min_length=1, max_length=300)
     # The items the form is of when it is not the whole view: a page you turned into your own, or one item.
     item_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class LockRequest(BaseModel):
+    view_id: str
+
+
+class LockUsedRequest(BaseModel):
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    minutes: int = Field(ge=0, le=24 * 60)
+
+
+class OwnerRequest(BaseModel):
+    # What macOS says openMoi is asking for, in its own dialog.
+    reason: str = Field(min_length=1, max_length=120)
 
 
 class LibraryRequest(BaseModel):
@@ -774,6 +788,41 @@ def view_file(view_id: str, brain: BrainDep) -> ViewFile:
 @router.post("/views/{view_id}/file")
 def save_view_file(view_id: str, body: ViewFileRequest, brain: BrainDep) -> ViewFile:
     return brain.save_view_file(view_id, body.text)
+
+
+@router.get("/lock")
+def owner_lock(brain: BrainDep) -> OwnerLock | None:
+    return brain.owner_lock()
+
+
+@router.post("/lock")
+def lock_to(body: LockRequest, brain: BrainDep) -> OwnerLock:
+    return brain.lock_to(check_view_id(body.view_id))
+
+
+@router.post("/lock/used")
+def lock_used(body: LockUsedRequest, brain: BrainDep) -> OwnerLock | None:
+    return brain.lock_used(body.day, body.minutes)
+
+
+@router.post("/lock/open")
+def lock_open(brain: BrainDep) -> dict[str, str]:
+    brain.lock_open()
+    return {"status": "open"}
+
+
+@router.get("/owner")
+def owner_can(brain: BrainDep) -> dict[str, bool]:
+    return {"can": brain.mac.owner_can()}
+
+
+@router.post("/owner/ask")
+def owner_ask(body: OwnerRequest, brain: BrainDep) -> dict[str, bool]:
+    """Whether this Mac's owner said yes in the system's dialog; a Mac that cannot ask says no."""
+    try:
+        return {"owner": brain.mac.owner_ask(body.reason)}
+    except AppError:
+        return {"owner": False}
 
 
 @router.get("/library")

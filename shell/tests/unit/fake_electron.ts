@@ -358,6 +358,18 @@ export const nativeImage = {
   },
 }
 export const powerMonitor = new EventEmitter()
+
+// A Mac with no Touch ID, unless a test says otherwise: the owner is then asked through openMoi's helper.
+export const systemPreferences = {
+  touch_id: false,
+  prompts: [] as string[],
+  canPromptTouchID(): boolean {
+    return this.touch_id
+  },
+  async promptTouchID(reason: string): Promise<void> {
+    this.prompts.push(reason)
+  },
+}
 export const privileged_schemes: Array<{ scheme: string; privileges: Record<string, boolean> }> = []
 export const protocol = {
   registerSchemesAsPrivileged: (schemes: Array<{ scheme: string; privileges: Record<string, boolean> }>): void => {

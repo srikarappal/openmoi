@@ -27,6 +27,7 @@ const BASE: ShellState = {
   confirm: null,
   storage: null,
   file: null,
+  lock: null,
 }
 
 // The preload bridge as the UI sees it: commands are recorded, states are pushed by the test.
@@ -576,5 +577,40 @@ describe("a view's own file in the app", () => {
     expect(shown()).toBe("# Tech\n")
     await show({ file: null })
     expect(query(".file_sheet")).toBeNull()
+  })
+})
+
+describe("openMoi locked to a view", () => {
+  const lock = { view_id: "tech", title: "Tech" }
+
+  it("shows only the locked view, no way to another page and one way to unlock", async () => {
+    await show({ lock, active: { kind: "view", view_id: "tech" } })
+    expect(Array.from(document.querySelectorAll(".tab.view")).map((tab) => tab.textContent)).toEqual(["Tech"])
+    expect(query(".tab.add_view")).toBeNull()
+    expect(query(".address")).toBeNull()
+    expect(query(".customize")).toBeNull()
+    expect(query(".lock_chip")?.textContent).toContain("Locked to Tech")
+    expect((query(".composer input") as HTMLInputElement).placeholder).toBe("Locked: /unlock asks this Mac's owner")
+    await click(query(".lock_chip button"))
+    expect(last_sent()).toEqual({ type: "unlock" })
+    // Unlocked, everything is back.
+    await show({ lock: null })
+    expect(Array.from(document.querySelectorAll(".tab.view")).map((tab) => tab.textContent)).toEqual(["Feed", "Tech"])
+    expect(query(".address")).not.toBeNull()
+    expect(query(".lock_chip")).toBeNull()
+  })
+
+  it("holds the stop screen when the day's time is up: no more minutes, only the owner", async () => {
+    const stop = { view_id: "tech", title: "Tech", minutes: 30, read: [], next_edition: null }
+    await show({ lock, stop, active: { kind: "view", view_id: "tech" } })
+    const buttons = Array.from(document.querySelectorAll(".stop_actions button")).map((button) => button.textContent?.trim())
+    expect(buttons).toEqual(["Unlock"])
+    expect(query(".stop_actions")?.textContent).toContain("This Mac's owner can unlock for more.")
+    await click(query(".stop_actions button"))
+    expect(last_sent()).toEqual({ type: "unlock" })
+    // The same screen for a view that is not locked offers its usual two ways on.
+    await show({ lock: null, stop })
+    expect(Array.from(document.querySelectorAll(".stop_actions button")).map((button) => button.textContent?.trim())).toEqual(["Done", "5 more minutes"])
+    await show({ stop: null })
   })
 })

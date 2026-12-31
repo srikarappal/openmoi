@@ -37,6 +37,7 @@ function make_chat(brain: Partial<BrainClient>) {
     shopping: vi.fn(async () => {}),
     app_allowed: vi.fn(async () => {}),
     make_as: vi.fn(),
+    set_lock: vi.fn(async (view_id: string, on: boolean) => `${view_id} ${on ? "locked" : "open"}`),
     open_file: vi.fn(async (view_id: string) => `the ${view_id} view`),
     site_sheet: vi.fn(async (sites: Array<{ name: string }>) => `sheet of ${sites.map((site) => site.name).join(", ")}`),
     everything_deleted: vi.fn(async () => {}),
@@ -476,6 +477,18 @@ describe("ChatController voice", () => {
     expect(brain.library_at).toHaveBeenLastCalledWith(null)
     await chat.send("/library burn everything")
     expect(last_reply(chat)).toContain("Usage: /library")
+  })
+
+  it("locks openMoi to the view you are on and asks for its owner to unlock", async () => {
+    const { chat, hooks } = make_chat({})
+    await chat.send("/lock")
+    expect(hooks.set_lock).toHaveBeenLastCalledWith("feed", true)
+    expect(last_reply(chat)).toBe("feed locked")
+    await chat.send("/unlock")
+    expect(hooks.set_lock).toHaveBeenLastCalledWith("feed", false)
+    expect(last_reply(chat)).toBe("feed open")
+    await chat.send("/lock forever")
+    expect(last_reply(chat)).toBe("Usage: /lock")
   })
 
   it("opens the view's own file with /file and says any editor works too", async () => {

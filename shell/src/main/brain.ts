@@ -6,6 +6,7 @@ import { request as http_request } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { LibraryRow } from "../shared/library"
+import type { Lock } from "../shared/lock"
 import { wait_for } from "../shared/timing"
 import type {
   ActionDecision,
@@ -397,6 +398,32 @@ export class BrainClient {
   // page you turned into your own or of one item, not of the whole view.
   form_sheet(view_id: string, kind: LensKind, form: string, item_ids: string[] = []): Promise<Sheet> {
     return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
+  }
+
+  // The lock: the view openMoi is held to and the day's time used in it; and asking the Mac for its owner, which
+  // answers only yes or no.
+  lock(): Promise<Lock | null> {
+    return this.request("GET", "/lock")
+  }
+
+  lock_to(view_id: string): Promise<Lock> {
+    return this.request("POST", "/lock", { view_id })
+  }
+
+  lock_used(day: string, minutes: number): Promise<Lock | null> {
+    return this.request("POST", "/lock/used", { day, minutes })
+  }
+
+  lock_open(): Promise<{ status: string }> {
+    return this.request("POST", "/lock/open", {})
+  }
+
+  owner_can(): Promise<{ can: boolean }> {
+    return this.request("GET", "/owner")
+  }
+
+  owner_ask(reason: string): Promise<{ owner: boolean }> {
+    return this.request("POST", "/owner/ask", { reason })
   }
 
   // The library: its files, one file's rules, and what you may take from it. Each take is a proposal to confirm.

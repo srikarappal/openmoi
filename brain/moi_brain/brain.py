@@ -232,6 +232,16 @@ def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Scrip
     return Script(title=draft.title or title, scenes=scenes)
 
 
+class OwnerLock(BaseModel):
+    """openMoi held to one view until this Mac's owner opens it, and how much of the day's time in it is used."""
+
+    view_id: str
+    since: datetime
+    # The day (YYYY-MM-DD, your clock) the minutes were used on.
+    day: str = ""
+    used_minutes: int = Field(default=0, ge=0, le=24 * 60)
+
+
 class LibraryRules(BaseModel):
     """The rules of one library file, in the order written: one may be taken by its number."""
 
@@ -2707,6 +2717,42 @@ class Brain:
             self.store.compact()
         return Kept(removed=removed, report=self.storage())
 
+    def owner_lock(self) -> OwnerLock | None:
+        """The lock, if openMoi is held to a view that is still there."""
+        kept = read_json(self.paths.owner_lock, None)
+        try:
+            lock = OwnerLock.model_validate(kept) if kept else None
+        except ValidationError:
+            return None
+        return lock if lock and (self.paths.views / f"{lock.view_id}.md").exists() else None
+
+    def lock_to(self, view_id: str) -> OwnerLock:
+        """Holds openMoi to one view. Who may open the lock is asked of the Mac by the shell, before and after."""
+        if not self.compiler.view_text(view_id):
+            raise BadInput(f"There is no view file for {view_id}.")
+        lock = OwnerLock(view_id=view_id, since=self.clock())
+        write_atomic(self.paths.owner_lock, lock.model_dump_json(), private=True)
+        return lock
+
+    def lock_used(self, day: str, minutes: int) -> OwnerLock | None:
+        """Keeps how much of the day's time in the locked view is used, so quitting and opening again gives no more."""
+        lock = self.owner_lock()
+        if lock is None:
+            return None
+        used = lock.model_copy(update={"day": day, "used_minutes": min(max(minutes, 0), 24 * 60)})
+        write_atomic(self.paths.owner_lock, used.model_dump_json(), private=True)
+        return used
+
+    def lock_open(self) -> None:
+        self.paths.owner_lock.unlink(missing_ok=True)
+
+    def refuse_if_locked(self, file: str) -> None:
+        """A locked view's file is changed by nobody: not by a rule you confirm, not by the editor."""
+        lock = self.owner_lock()
+        if lock and file == f"views/{lock.view_id}.md":
+            title = parse_sections(self.compiler.view_text(lock.view_id))[0] or lock.view_id
+            raise BadInput(f"{title} is locked: that needs this Mac's owner. /unlock asks for Touch ID or the Mac's password.")
+
     def view_file(self, view_id: str) -> ViewFile:
         """The file of a view as it is now, for showing and editing it in the app. Its warnings come from reading the
         file alone: no model is asked, so this never waits."""
@@ -2726,6 +2772,7 @@ class Brain:
             raise BadInput("That is too long for a view's file.")
         if not self.compiler.view_text(view_id):
             raise BadInput(f"There is no view file for {view_id}.")
+        self.refuse_if_locked(f"views/{view_id}.md")
         write_atomic(self.paths.views / f"{view_id}.md", f"{text.rstrip()}\n")
         return self.view_file(view_id)
 
@@ -2744,6 +2791,8 @@ class Brain:
 
     def apply_edit(self, proposal_id: str) -> Proposal:
         """Acknowledge the file write before model work. Rollback needs only the layout hash."""
+        for change in self.editor.changes_of(proposal_id):
+            self.refuse_if_locked(change.file)
         proposal = self.editor.apply(proposal_id)
         # A library file you said yes to is remembered as it was, to tell later what its writer changed.
         if taken := self.library_pending.pop(proposal_id, None):

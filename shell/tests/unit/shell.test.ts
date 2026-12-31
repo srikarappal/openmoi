@@ -45,6 +45,14 @@ function fake_brain(fields: Record<string, unknown> = {}) {
     watch_report: vi.fn(async () => ({ changed: false, alert: null })),
     agents_due: vi.fn(async () => []),
     weekly_mirror: vi.fn(async () => null),
+    // Nothing is locked and nothing was taken from the library, unless a test says so; this Mac cannot ask for its owner.
+    lock: vi.fn(async (): Promise<{ view_id: string; day: string; used_minutes: number } | null> => null),
+    library: vi.fn(async () => []),
+    owner_can: vi.fn(async () => ({ can: false })),
+    owner_ask: vi.fn(async () => ({ owner: false })),
+    lock_to: vi.fn(async (view_id: string) => ({ view_id, day: "", used_minutes: 0 })),
+    lock_open: vi.fn(async () => ({ status: "open" })),
+    lock_used: vi.fn(async () => null),
     moment: vi.fn(async () => ({ status: "recorded" })),
     open_early: vi.fn(async () => ({ status: "open" })),
     ...fields,
@@ -867,5 +875,99 @@ describe("Shell omnibox after Enter", () => {
     finish([{ item: { item_id: "i", title: "Lithium", text: null, url: "https://a.example/1", source_id: "rss:a", published_at: null, fetched_at: "2026-11-10T00:00:00Z" }, score: 1 }])
     await pending
     expect(state_of(shell).omnibox).toBeNull()
+  })
+})
+
+describe("the lock", () => {
+  const LOCK = { view_id: "feed", day: "", used_minutes: 0 }
+  const owner = (can: boolean, yes: boolean) => ({ owner_can: vi.fn(async () => ({ can })), owner_ask: vi.fn(async () => ({ owner: yes })), lock_to: vi.fn(async () => LOCK), lock_open: vi.fn(async () => ({ status: "open" })), lock_used: vi.fn(async () => LOCK) })
+  const last_said = (shell: InstanceType<typeof Shell>) => state_of(shell).chat.at(-1)?.text ?? ""
+
+  it("is not made on a Mac that could not open it again", async () => {
+    const { shell, window, brain } = await started(owner(false, false))
+    await command(window, { type: "chat_send", text: "/lock" })
+    await vi.waitFor(() => expect(last_said(shell)).toContain("openMoi will not make a lock it cannot open"))
+    expect(brain.lock_to).not.toHaveBeenCalled()
+    expect(state_of(shell).lock).toBeNull()
+  })
+
+  it("holds openMoi to the view: what changes it or leads out of it is refused, reading it is not", async () => {
+    const { shell, window, brain } = await started(owner(true, false))
+    shell.open_tab("https://a.example/")
+    await command(window, { type: "chat_send", text: "/lock" })
+    await vi.waitFor(() => expect(state_of(shell).lock).toEqual({ view_id: "feed", title: "Feed" }))
+    expect(last_said(shell)).toContain("openMoi is locked to Feed.")
+    // Every web tab closed with the lock, and the view is in front.
+    expect(state_of(shell).tabs).toEqual([])
+    expect(state_of(shell).active).toEqual({ kind: "view", view_id: "feed" })
+    const said_before = state_of(shell).chat.length
+    for (const refused of [{ type: "open_view", view_id: "tech" }, { type: "navigate", url: "https://b.example/" }, { type: "open_tab", url: "https://b.example/" }, { type: "proposal_apply", proposal_id: "p1" }, { type: "save_file", view_id: "feed", text: "# Feed" }, { type: "chat_send", text: "more cartoons please" }, { type: "setup" }] as ShellCommand[]) {
+      await command(window, refused)
+    }
+    expect(state_of(shell).active).toEqual({ kind: "view", view_id: "feed" })
+    expect(state_of(shell).tabs).toEqual([])
+    expect(state_of(shell).chat.length).toBe(said_before)
+    expect(state_of(shell).notices.filter((notice) => notice.text.startsWith("Feed is locked: that needs this Mac's owner."))).toHaveLength(1)
+    expect(brain.apply_edit ?? vi.fn()).not.toHaveBeenCalled()
+    // Reading goes on.
+    await command(window, { type: "refresh" })
+    expect(state_of(shell).notices.filter((notice) => notice.text.startsWith("Feed is locked"))).toHaveLength(1)
+  })
+
+  it("opens only for this Mac's owner", async () => {
+    const helper = owner(true, false)
+    const { shell, window, brain } = await started(helper)
+    await command(window, { type: "chat_send", text: "/lock" })
+    await vi.waitFor(() => expect(state_of(shell).lock).not.toBeNull())
+    await command(window, { type: "unlock" })
+    await vi.waitFor(() => expect(last_said(shell)).toBe("Feed stays locked: this Mac's owner did not say yes."))
+    expect(brain.owner_ask).toHaveBeenCalledWith("unlock Feed in openMoi")
+    expect(brain.lock_open).not.toHaveBeenCalled()
+    expect(state_of(shell).lock).not.toBeNull()
+    helper.owner_ask.mockResolvedValue({ owner: true })
+    await command(window, { type: "chat_send", text: "/unlock" })
+    await vi.waitFor(() => expect(state_of(shell).lock).toBeNull())
+    expect(brain.lock_open).toHaveBeenCalledTimes(1)
+    expect(last_said(shell)).toBe("Feed is unlocked.")
+    expect(state_of(shell).notices.filter((notice) => notice.text.startsWith("Feed is locked"))).toEqual([])
+    await command(window, { type: "open_view", view_id: "tech" })
+    expect(state_of(shell).active).toEqual({ kind: "view", view_id: "tech" })
+  })
+
+  it("outlives quitting: openMoi opens in the locked view, with no question of where to go", async () => {
+    const { shell } = await started({ ...owner(true, false), lock: vi.fn(async () => ({ ...LOCK, view_id: "tech" })), schedule: vi.fn(async () => [view_schedule({ visit_minutes: 5 }), view_schedule({ view_id: "tech", title: "Tech", visit_minutes: 5 })]) })
+    expect(state_of(shell).gate).toBeNull()
+    expect(state_of(shell).lock).toEqual({ view_id: "tech", title: "Tech" })
+    expect(state_of(shell).active).toEqual({ kind: "view", view_id: "tech" })
+  })
+
+  it("gives a locked view the day's time and no more: what is used is written down, and none left means the stop screen at once", async () => {
+    const today = new Date()
+    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const schedule = vi.fn(async () => [view_schedule({ visit_minutes: 3 })])
+    // Two of the three minutes were used earlier today: one is left.
+    const first = await started({ ...owner(true, false), schedule, lock: vi.fn(async () => ({ ...LOCK, day, used_minutes: 2 })) })
+    expect(state_of(first.shell).stop).toBeNull()
+    await wait(60)
+    expect(state_of(first.shell).stop).toMatchObject({ view_id: "feed", minutes: 3 })
+    expect(first.brain.lock_used).toHaveBeenLastCalledWith(day, 3)
+    // The stop screen holds: neither more minutes nor Done moves it.
+    await command(first.window, { type: "extend_visit" })
+    await command(first.window, { type: "end_visit" })
+    expect(state_of(first.shell).stop).not.toBeNull()
+    expect(state_of(first.shell).gate).toBeNull()
+    // Opened again the same day with nothing left: the stop screen at once.
+    const again = await started({ ...owner(true, false), schedule, lock: vi.fn(async () => ({ ...LOCK, day, used_minutes: 3 })) })
+    expect(state_of(again.shell).stop).toMatchObject({ view_id: "feed", minutes: 3 })
+    // A new day has all of it again.
+    const next_day = await started({ ...owner(true, false), schedule, lock: vi.fn(async () => ({ ...LOCK, day: "2020-01-01", used_minutes: 3 })) })
+    expect(state_of(next_day.shell).stop).toBeNull()
+    // The owner opens the lock: the stop screen it held gives way.
+    const helper = owner(true, true)
+    const opened = await started({ ...helper, schedule, lock: vi.fn(async () => ({ ...LOCK, day, used_minutes: 3 })) })
+    // Each shell has its own window; the last one made belongs to this one.
+    await command(FakeBrowserWindow.created.at(-1) as FakeBrowserWindow, { type: "unlock" })
+    await vi.waitFor(() => expect(state_of(opened.shell).lock).toBeNull())
+    expect(state_of(opened.shell).stop).toBeNull()
   })
 })

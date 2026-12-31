@@ -20,6 +20,8 @@ export interface ChatHooks {
   app_allowed(): Promise<void>
   // The view in another form ("a two minute video"): made in the background, shown when it is ready.
   make_as(view_id: string, words: string): void
+  // Holds openMoi to a view, or asks the Mac's owner to open the lock; the reply says what came of it.
+  set_lock(view_id: string, on: boolean): Promise<string>
   // Opens the view's own file for reading and editing; the reply names the view.
   open_file(view_id: string): Promise<string>
   // The sign in sheet for these sites, in words; a site that needs you also gets a notice with its button.
@@ -183,6 +185,9 @@ export class ChatController {
       }
       case "as":
         this.hooks.make_as(view_id, command.words)
+        return
+      case "lock":
+        this.say(await this.hooks.set_lock(view_id, command.on))
         return
       case "library": {
         const ask = command.ask

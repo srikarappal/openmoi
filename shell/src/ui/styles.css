@@ -151,6 +151,8 @@ button:hover, a { color: var(--accent); }
 .omni_label { font-size: 13px; font-weight: 600; }
 .omni_detail { font-size: 11.5px; color: var(--muted, #6b6b70); }
 
+.lock_chip { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.lock_chip button { color: var(--accent); padding: 0; font-weight: 600; }
 .file_sheet { flex: none; display: grid; gap: 10px; padding: 20px 22px 18px; border-bottom: 1px solid var(--line); }
 .file_sheet textarea { width: 100%; height: min(46vh, 420px); resize: vertical; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: 12.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace; tab-size: 2; }
 .file_sheet textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

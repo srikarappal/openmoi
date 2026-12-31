@@ -5,7 +5,7 @@ import path from "node:path"
 import type { SetupRequest } from "../shared/onboarding"
 import { Onboarding } from "./onboarding"
 import { pathToFileURL } from "node:url"
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell as desktop, Tray, type WebContentsView } from "electron"
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell as desktop, systemPreferences, Tray, type WebContentsView } from "electron"
 import { is_search, is_web_url, site_domain } from "../shared/address"
 import type {
   ActiveTarget,
@@ -55,6 +55,7 @@ import { ReaderPool } from "./readers"
 import { Scheduler } from "./scheduler"
 import { tidy, type FileSheet } from "../shared/file_sheet"
 import { changed_words } from "../shared/library"
+import { NO_OWNER_CHECK, allowed_when_locked, day_of, locked_words, minutes_left, refused_words, unlock_reason, type Lock } from "../shared/lock"
 import { site_rows, sites_sheet } from "../shared/sites"
 import { LENS_PARTITION, PLAYER_PARTITION, WEB_PARTITION } from "./sessions"
 import { TabManager, type Tab } from "./tabs"
@@ -130,6 +131,9 @@ export class Shell implements ViewHost {
   // nothing (openMoi's own, an editor's touch) is then no news.
   private file: FileSheet | null = null
   private readonly file_texts = new Map<string, string>()
+  // The view openMoi is locked to, while it is, and the clock that writes down the day's time used in it.
+  private lock: Lock | null = null
+  private lock_clock: ReturnType<typeof setInterval> | null = null
   private readonly view_files = new ViewFileWatcher(path.join(process.env.MOI_HOME || path.join(homedir(), "openMoi"), "views"), (view_id) => {
     this.file_saved(view_id).catch((error) => this.notify(`${view_id}.md was saved but could not be followed: ${explain(error)}`))
   })
@@ -203,6 +207,7 @@ export class Shell implements ViewHost {
       app_allowed: () => this.run({ type: "refresh" }),
       site_sheet: (sites) => this.site_sheet(sites),
       open_file: (view_id) => this.open_file(view_id),
+      set_lock: (view_id, on) => this.set_lock(view_id, on),
       make_as: (view_id, words) => void this.forms.ask(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be shown as ${words}: ${explain(error)}`)),
       everything_deleted: (boot) => this.start_over(boot),
       model_changed: () => {
@@ -383,6 +388,12 @@ export class Shell implements ViewHost {
       .weekly_mirror()
       .then((mirror) => mirror && this.chat.say(`Your week in openMoi.\n${format_mirror(mirror)}`))
       .catch(ignore)
+    // A lock outlives quitting: openMoi opens in the view it is held to, with what is left of the day's time.
+    this.lock = await this.brain.lock().catch(() => null)
+    if (this.lock) {
+      await this.open_view(this.lock.view_id)
+      return
+    }
     if (!saved_view && this.view_infos.length > 1 && this.scheduler.schedules.some((schedule) => schedule.visit_minutes)) {
       this.gate = this.choices()
       this.push_state()
@@ -443,7 +454,15 @@ export class Shell implements ViewHost {
     if (this.visit) clearTimeout(this.visit.timer)
     this.visit = null
     if (minutes <= 0) return
-    this.visit = { view_id, minutes, started_at: Date.now(), timer: setTimeout(() => this.visit_over(), minutes * MINUTE_MS) }
+    // A locked view has the day's time and no more, however often openMoi is opened.
+    const lock = this.lock?.view_id === view_id ? this.lock : null
+    const left = lock ? minutes_left(lock, minutes, day_of(new Date())) : minutes
+    if (left <= 0) {
+      this.show_stop({ view_id, minutes, started_at: Date.now(), timer: setTimeout(ignore, 0) })
+      return
+    }
+    this.visit = { view_id, minutes, started_at: Date.now(), timer: setTimeout(() => this.visit_over(), left * MINUTE_MS) }
+    if (lock) this.run_lock_clock(minutes - left)
     this.brain.moment(view_id, kind).catch(ignore)
   }
 
@@ -453,6 +472,15 @@ export class Shell implements ViewHost {
     const visit = this.visit
     this.visit = null
     if (!visit) return
+    if (this.lock?.view_id === visit.view_id) {
+      // A locked view's time is up wherever you are: what its cards opened closes and the stop screen holds.
+      this.stop_lock_clock()
+      this.note_lock_used(visit.minutes)
+      for (const tab of this.tabs.infos()) this.tabs.close(tab.tab_id)
+      this.active = { kind: "view", view_id: visit.view_id }
+      this.show_stop(visit)
+      return
+    }
     if (this.active.kind !== "view" || this.active.view_id !== visit.view_id) {
       this.overdue = { ...visit, ended_at: Date.now() }
       return
@@ -852,6 +880,79 @@ export class Shell implements ViewHost {
     await this.open_view(view_id)
   }
 
+  // Whether this Mac can be asked for its owner: through openMoi's helper (Touch ID or the Mac's password in the
+  // system's own dialog), else by Touch ID alone.
+  private async can_ask_owner(): Promise<boolean> {
+    if ((await this.brain.owner_can()).can) return true
+    return !this.headless && systemPreferences.canPromptTouchID()
+  }
+
+  // Yes only when macOS says this Mac's owner is here. openMoi never sees a password.
+  private async ask_owner(reason: string): Promise<boolean> {
+    if ((await this.brain.owner_can()).can) return (await this.brain.owner_ask(reason)).owner
+    if (this.headless || !systemPreferences.canPromptTouchID()) return false
+    return systemPreferences.promptTouchID(reason).then(() => true, () => false)
+  }
+
+  // /lock holds openMoi to a view; /unlock asks the Mac's owner to open it. The answer says what came of it.
+  private async set_lock(view_id: string, on: boolean): Promise<string> {
+    if (!on) return this.unlock()
+    if (this.lock) return locked_words(this.views.title(this.lock.view_id))
+    // Never a lock that cannot be opened.
+    if (!(await this.can_ask_owner())) return NO_OWNER_CHECK
+    this.lock = await this.brain.lock_to(view_id)
+    for (const tab of this.tabs.infos()) this.tabs.close(tab.tab_id)
+    this.gate = null
+    this.storage = null
+    this.file = null
+    this.omnibox = null
+    // The visit starts again under the day's time.
+    if (this.visit) clearTimeout(this.visit.timer)
+    this.visit = null
+    await this.open_view(view_id)
+    return `${locked_words(this.views.title(view_id))} /unlock opens it: macOS asks for Touch ID or the Mac's password.`
+  }
+
+  private async unlock(): Promise<string> {
+    const lock = this.lock
+    if (!lock) return "openMoi is not locked."
+    const title = this.views.title(lock.view_id)
+    const owner = await this.activity.track("Asking this Mac for its owner", () => this.ask_owner(unlock_reason(title)))
+    if (!owner) return `${title} stays locked: this Mac's owner did not say yes.`
+    await this.brain.lock_open()
+    this.lock = null
+    this.stop_lock_clock()
+    this.retract("lock")
+    // A stop screen the lock was holding gives way; the view is yours again.
+    if (this.stop?.view_id === lock.view_id) this.stop = null
+    this.activate(this.active)
+    return `${title} is unlocked.`
+  }
+
+  // Each minute of a locked visit is written down, so quitting and opening again gives no more time.
+  private run_lock_clock(used_before: number): void {
+    this.stop_lock_clock()
+    const started_at = Date.now()
+    this.lock_clock = setInterval(() => {
+      if (!this.lock || this.visit?.view_id !== this.lock.view_id) {
+        this.stop_lock_clock()
+        return
+      }
+      this.note_lock_used(used_before + Math.floor((Date.now() - started_at) / MINUTE_MS))
+    }, MINUTE_MS)
+  }
+
+  private stop_lock_clock(): void {
+    if (this.lock_clock) clearInterval(this.lock_clock)
+    this.lock_clock = null
+  }
+
+  private note_lock_used(minutes: number): void {
+    if (!this.lock) return
+    this.lock = { ...this.lock, day: day_of(new Date()), used_minutes: minutes }
+    this.brain.lock_used(this.lock.day, minutes).catch(ignore)
+  }
+
   // A library file you took whose writer changed it since is said once, with a button that shows the change as
   // something to confirm: nothing of yours changes by itself.
   private async library_changes(): Promise<void> {
@@ -939,6 +1040,11 @@ export class Shell implements ViewHost {
 
   private async run(command: ShellCommand): Promise<void> {
     if (this.setup.state) return
+    // Locked: only what reads and watches the view passes; the rest needs this Mac's owner.
+    if (this.lock && !allowed_when_locked(command, this.lock)) {
+      this.notify(refused_words(this.views.title(this.lock.view_id)), undefined, undefined, "lock")
+      return
+    }
     switch (command.type) {
       case "setup":
         await this.setup.start(false)
@@ -998,6 +1104,9 @@ export class Shell implements ViewHost {
       case "close_storage":
         this.storage = null
         this.push_state()
+        return
+      case "unlock":
+        this.chat.say(await this.unlock())
         return
       case "open_file":
         await this.open_file(this.chat_view_id)
@@ -1142,6 +1251,7 @@ export class Shell implements ViewHost {
       omnibox: this.omnibox,
       storage: this.storage,
       file: this.file,
+      lock: this.lock ? { view_id: this.lock.view_id, title: this.views.title(this.lock.view_id) } : null,
       confirm: this.actions.pending,
     }
   }

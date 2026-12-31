@@ -263,6 +263,12 @@ class Editor:
             if text != files[file]
         ]
 
+    def changes_of(self, proposal_id: str) -> list[Change]:
+        """The files a waiting proposal would change; none for one that is gone."""
+        with self.lock:
+            proposal = self.proposals.get(proposal_id)
+            return list(proposal.changes) if proposal else []
+
     def apply(self, proposal_id: str) -> Proposal:
         """Write a proposal's changes, refusing if any file changed since it was proposed."""
         with self.lock:

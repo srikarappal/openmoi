@@ -792,6 +792,8 @@ export interface ShellState {
   storage: StorageSheet | null
   // A view's own file, while it is open for reading and editing.
   file: FileSheet | null
+  // The view openMoi is locked to, while it is: only this Mac's owner opens it.
+  lock: { view_id: string; title: string } | null
 }
 
 export type ShellCommand =
@@ -805,6 +807,7 @@ export type ShellCommand =
   | { type: "close_player" }
   | { type: "open_storage" }
   | { type: "close_storage" }
+  | { type: "unlock" }
   | { type: "open_file" }
   | { type: "close_file" }
   | { type: "save_file"; view_id: string; text: string }

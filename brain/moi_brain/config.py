@@ -313,6 +313,11 @@ class Paths:
         return self.assets / "library"
 
     @property
+    def owner_lock(self) -> Path:
+        """The lock, while openMoi is held to one view: which view, and the day's time used in it."""
+        return self.state / "lock.json"
+
+    @property
     def library_state(self) -> Path:
         """The library files you took: for each, the view it became and its text as it was then."""
         return self.state / "library.json"
