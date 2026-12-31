@@ -95,6 +95,8 @@ class Settings(BaseModel):
     pack_url: str | None = Field(default=None, pattern=PACK_URL_PATTERN)
     # Items no source has listed for this many days are deleted, unless you opened or saved them; none means forever.
     keep_days: KeepDays | None = None
+    # A library of other people's view files beside the one openMoi ships: the https address of its index.
+    library_url: str | None = Field(default=None, pattern=r"^https://", max_length=500)
 
 
 class ModelChange(BaseModel):
@@ -304,6 +306,16 @@ class Paths:
     @property
     def builtin_extractors(self) -> Path:
         return self.assets / "extractors"
+
+    @property
+    def library(self) -> Path:
+        """The library openMoi ships: an index and the view files it names."""
+        return self.assets / "library"
+
+    @property
+    def library_state(self) -> Path:
+        """The library files you took: for each, the view it became and its text as it was then."""
+        return self.state / "library.json"
 
     @property
     def site_policy(self) -> Path:

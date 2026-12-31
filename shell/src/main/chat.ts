@@ -1,6 +1,7 @@
 // The chat panel: slash commands for each kind of setting, free form for everything else.
 // Every change to your .md files is a proposed edit you confirm or discard; /model, /settings and /help answer directly.
 import { format_answer, format_collections, format_mirror, format_model, format_overview, format_search, help_text, parse_chat, type ChatCommand } from "../shared/commands"
+import { format_library, format_library_rules } from "../shared/library"
 import type { AgentRun, ChatEntry, EditScope, KeepDays, Proposal, SiteInfo } from "../shared/types"
 import type { Track } from "./activity"
 import { sleep } from "../shared/timing"
@@ -183,6 +184,18 @@ export class ChatController {
       case "as":
         this.hooks.make_as(view_id, command.words)
         return
+      case "library": {
+        const ask = command.ask
+        if (ask.act === "list") this.say(format_library(await this.brain.library()))
+        else if (ask.act === "at") this.say(format_library(await this.hooks.track("Reading the library", () => this.brain.library_at(ask.url))))
+        else if (ask.act === "rules") {
+          const found = await this.brain.library_rules(ask.name)
+          this.say(format_library_rules(found.name, found.title, found.rules))
+        } else if (ask.act === "take") this.offer_import(await this.brain.library_take(ask.name))
+        else if (ask.act === "rule") this.offer_import(await this.brain.library_rule(view_id, ask.name, ask.number))
+        else this.offer_import(await this.brain.library_update(ask.name))
+        return
+      }
       case "file":
         this.say(`The file of ${await this.hooks.open_file(view_id)} is open above. Edit it and press Save; any editor works too, and openMoi follows the file as it is saved.`)
         return

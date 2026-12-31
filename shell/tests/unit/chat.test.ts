@@ -446,6 +446,38 @@ describe("ChatController voice", () => {
     expect(last_reply(chat)).toBe("The human voice is installed. Audio and video are read in it from now on.")
   })
 
+  it("lists the library, shows a file's rules, and offers what you take as a change to confirm", async () => {
+    const row = { name: "calm_news", title: "Calm news", by: "openMoi", about: "News without the alarm.", view_id: "", added: [], removed: [] }
+    const proposal = (reply: string) => ({ proposal_id: "p1", view_id: "feed", changes: [], reply })
+    const brain = {
+      library: vi.fn(async () => [row]),
+      library_rules: vi.fn(async () => ({ name: "calm_news", title: "Calm news", rules: ["No rage bait.", "More reporting that names its sources."] })),
+      library_take: vi.fn(async () => proposal("Calm news as a new view, calm_news. Its look is made fresh from its Layout.")),
+      library_rule: vi.fn(async () => proposal('"No rage bait." from Calm news to the rules of Feed.')),
+      library_update: vi.fn(async () => proposal("what changed in Calm news to Calm news: 1 rule added.")),
+      library_at: vi.fn(async () => [row]),
+    }
+    const { chat, labels } = make_chat(brain as unknown as Partial<BrainClient>)
+    await chat.send("/library")
+    expect(last_reply(chat).split("\n")[1]).toBe("calm_news: Calm news, by openMoi. News without the alarm.")
+    await chat.send("/library rules calm_news")
+    expect(last_reply(chat)).toContain("1. No rage bait.")
+    await chat.send("/library take calm_news")
+    expect(chat.list().at(-1)).toMatchObject({ role: "moi", status: "pending", text: "Add Calm news as a new view, calm_news. Its look is made fresh from its Layout." })
+    await chat.send("/library rule calm_news 1")
+    expect(brain.library_rule).toHaveBeenCalledWith("feed", "calm_news", 1)
+    expect(chat.list().at(-1)).toMatchObject({ status: "pending", text: 'Add "No rage bait." from Calm news to the rules of Feed.' })
+    await chat.send("/library update calm_news")
+    expect(chat.list().at(-1)).toMatchObject({ status: "pending", text: "Add what changed in Calm news to Calm news: 1 rule added." })
+    await chat.send("/library at https://files.example/Index.json")
+    expect(brain.library_at).toHaveBeenCalledWith("https://files.example/Index.json")
+    expect(labels).toContain("Reading the library")
+    await chat.send("/library at none")
+    expect(brain.library_at).toHaveBeenLastCalledWith(null)
+    await chat.send("/library burn everything")
+    expect(last_reply(chat)).toContain("Usage: /library")
+  })
+
   it("opens the view's own file with /file and says any editor works too", async () => {
     const { chat, hooks } = make_chat({})
     await chat.send("/file")

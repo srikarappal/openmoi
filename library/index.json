@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "name": "calm_news",
+      "title": "Calm news",
+      "by": "openMoi",
+      "about": "News without the alarm: what happened, said plainly, twice a day.",
+      "file": "calm_news.md"
+    },
+    {
+      "name": "young_child",
+      "title": "For a young child",
+      "by": "openMoi",
+      "about": "For a parent to give a child: science and building, nothing scary, thirty minutes.",
+      "file": "young_child.md"
+    },
+    {
+      "name": "kinder_feed",
+      "title": "A kinder feed",
+      "by": "openMoi",
+      "about": "Social sites without the showing off and the pile ons.",
+      "file": "kinder_feed.md"
+    },
+    {
+      "name": "health_without_hype",
+      "title": "Health without the hype",
+      "by": "openMoi",
+      "about": "Health news that has a study behind it; no cures for sale.",
+      "file": "health_without_hype.md"
+    },
+    {
+      "name": "deep_work",
+      "title": "Deep work",
+      "by": "openMoi",
+      "about": "A quiet view for working hours: long reads in, noise out.",
+      "file": "deep_work.md"
+    }
+  ]
+}

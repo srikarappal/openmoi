@@ -1,5 +1,6 @@
 // Chat commands: "/memory", "/feed", "/sources", "/layout", "/settings", "/newview", "/model", "/help".
 // Anything without a slash stays free form and openMoi works out from context what to change.
+import { parse_library, type LibraryAsk } from "./library"
 import { keep_summary, parse_keep } from "./storage"
 import type { AgentKind, Answer, CloudFeature, CollectionInfo, EditScope, KeepDays, Mirror, ModelChange, ModelInfo, Overview, PrivacyMode, SearchHit, SlotInfo, SourceMirror, ViewMirror } from "./types"
 
@@ -33,6 +34,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
   { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/library", usage: "/library [take <name> | rules <name> | rule <name> <number> | update <name> | at <https address of an index>|none]", summary: "files other people wrote: take one whole as a view, take one rule into this view, or see what changed in one you took" },
   { name: "/file", usage: "/file", summary: "this view's own file, to read and edit here; any editor works too and openMoi follows the file as it is saved" },
   { name: "/sites", usage: "/sites", summary: "every site openMoi reads as you, what its last read came to and where to sign in" },
   { name: "/voice", usage: "/voice [install]", summary: "which voice reads audio and video aloud, and fetching a human one that runs on this Mac" },
@@ -71,6 +73,7 @@ export type ChatCommand =
   | { kind: "voice"; install: boolean }
   | { kind: "sites" }
   | { kind: "file" }
+  | { kind: "library"; ask: LibraryAsk }
   | { kind: "as"; words: string }
   | { kind: "google"; connect: boolean }
   | { kind: "help" }
@@ -168,6 +171,10 @@ export function parse_chat(input: string): ChatCommand {
     if (!words.length) return { kind: "allow", capability: null }
     const capability = words[0].toLowerCase()
     return words.length === 1 && is_capability(capability) ? { kind: "allow", capability } : usage_error(command)
+  }
+  if (command === "/library") {
+    const ask = parse_library(words)
+    return ask ? { kind: "library", ask } : usage_error("/library")
   }
   if (command === "/file") return words.length === 0 ? { kind: "file" } : usage_error("/file")
   if (command === "/sites") return words.length === 0 ? { kind: "sites" } : usage_error("/sites")

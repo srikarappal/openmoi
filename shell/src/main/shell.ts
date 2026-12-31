@@ -54,6 +54,7 @@ import { configure_stage } from "./stage"
 import { ReaderPool } from "./readers"
 import { Scheduler } from "./scheduler"
 import { tidy, type FileSheet } from "../shared/file_sheet"
+import { changed_words } from "../shared/library"
 import { site_rows, sites_sheet } from "../shared/sites"
 import { LENS_PARTITION, PLAYER_PARTITION, WEB_PARTITION } from "./sessions"
 import { TabManager, type Tab } from "./tabs"
@@ -368,6 +369,8 @@ export class Shell implements ViewHost {
     this.background = app.getLoginItemSettings().openAtLogin
     this.relay.start()
     this.view_files.start()
+    // In the background: has a library file you took changed since? Nothing is asked of a library you took nothing from.
+    this.library_changes().catch(ignore)
     await this.scheduler.prepare()
     this.scheduler.start()
     // Standing tasks you approved (watch) run again when due.
@@ -847,6 +850,17 @@ export class Shell implements ViewHost {
     // The views folder may be new with this view: it is followed from now.
     this.view_files.start()
     await this.open_view(view_id)
+  }
+
+  // A library file you took whose writer changed it since is said once, with a button that shows the change as
+  // something to confirm: nothing of yours changes by itself.
+  private async library_changes(): Promise<void> {
+    for (const row of await this.brain.library()) {
+      const changed = row.view_id ? changed_words(row) : ""
+      if (changed) {
+        this.notify(`${row.title} changed in the library since you took it: ${changed}.`, undefined, { label: "See what changed", command: { type: "chat_send", text: `/library update ${row.name}` } }, `library:${row.name}`)
+      }
+    }
   }
 
   // Opens a view's own file in the app; the answer is the view's title.

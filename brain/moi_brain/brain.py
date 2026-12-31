@@ -116,6 +116,7 @@ from moi_brain.honest import is_paid, left_out, real_total, without_pushes
 from moi_brain.travel import PLACE_NAME, Travel, places, with_place
 from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
+from moi_brain.library import Followed, LibraryEntry, LibraryRow, changes_words, read_index, rule_changes, rule_lines, with_rules
 from moi_brain.sharing import MAX_IMPORT, clean_import, people_names, session_reads, share_text, view_name
 from moi_brain.stories import CLUSTER_WINDOW, UPDATE_KEY, Updater, assign_clusters, make_vectors, story_key, story_text
 from moi_brain.vectors import HASHED, cosine, packed, unpacked
@@ -229,6 +230,14 @@ def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Scrip
         for scene in draft.scenes
     ]
     return Script(title=draft.title or title, scenes=scenes)
+
+
+class LibraryRules(BaseModel):
+    """The rules of one library file, in the order written: one may be taken by its number."""
+
+    name: str
+    title: str
+    rules: list[str]
 
 
 class ViewFile(BaseModel):
@@ -575,6 +584,8 @@ class Brain:
         self.languages: dict[str, str] = {}
         # How you asked a view to be piled at a touch since openMoi started: "topic" or "person".
         self.piles: dict[str, str] = {}
+        # Library files offered to you and not yet confirmed, by the proposal that offers each.
+        self.library_pending: dict[str, Followed] = {}
         self.mac = MacHelper(mac_helper)
         self.travel = Travel(self.mac, self.places_text, paths.travel_times)
         self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish, self.travel)
@@ -2372,6 +2383,131 @@ class Brain:
             reply += f" It reads these in your own sessions: {'; '.join(reads)}."
         return self.editor.propose_file(view_id, view_text, reply)
 
+    def library_entries(self) -> list[LibraryEntry]:
+        """The files of the library: those openMoi ships, then those of the library named in settings. A library that
+        cannot be reached adds nothing."""
+        entries = {entry.name: entry for entry in read_index(read_text(self.paths.library / "index.json"))}
+        address = self.gateway.settings.library_url
+        if address:
+            try:
+                for entry in read_index(self.fetch_shared(address)):
+                    entries.setdefault(entry.name, entry)
+            except (BadInput, httpx.HTTPError):
+                pass
+        return list(entries.values())
+
+    def library_entry(self, name: str) -> LibraryEntry:
+        found = next((entry for entry in self.library_entries() if entry.name == name), None)
+        if found is None:
+            raise BadInput(f"The library has no file named {name}. /library lists them.")
+        return found
+
+    def library_text(self, entry: LibraryEntry) -> str:
+        """A library file as a view's text: untrusted, so only a view's own sections are kept."""
+        raw = read_text(self.paths.library / entry.file) if entry.file else self.fetch_shared(entry.url)
+        cleaned = clean_import(raw)
+        if cleaned is None:
+            raise BadInput(f"{entry.title} is not an openMoi view: it has no Sources or Rules section.")
+        return cleaned[1]
+
+    def followed(self) -> dict[str, Followed]:
+        """The library files you took whose view is still there, by the file's name."""
+        kept = read_json(self.paths.library_state, {})
+        found: dict[str, Followed] = {}
+        for name, entry in (kept.items() if isinstance(kept, dict) else []):
+            try:
+                taken = Followed.model_validate(entry)
+            except ValidationError:
+                continue
+            if (self.paths.views / f"{taken.view_id}.md").exists():
+                found[name] = taken
+        return found
+
+    def library(self) -> list[LibraryRow]:
+        """Every file of the library, and for the ones you took which rules they gained and lost since."""
+        followed = self.followed()
+        rows = []
+        for entry in self.library_entries():
+            taken = followed.get(entry.name)
+            added: list[str] = []
+            removed: list[str] = []
+            if taken:
+                try:
+                    added, removed = rule_changes(taken.text, self.library_text(entry))
+                except (BadInput, httpx.HTTPError):
+                    added, removed = [], []
+            rows.append(LibraryRow(name=entry.name, title=entry.title, by=entry.by, about=entry.about, view_id=taken.view_id if taken else "", added=added, removed=removed))
+        return rows
+
+    def library_rules(self, name: str) -> LibraryRules:
+        entry = self.library_entry(name)
+        return LibraryRules(name=entry.name, title=entry.title, rules=rule_lines(self.library_text(entry)))
+
+    def library_take(self, name: str) -> Proposal:
+        """A library file as a new view of yours, to confirm. Once you do, openMoi remembers its text to tell you
+        later what its writer changed."""
+        entry = self.library_entry(name)
+        text = self.library_text(entry)
+        proposal = self.import_view(entry.name, text, None)
+        self.library_pending[proposal.proposal_id] = Followed(name=entry.name, view_id=proposal.view_id, text=text, taken_at=self.clock())
+        return proposal
+
+    def library_rule(self, view_id: str, name: str, number: int) -> Proposal:
+        """One rule out of a library file, to add to a view of yours once you confirm."""
+        entry = self.library_entry(name)
+        rules = rule_lines(self.library_text(entry))
+        if not 1 <= number <= len(rules):
+            raise BadInput(f"{entry.title} has {len(rules)} {'rule' if len(rules) == 1 else 'rules'}; /library rules {name} numbers them.")
+        old = self.compiler.view_text(view_id)
+        if not old:
+            raise BadInput(f"There is no view file for {view_id}.")
+        title = parse_sections(old)[0] or view_id
+        new = with_rules(old, [rules[number - 1]])
+        if new == old:
+            raise BadInput(f"{title} has that rule already.")
+        return self.editor.propose_text(f"views/{view_id}.md", new, f'"{rules[number - 1]}" from {entry.title} to the rules of {title}.', view_id, old)
+
+    def library_update(self, name: str) -> Proposal:
+        """What a library file's writer changed since you took it, as a change to your view to confirm: rules they
+        added are added, rules they took out go if you still have them as written. Your own rules stay."""
+        entry = self.library_entry(name)
+        taken = self.followed().get(name)
+        if taken is None:
+            raise BadInput(f"You have not taken {entry.title}. /library take {name} makes it a view of yours.")
+        now_text = self.library_text(entry)
+        added, removed = rule_changes(taken.text, now_text)
+        if not added and not removed:
+            raise BadInput(f"{entry.title} has not changed since you took it.")
+        old = self.compiler.view_text(taken.view_id)
+        title = parse_sections(old)[0] or taken.view_id
+        new = with_rules(old, added, removed)
+        seen = Followed(name=name, view_id=taken.view_id, text=now_text, taken_at=self.clock())
+        if new == old:
+            self.keep_followed(seen)
+            raise BadInput(f"{title} has those changes already.")
+        proposal = self.editor.propose_text(f"views/{taken.view_id}.md", new, f"what changed in {entry.title} to {title}: {changes_words(added, removed)}.", taken.view_id, old)
+        self.library_pending[proposal.proposal_id] = seen
+        return proposal
+
+    def keep_followed(self, taken: Followed) -> None:
+        kept = read_json(self.paths.library_state, {})
+        write_atomic(self.paths.library_state, json.dumps({**(kept if isinstance(kept, dict) else {}), taken.name: taken.model_dump(mode="json")}))
+
+    def library_at(self, url: str | None) -> list[LibraryRow]:
+        """Names a second library by the https address of its index, or none; the library as it is then."""
+        if url and is_private_host(urlparse(url).hostname or ""):
+            raise BadInput("A library must be at a public https address.")
+        settings = self.gateway.settings.model_copy(update={"library_url": url or None})
+        try:
+            settings = Settings.model_validate(settings.model_dump())
+        except ValidationError as error:
+            raise BadInput("A library's address must start with https://.") from error
+        if url and not read_index(self.fetch_shared(url)):
+            raise BadInput("That address holds no library index: a JSON file with entries, each with a name, a title and a url.")
+        save_settings(self.paths, settings)
+        self.gateway.settings = settings
+        return self.library()
+
     def fetch_shared(self, url: str) -> str:
         """A shared view from a public https link: no redirects, nothing on this machine or your network, at most 20k."""
         if not url.startswith("https://"):
@@ -2609,6 +2745,9 @@ class Brain:
     def apply_edit(self, proposal_id: str) -> Proposal:
         """Acknowledge the file write before model work. Rollback needs only the layout hash."""
         proposal = self.editor.apply(proposal_id)
+        # A library file you said yes to is remembered as it was, to tell later what its writer changed.
+        if taken := self.library_pending.pop(proposal_id, None):
+            self.keep_followed(taken)
         if exemplar := self.editor.take_exemplar(proposal_id):
             # The card you pressed is of that kind by your own word, at once, before the model has judged the rest.
             self.store.update_extra(exemplar[0], {f"{JUDGED_PREFIX}{less_name(exemplar[1])}": "yes"})

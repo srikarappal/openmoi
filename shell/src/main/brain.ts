@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { request as http_request } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import type { LibraryRow } from "../shared/library"
 import { wait_for } from "../shared/timing"
 import type {
   ActionDecision,
@@ -396,6 +397,31 @@ export class BrainClient {
   // page you turned into your own or of one item, not of the whole view.
   form_sheet(view_id: string, kind: LensKind, form: string, item_ids: string[] = []): Promise<Sheet> {
     return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
+  }
+
+  // The library: its files, one file's rules, and what you may take from it. Each take is a proposal to confirm.
+  library(): Promise<LibraryRow[]> {
+    return this.request("GET", "/library")
+  }
+
+  library_rules(name: string): Promise<{ name: string; title: string; rules: string[] }> {
+    return this.request("GET", `/library/${encodeURIComponent(name)}/rules`)
+  }
+
+  library_take(name: string): Promise<Proposal> {
+    return this.request("POST", "/library/take", { name })
+  }
+
+  library_rule(view_id: string, name: string, number: number): Promise<Proposal> {
+    return this.request("POST", "/library/rule", { view_id, name, number })
+  }
+
+  library_update(name: string): Promise<Proposal> {
+    return this.request("POST", "/library/update", { name })
+  }
+
+  library_at(url: string | null): Promise<LibraryRow[]> {
+    return this.request("POST", "/library/at", { url })
   }
 
   // A view's own file as it is on disk, and saving it whole as typed in the app.

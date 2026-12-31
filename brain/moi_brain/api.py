@@ -12,13 +12,14 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, SiteInfo, ViewFile, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LibraryRules, LookupStart, SiteInfo, ViewFile, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
 from moi_brain.compile import BadInput, ViewInfo, check_view_id
 from moi_brain.config import KeepDays, ModelChange, ModelInfo
 from moi_brain.edits import EditScope, Proposal, StaleProposal
+from moi_brain.library import LibraryRow
 from moi_brain.extractors import ExtractorSpec
 from moi_brain.actions import ActionDecision, ActionRequest, ActionResult
 from moi_brain.agents import AgentKind, AgentRun
@@ -120,6 +121,20 @@ class SheetRequest(BaseModel):
     form: str = Field(min_length=1, max_length=300)
     # The items the form is of when it is not the whole view: a page you turned into your own, or one item.
     item_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class LibraryRequest(BaseModel):
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{0,39}$")
+
+
+class LibraryRuleRequest(LibraryRequest):
+    view_id: str
+    number: int = Field(ge=1, le=999)
+
+
+class LibraryAtRequest(BaseModel):
+    # The https address of a library's index; none for the shipped library alone.
+    url: str | None = Field(default=None, max_length=500)
 
 
 class ViewFileRequest(BaseModel):
@@ -759,6 +774,36 @@ def view_file(view_id: str, brain: BrainDep) -> ViewFile:
 @router.post("/views/{view_id}/file")
 def save_view_file(view_id: str, body: ViewFileRequest, brain: BrainDep) -> ViewFile:
     return brain.save_view_file(view_id, body.text)
+
+
+@router.get("/library")
+def library(brain: BrainDep) -> list[LibraryRow]:
+    return brain.library()
+
+
+@router.get("/library/{name}/rules")
+def library_rules(name: str, brain: BrainDep) -> LibraryRules:
+    return brain.library_rules(name)
+
+
+@router.post("/library/take")
+def library_take(body: LibraryRequest, brain: BrainDep) -> Proposal:
+    return brain.library_take(body.name)
+
+
+@router.post("/library/rule")
+def library_rule(body: LibraryRuleRequest, brain: BrainDep) -> Proposal:
+    return brain.library_rule(check_view_id(body.view_id), body.name, body.number)
+
+
+@router.post("/library/update")
+def library_update(body: LibraryRequest, brain: BrainDep) -> Proposal:
+    return brain.library_update(body.name)
+
+
+@router.post("/library/at")
+def library_at(body: LibraryAtRequest, brain: BrainDep) -> list[LibraryRow]:
+    return brain.library_at(body.url)
 
 
 @router.get("/sites")
