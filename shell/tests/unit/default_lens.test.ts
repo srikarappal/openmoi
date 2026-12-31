@@ -177,6 +177,19 @@ describe("default lens groups and summary only cards", () => {
     expect(document.querySelector(".card.gone")).toBeNull()
   })
 
+  it("draws the mark of an item's site before its name, and nothing for a site with none", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([view_item("a", { title: "Marked", extra: { site_icon: "moi-media://m/abc" } }), view_item("b", { title: "Plain" })], null)
+    const document = dom.window.document
+    const mark = document.querySelector("[data-item-id='a'] .meta img.mark") as HTMLImageElement
+    expect(mark.getAttribute("src")).toBe("moi-media://m/abc")
+    expect(mark.nextElementSibling?.className).toBe("name")
+    expect(document.querySelector("[data-item-id='b'] .meta img.mark")).toBeNull()
+    // An icon that will not load is taken away, leaving the name alone.
+    mark.dispatchEvent(new dom.window.Event("error"))
+    expect(document.querySelector("[data-item-id='a'] .meta img.mark")).toBeNull()
+  })
+
   it("offers to pile the view by topic or person at a touch, and says on each pile what it holds", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     const items = [

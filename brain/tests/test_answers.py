@@ -25,6 +25,8 @@ def test_citations_follow_the_numbers_used_and_drop_ones_with_no_source():
     items = [item(1, "Lithium recycling"), item(2, "Bread baking")]
     answer = cited(AnswerReply(answer="Plants recover most of it [1], see also [7].", used=[2]), items)
     assert [(citation.number, citation.url) for citation in answer.citations] == [(1, "https://blog.example/1"), (2, "https://blog.example/2")]
+    # Each source says where it was read, as people call the place, and on which day.
+    assert [(citation.site, citation.date) for citation in answer.citations] == [("blog", "2026-11-12"), ("blog", "2026-11-12")]
     assert cited(AnswerReply(answer="  ", used=[]), items).answer == "I could not find an answer in what you read."
     [system, user] = answer_prompt("what about lithium?", items, ["* 09:00 note: x"])
     payload = json.loads(user["content"])
@@ -39,11 +41,13 @@ def test_asking_answers_from_what_you_read_with_citations(paths, settings, servi
     client.post("/ingest", json={"source_id": "rss:blog", "records": records})
     answer = client.post("/ask", json={"question": "what did I read about lithium recycling?"}).json()
     assert answer["answer"] == "You read about it in Lithium recycling plants scale up [1]."
-    assert answer["citations"] == [{"number": 1, "item_id": answer["citations"][0]["item_id"], "title": "Lithium recycling plants scale up", "url": "https://blog.example/lithium"}]
+    assert answer["citations"] == [{"number": 1, "item_id": answer["citations"][0]["item_id"], "title": "Lithium recycling plants scale up", "url": "https://blog.example/lithium", "site": "blog", "date": "2026-11-12"}]
+    # And under it, how much there is on this Mac to answer from.
+    assert answer["kept"] == 1
     sent = json.loads(services.model_calls("ask")[-1]["payload"]["messages"][1]["content"])
     assert sent["question"] == "what did I read about lithium recycling?" and sent["sources"][0]["title"] == "Lithium recycling plants scale up"
     calls = len(services.model_calls("ask"))
-    assert client.post("/ask", json={"question": "zebra migration"}).json() == {"answer": "Nothing you read or noted matches that.", "citations": []}
+    assert client.post("/ask", json={"question": "zebra migration"}).json() == {"answer": "Nothing you read or noted matches that.", "citations": [], "kept": 0}
     assert len(services.model_calls("ask")) == calls
     assert client.post("/ask", json={"question": ""}).status_code == 422
     brain.http.close()

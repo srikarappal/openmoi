@@ -1251,7 +1251,7 @@ class Brain:
         if not items and not journal:
             return Answer(answer="Nothing you read or noted matches that.")
         reply = self.gateway.complete_json("fast", "ask", answer_prompt(question, items, journal), True, AnswerReply)
-        return cited(reply, items)
+        return cited(reply, items).model_copy(update={"kept": self.store.kept(self.clock())[0]})
 
     def shop_urls(self, compiled: CompiledView) -> list[str]:
         """The store pages a view reads for what it last shopped for; none before you shop."""

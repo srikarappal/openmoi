@@ -6,7 +6,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from moi_brain.items import Item
+from moi_brain.items import Item, source_name
 
 MAX_SOURCES = 8
 MAX_SOURCE_TEXT = 500
@@ -23,11 +23,16 @@ class Citation(BaseModel):
     item_id: str
     title: str
     url: str
+    # Where it was read, as people call it, and the day it was published (or read, when it has no day of its own).
+    site: str = ""
+    date: str = ""
 
 
 class Answer(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
+    # How many things are kept on this Mac to answer from.
+    kept: int = 0
 
 
 class AnswerReply(BaseModel):
@@ -48,5 +53,16 @@ def answer_prompt(question: str, items: list[Item], journal: list[str]) -> list[
 def cited(reply: AnswerReply, items: list[Item]) -> Answer:
     """The answer with the sources it cites, in the order of their numbers; a number with no source is dropped."""
     numbers = sorted({*reply.used, *(int(found) for found in CITATION.findall(reply.answer))})
-    citations = [Citation(number=number, item_id=items[number - 1].item_id, title=items[number - 1].title or items[number - 1].url, url=items[number - 1].url) for number in numbers if 1 <= number <= len(items)]
+    citations = [
+        Citation(
+            number=number,
+            item_id=items[number - 1].item_id,
+            title=items[number - 1].title or items[number - 1].url,
+            url=items[number - 1].url,
+            site=items[number - 1].extra.get("site") or source_name(items[number - 1].source_id),
+            date=(items[number - 1].published_at or items[number - 1].fetched_at).date().isoformat(),
+        )
+        for number in numbers
+        if 1 <= number <= len(items)
+    ]
     return Answer(answer=reply.answer.strip() or "I could not find an answer in what you read.", citations=citations)

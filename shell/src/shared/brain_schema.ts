@@ -81,6 +81,8 @@ export interface Citation {
   item_id: string
   title: string
   url: string
+  site: string
+  date: string
 }
 
 export interface CollectionInfo {

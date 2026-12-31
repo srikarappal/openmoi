@@ -239,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path.startswith("/embed/"):
             video_id = html.escape(parts.path.removeprefix("/embed/"))
             self.reply(200, "text/html", f"<!doctype html><title>Player {video_id}</title><p>Playing {video_id}</p>")
+        elif parts.path == "/favicon.ico":
+            # The site's own mark, as any site serves it.
+            self.reply_bytes(200, "image/png", art_png("favicon"))
         elif parts.path == "/images/pixel.png":
             self.reply_bytes(200, "image/png", PIXEL_PNG)
         elif parts.path.startswith("/images/art/"):

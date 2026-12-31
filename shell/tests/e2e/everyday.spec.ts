@@ -97,7 +97,8 @@ test("an item's image reaches the lens through the media proxy, fetched without 
   try {
     await loaded(harness, "Sunset over the bay")
     const images = await eventually(
-      () => harness.in_lenses<Array<{ src: string; width: number }>>(`[...document.querySelectorAll("img")].map((image) => ({ src: image.src, width: image.naturalWidth }))`),
+      // The items' own pictures; the mark of a site, drawn beside its name, is another picture of the card.
+      () => harness.in_lenses<Array<{ src: string; width: number }>>(`[...document.querySelectorAll("img:not(.mark)")].map((image) => ({ src: image.src, width: image.naturalWidth }))`),
       (found) => found.flat().some((image) => image.width === 1),
     )
     const [image] = images.flat()
@@ -112,7 +113,7 @@ test("an item's image reaches the lens through the media proxy, fetched without 
     expect(direct).toEqual([false])
     expect(await world.hits("/images/pixel.png?direct=1")).toEqual([])
     const loaded_images = (await harness.in_lenses<Array<{ alt: string; width: number; card: string }>>(
-      `[...document.querySelectorAll("[data-item-id]")].map((card) => ({ alt: "", card: card.innerText, width: card.querySelector("img")?.naturalWidth ?? -1 }))`,
+      `[...document.querySelectorAll("[data-item-id]")].map((card) => ({ alt: "", card: card.innerText, width: card.querySelector("img:not(.mark)")?.naturalWidth ?? -1 }))`,
     )).flat()
     expect(loaded_images.find((image) => image.card.includes("Harbor lights"))?.width).toBe(1)
     // A picture the proxy will not fetch (it leads to a private address) never loads: the lens takes it out of the card.

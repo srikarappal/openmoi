@@ -52,6 +52,7 @@
   .body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
   /* Who is speaking: a face or an initial, the name, the handle. At the end, where and when. */
   .meta { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+  .meta .mark { width: 14px; height: 14px; border-radius: 3px; flex: none; }
   .face { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; background: var(--chip); }
   .face.initial { display: grid; place-items: center; font: 600 14px/1 var(--font); color: var(--text); background: color-mix(in srgb, var(--accent) calc(var(--tint, 1) * 9%), var(--chip)); }
   .name { color: var(--text); font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
@@ -296,6 +297,15 @@
     const source = source_label(item.source_id)
     const author = item.author_name || item.author_handle || ""
     if (person) line.append(face(item, author))
+    // The mark of the item's site, its own icon, before its name; a site with none shows its name alone.
+    if (item.extra.site_icon) {
+      const mark = element("img", "mark")
+      mark.alt = ""
+      mark.src = item.extra.site_icon
+      mark.referrerPolicy = "no-referrer"
+      mark.addEventListener("error", () => mark.remove(), { once: true })
+      line.append(mark)
+    }
     line.append(element("span", "name", person ? author : source))
     // A handle that is an address (mail) says nothing the name did not.
     const handle = person ? (item.author_name && item.author_handle && !item.author_handle.includes("@") ? `@${item.author_handle}` : "") : author !== source ? author : ""
