@@ -1,0 +1,78 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #ending-text { position: absolute; left: 160px; top: 320px; font-size: 92px; }
+    #ending-world { position: absolute; inset: 0; opacity: 0; }
+    #ending-world video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    #ending-pic { position: absolute; left: 1040px; top: 250px; width: 720px; height: 480px; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(35, 39, 32, .22); }
+    #ending-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #ending-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 12, 10, .7), rgba(12, 12, 10, 0) 56%); opacity: 0; }
+    #ending-tag { position: absolute; left: 150px; top: 720px; font-size: 104px; color: #fcf8ef; opacity: 0; }
+    #ending-tag em { color: #ff9a72; }
+    #ending-year { position: absolute; left: 0; right: 0; top: 806px; text-align: center; font: italic 500 116px/1 "Fraunces", serif; color: #ece4d0; }
+    #ending-arc { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #ending-arc text { font: 500 72px "Fraunces", serif; fill: #ece4d0; }
+    #ending-dot { position: absolute; left: 620px; top: 110px; width: 680px; height: 680px; border-radius: 50%; background: #b5401b; opacity: 0; }
+    #ending-mark { position: absolute; left: 621px; top: 380px; width: 140px; height: 140px; }
+    #ending-ring { stroke-dasharray: 100 120; stroke-dashoffset: 110; }
+    #ending-name { position: absolute; left: 789px; top: 370px; font-size: 160px; line-height: 1; }
+    #ending-sub { position: absolute; left: 0; right: 0; top: 590px; text-align: center; font: italic 400 46px "Fraunces", serif; opacity: 0; }
+    #ending-url { position: absolute; left: 0; right: 0; top: 690px; text-align: center; font: 400 38px "JetBrains Mono", monospace; opacity: 0; }
+    #ending-credits { position: absolute; left: 0; right: 0; top: 960px; text-align: center; font: 400 20px/1.5 "Inter", sans-serif; color: var(--muted); opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="ending" data-width="1920" data-height="1080">
+    <div class="paper" id="ending-stage">
+    <div class="content" id="ending-content">
+      <svg id="ending-defs" width="0" height="0"><defs><path id="ending-path" d="M 240 676.7 A 1150 1150 0 0 0 1680 676.7" /></defs></svg>
+      <div class="say" id="ending-text">The web was meant<br />to be read<br />your way.</div>
+      <div id="ending-world">
+        <video id="ending-mountain" class="clip" data-start="4.0" data-duration="9.2" data-hf-media-start-basis="local" data-track-index="1" src="assets/video/mountain_long.mp4" muted playsinline></video>
+        <div id="ending-scrim"></div>
+      </div>
+      <div id="ending-pic"><img src="assets/img/morning.png" alt="" /></div>
+      <div class="say" id="ending-tag">See the reality<br /><em>you want to see.</em></div>
+      <div class="clip" id="ending-year" data-start="9.5" data-duration="0.9" data-track-index="2">2027</div>
+      <svg class="clip" id="ending-arc" data-start="10.4" data-duration="2.2" data-track-index="3" viewBox="0 0 1920 1080"><text><textPath href="#ending-path" startOffset="50%" text-anchor="middle">You choose.</textPath></text></svg>
+      <div id="ending-dot"></div>
+      <svg id="ending-mark" viewBox="-2 -2 44 44"><ellipse id="ending-ring" cx="20" cy="20" rx="20" ry="7" transform="rotate(-33 20 20)" fill="none" stroke="#b5401b" stroke-width="1.8" pathLength="100" /></svg>
+      <div class="say" id="ending-name" style="clip-path: inset(0 100% 0 0);">openMoi</div>
+      <div id="ending-sub">Open source. On your Mac.</div>
+      <div id="ending-url">github.com/srikarappal/openmoi</div>
+      <div id="ending-credits">Photographs: Joi Ito, Michael Hicks, Marcus Quigmire (CC BY 2.0). Music: Grieg, Peer Gynt, played by the Musopen Symphony (public domain).<br />The archive voices are public records. None of them endorses openMoi.</div>
+      <audio id="ending-birds" class="clip" data-start="4.2" data-duration="5.6" data-hf-media-start-basis="local" data-track-index="7" data-volume="0.7" data-fade-out="0.8" src="assets/audio/opening/birds.m4a"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#ending-text", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.1);
+      tl.fromTo("#ending-pic", { scale: 0.97 }, { scale: 1, duration: 3.8, ease: "none" }, 0);
+      tl.to("#ending-text", { opacity: 0, duration: 0.3, ease: "power1.in" }, 3.7);
+      tl.to("#ending-pic", { x: -440, y: 50, scale: 2.68, borderRadius: 0, duration: 1.0, ease: "power3.inOut" }, 3.9);
+      tl.set("#ending-world", { opacity: 1 }, 4.95);
+      tl.set("#ending-stage", { backgroundColor: "#050505" }, 4.95);
+      tl.to("#ending-pic", { opacity: 0, duration: 0.8, ease: "power1.inOut" }, 5);
+      tl.to("#ending-scrim", { opacity: 1, duration: 0.6 }, 4.9);
+      tl.fromTo("#ending-tag", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 5.2);
+      tl.to("#ending-tag, #ending-scrim", { opacity: 0, duration: 0.35, ease: "power1.in" }, 8.4);
+      tl.fromTo("#ending-world", { clipPath: "circle(1300px at 960px 450px)" }, { clipPath: "circle(340px at 960px 450px)", duration: 0.6, ease: "power3.inOut", immediateRender: false }, 8.8);
+      tl.to("#ending-dot", { opacity: 1, duration: 0.7, ease: "power2.inOut" }, 12.6);
+      tl.to("#ending-stage", { backgroundColor: "#fcf8ef", duration: 1.4, ease: "power2.inOut" }, 12.8);
+      tl.set("#ending-world", { opacity: 0 }, 13.3);
+      tl.to("#ending-dot", { x: -269, scale: 0.1123, duration: 1.5, ease: "power3.inOut" }, 12.9);
+      tl.to("#ending-ring", { strokeDashoffset: 0, autoRound: false, duration: 0.7, ease: "power2.inOut" }, 14.1);
+      tl.to("#ending-name", { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "power3.inOut" }, 14);
+      tl.to("#ending-sub", { opacity: 1, duration: 0.5 }, 14.8);
+      tl.to("#ending-url", { opacity: 1, duration: 0.5 }, 15.2);
+      tl.to("#ending-credits", { opacity: 0.85, duration: 0.6 }, 15.8);
+      window.__timelines["ending"] = tl;
+    })();
+  </script>
+</template>

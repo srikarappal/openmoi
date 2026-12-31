@@ -1,0 +1,87 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #file-sheet { position: absolute; left: 150px; top: 100px; width: 800px; height: 880px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(35, 39, 32, .12); overflow: hidden; }
+    #file-sheet .bar { padding: 18px 34px; border-bottom: 1px solid var(--line); font: 400 24px "JetBrains Mono", monospace; color: var(--muted); }
+    #file-rows { padding: 22px 34px; font: 400 30px/52px "JetBrains Mono", monospace; }
+    #file-rows .row { height: 52px; white-space: pre; }
+    #file-rows .h { color: var(--rust); font-weight: 600; }
+    #file-cut, #file-dot { display: inline-block; }
+    #file-caret { display: inline-block; width: 3px; height: 34px; margin-bottom: -6px; background: var(--rust); opacity: 0; }
+    #file-got { color: var(--rust); opacity: 0; }
+    .fline { position: absolute; left: 1050px; top: 300px; font-size: 92px; opacity: 0; }
+    .given { position: absolute; left: 1050px; width: 720px; padding: 20px 28px 22px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(35, 39, 32, .08); box-sizing: border-box; opacity: 0; }
+    .gname { font: 600 28px "JetBrains Mono", monospace; color: var(--rust); }
+    .gwho { position: absolute; right: 28px; top: 22px; font: 400 26px "Inter", sans-serif; color: var(--muted); }
+    .grule { margin-top: 10px; font: 400 26px "JetBrains Mono", monospace; }
+  </style>
+  <div id="root" data-composition-id="file" data-width="1920" data-height="1080">
+    <div class="paper" id="file-stage">
+    <div class="content" id="file-content">
+      <div id="file-sheet">
+        <div class="bar">views / feed.md</div>
+        <div id="file-rows">
+          <div class="row h"># Feed</div>
+          <div class="row">&nbsp;</div>
+          <div class="row h">## Sources</div>
+          <div class="row">* X home timeline</div>
+          <div class="row">* LinkedIn feed</div>
+          <div class="row">* YouTube: @johndoe</div>
+          <div class="row">* Mail: inbox</div>
+          <div class="row">&nbsp;</div>
+          <div class="row h">## Rules</div>
+          <div class="row">* No extreme politics.</div>
+          <div class="row">* No violence.</div>
+          <div class="row" id="file-edit">* Nothing bleak<span id="file-caret"></span><span id="file-cut"> tonight</span><span id="file-dot">.</span></div>
+          <div class="row" id="file-gone">* No unboxing.</div>
+          <div class="row" id="file-got">* No miracle cures.</div>
+        </div>
+      </div>
+      <div class="say fline" id="file-l1">Your algorithm<br />is a text file.</div>
+      <div class="say fline" id="file-l2">Read it.</div>
+      <div class="say fline" id="file-l3">Edit it.</div>
+      <div class="say fline" id="file-l4">Delete it.</div>
+      <div class="say fline" id="file-l5">Share it.</div>
+      <div class="say fline" id="file-l6">It's yours.</div>
+      <div class="given" id="file-g1" style="top: 600px;"><div class="gname">health_news.md</div><div class="gwho">from a doctor</div><div class="grule">* No miracle cures. Trials before headlines.</div></div>
+      <div class="given" id="file-g2" style="top: 776px;"><div class="gname">kids_youtube.md</div><div class="gwho">from a parent</div><div class="grule">* Only science and building. 30 minutes.</div></div>
+      <audio id="file-k1" class="clip" data-start="4.95" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
+      <audio id="file-k2" class="clip" data-start="6.6" data-duration="0.43" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.35" src="assets/audio/sfx/key-press.mp3"></audio>
+      <audio id="file-k3" class="clip" data-start="8.9" data-duration="0.7" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.2" src="assets/audio/sfx/pop.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#file-l1", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.4);
+      tl.to("#file-l1", { opacity: 0, duration: 0.15 }, 3.1);
+      tl.fromTo("#file-l2", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 3.2);
+      tl.to("#file-l2", { opacity: 0, duration: 0.15 }, 4.2);
+      tl.fromTo("#file-l3", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 4.3);
+      tl.to("#file-l3", { opacity: 0, duration: 0.15 }, 5.8);
+      tl.fromTo("#file-l4", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 5.9);
+      tl.to("#file-l4", { opacity: 0, duration: 0.15 }, 7.3);
+      tl.fromTo("#file-l5", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 7.4);
+      tl.to("#file-l5", { opacity: 0, duration: 0.15 }, 10.2);
+      tl.fromTo("#file-l6", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 10.3);
+      tl.to("#file-caret", { opacity: 1, duration: 0.1 }, 4.5);
+      tl.to("#file-cut", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 4.6);
+      tl.to("#file-cut", { opacity: 0, duration: 0.12 }, 5.0);
+      tl.to("#file-dot", { x: -144, duration: 0.14, ease: "power2.out" }, 5.02);
+      tl.to("#file-caret", { opacity: 0, duration: 0.1 }, 5.6);
+      tl.to("#file-gone", { backgroundColor: "rgba(181, 64, 27, .26)", duration: 0.2 }, 6.1);
+      tl.to("#file-gone", { opacity: 0, duration: 0.2 }, 6.6);
+      tl.fromTo(".given", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out", stagger: 0.15 }, 7.6);
+      tl.to("#file-g1", { borderColor: "#b5401b", duration: 0.2 }, 8.8);
+      tl.to("#file-got", { opacity: 1, duration: 0.3 }, 8.95);
+      window.__timelines["file"] = tl;
+    })();
+  </script>
+</template>

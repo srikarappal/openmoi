@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #050505; }
+      #root { position: relative; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="224.5" data-width="1920" data-height="1080">
+      <div id="opening" data-composition-id="opening" data-composition-src="compositions/opening.html" data-start="0" data-duration="60.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 1;"></div>
+      <div id="link" data-composition-id="link" data-composition-src="compositions/link.html" data-start="60.2" data-duration="6.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 2;"></div>
+      <div id="live" data-composition-id="live" data-composition-src="compositions/live.html" data-start="65.7" data-duration="7.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 3;"></div>
+      <div id="day" data-composition-id="day" data-composition-src="compositions/day.html" data-start="73.3" data-duration="17.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 4;"></div>
+      <div id="brief" data-composition-id="brief" data-composition-src="compositions/brief.html" data-start="90.7" data-duration="9.3" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 5;"></div>
+      <div id="forms" data-composition-id="forms" data-composition-src="compositions/forms.html" data-start="100" data-duration="18.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 6;"></div>
+      <div id="pages" data-composition-id="pages" data-composition-src="compositions/pages.html" data-start="118.2" data-duration="12.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 7;"></div>
+      <div id="clusters" data-composition-id="clusters" data-composition-src="compositions/clusters.html" data-start="130.6" data-duration="6.8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 8;"></div>
+      <div id="rules" data-composition-id="rules" data-composition-src="compositions/rules.html" data-start="137.4" data-duration="12.9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 9;"></div>
+      <div id="slow" data-composition-id="slow" data-composition-src="compositions/slow.html" data-start="150.3" data-duration="8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 10;"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="158.3" data-duration="6.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 11;"></div>
+      <div id="ask" data-composition-id="ask" data-composition-src="compositions/ask.html" data-start="164.9" data-duration="7.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 12;"></div>
+      <div id="file" data-composition-id="file" data-composition-src="compositions/file.html" data-start="172.1" data-duration="12.8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 13;"></div>
+      <div id="asks" data-composition-id="asks" data-composition-src="compositions/asks.html" data-start="184.9" data-duration="19.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 14;"></div>
+      <div id="ending" data-composition-id="ending" data-composition-src="compositions/ending.html" data-start="204.3" data-duration="20.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index: 15;"></div>
+      <audio id="mm-nature" class="clip" data-start="0" data-duration="5.6" data-track-index="6" data-volume="1" src="assets/audio/music/mm_nature.m4a"></audio>
+      <audio id="mk-takeover" class="clip" data-start="10.8" data-duration="32.1" data-track-index="6" data-volume="1" src="assets/audio/music/mk_takeover.m4a"></audio>
+      <audio id="mm-reveal" class="clip" data-start="50.8" data-duration="24.4" data-track-index="6" data-volume="1" src="assets/audio/music/mm_reveal.m4a"></audio>
+      <audio id="anitra-tour" class="clip" data-start="100" data-duration="102.5" data-track-index="6" data-volume="1" src="assets/audio/music/anitra_tour.m4a"></audio>
+      <audio id="mm-ending" class="clip" data-start="204.3" data-duration="20.2" data-track-index="6" data-volume="1" src="assets/audio/music/mm_ending.m4a"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

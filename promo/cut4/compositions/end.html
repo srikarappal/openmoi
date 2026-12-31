@@ -1,0 +1,60 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    #end-list { position: absolute; left: 170px; top: 120px; width: 600px; height: 1300px; }
+    #end-list .card { width: 600px; }
+    #end-foot { position: absolute; left: 0; top: 860px; width: 600px; border-top: 2px solid var(--line); padding-top: 26px; font: 400 30px "Inter", sans-serif; color: var(--muted); }
+    #end-caught { position: absolute; left: 900px; top: 190px; font-size: 104px; opacity: 0; }
+    #end-receipt { position: absolute; left: 904px; top: 390px; width: 860px; opacity: 0; }
+    .num { display: flex; align-items: baseline; gap: 22px; font: 400 34px "Inter", sans-serif; white-space: nowrap; }
+    .num b { font: 400 150px/1 "Fraunces", serif; letter-spacing: -0.03em; color: var(--ink); }
+    .num.kept b { color: var(--rust); }
+    #end-bar { margin: 18px 0 14px; height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+    #end-fill { width: 100%; height: 100%; background: var(--rust); transform-origin: left center; }
+    #end-kept { opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div class="paper" id="end-stage">
+    <div class="content" id="end-content">
+      <div id="end-list">
+      <div class="card" id="end-c1" style="left: 0px; top: 0px;">
+        <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="words">Low tide at 6:40 tomorrow. Bring boots.</div>
+      </div>
+      <div class="card" id="end-c2" style="left: 0px; top: 280px;">
+        <div class="who"><div class="face john">J</div><div><div class="name">John Doe</div><div class="handle">@johndoe</div></div><img class="mark" src="assets/logos/youtube.svg" alt="" /></div>
+        <div class="words">I ran the new chip for a week. The video is up.</div>
+      </div>
+      <div class="card" id="end-c3" style="left: 0px; top: 560px;">
+        <div class="who"><div class="face lena">L</div><div><div class="name">Lena Fischer</div><div class="handle">@lenaf</div></div><img class="mark" src="assets/logos/facebook.svg" alt="" /></div>
+        <div class="words">Marathon training, week 9. Twenty miles and still smiling.</div>
+      </div>
+        <div id="end-foot">That was the last one.</div>
+      </div>
+      <div class="say" id="end-caught">You're caught up.</div>
+      <div id="end-receipt">
+        <div class="num"><b>600</b><span>posts your feeds showed you today</span></div>
+        <div id="end-bar"><div id="end-fill"></div></div>
+        <div class="num kept" id="end-kept"><b>12</b><span>passed your rules</span></div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#end-list", { y: 0 }, { y: -610, duration: 1.8, ease: "power2.inOut" }, 0.1);
+      tl.fromTo("#end-caught", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.6);
+      tl.fromTo("#end-receipt", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 2.3);
+      tl.fromTo("#end-fill", { scaleX: 1 }, { scaleX: 0.02, duration: 0.9, ease: "power3.inOut" }, 2.9);
+      tl.fromTo("#end-kept", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 3.6);
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,52 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .topline { position: absolute; left: 100px; top: 56px; font-size: 56px; }
+    #ask-card { position: absolute; left: 310px; top: 210px; width: 1300px; padding: 46px 60px 44px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(35, 39, 32, .1); box-sizing: border-box; opacity: 0; }
+    #ask-from { font: 400 28px "Inter", sans-serif; color: var(--rust); }
+    #ask-answer { margin-top: 14px; font-size: 68px; }
+    .mem { display: grid; grid-template-columns: 52px 1fr 200px; align-items: center; padding: 18px 0; border-top: 1px solid var(--line); font: 400 32px "Inter", sans-serif; opacity: 0; }
+    .mem .mark { width: 36px; height: 36px; object-fit: contain; }
+    .mem .when { text-align: right; color: var(--muted); }
+    #ask-mems { margin-top: 34px; }
+    #ask-kept { margin-top: 22px; font: 400 26px "JetBrains Mono", monospace; color: var(--muted); opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="ask" data-width="1920" data-height="1080">
+    <div class="paper" id="ask-stage">
+    <div class="content" id="ask-content">
+      <div class="say topline">It remembers what you read.</div>
+      <div id="ask-card">
+        <div id="ask-from">from everything you have read</div>
+        <div class="say" id="ask-answer">Sodium may beat lithium on cost by 2030.</div>
+        <div id="ask-mems">
+          <div class="mem"><svg class="mark" viewBox="0 0 66 66" fill="none" stroke="#232720" stroke-width="4" stroke-linejoin="round"><rect x="7" y="15" width="52" height="38" rx="6" /><path d="m9 19 24 19 24-19" /></svg><span>The Battery Letter, in your mail</span><span class="when">14 March</span></div>
+          <div class="mem"><img class="mark" src="assets/logos/x.svg" alt="" /><span>John Doe's thread on X</span><span class="when">2 April</span></div>
+          <div class="mem"><img class="mark" src="assets/logos/youtube.svg" alt="" /><span>A twelve minute talk you watched</span><span class="when">9 May</span></div>
+        </div>
+        <div id="ask-kept">41,208 things you have read, kept on your Mac</div>
+      </div>
+      <div class="cmd bar" id="ask-bar"><div class="slot"><span class="ask" id="ask-ask1" style="clip-path: inset(0 100% 0 0);">/ask what was that lithium piece?</span><span class="caret" id="ask-caret"></span></div></div>
+      <audio id="ask-key1" class="clip" data-start="0.3" data-duration="1.26" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="ask-enter" class="clip" data-start="1.6" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#ask-ask1", { opacity: 1 }, 0.3);
+      tl.to("#ask-ask1", { clipPath: "inset(0 0% 0 0)", duration: 1.16, ease: "steps(33)" }, 0.3);
+      tl.fromTo("#ask-caret", { x: 0 }, { x: 712.8, duration: 1.16, ease: "steps(33)", immediateRender: true }, 0.3);
+      tl.fromTo("#ask-card", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.85);
+      tl.fromTo(".mem", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out", stagger: 0.18 }, 2.35);
+      tl.to("#ask-kept", { opacity: 1, duration: 0.4 }, 3.15);
+      window.__timelines["ask"] = tl;
+    })();
+  </script>
+</template>

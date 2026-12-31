@@ -1,0 +1,257 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .world { position: absolute; inset: 0; }
+    .world.w-paper { background: #efe9db; }
+    .sheet { position: absolute; left: 150px; top: 46px; width: 1620px; height: 1100px; background: #fbf7ec; box-shadow: 0 30px 80px rgba(35, 39, 32, .18); padding: 34px 60px; box-sizing: border-box; }
+    .bs-rule { height: 4px; background: var(--ink); }
+    .bs-name { font: 600 132px/1.05 "Fraunces", serif; letter-spacing: -0.02em; text-align: center; padding: 10px 0 6px; }
+    .bs-date { display: flex; justify-content: space-between; font: 400 26px "Inter", sans-serif; color: var(--muted); padding: 0 4px 12px; }
+    .bs-cols { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 44px; margin-top: 26px; }
+    .bs-lead { font: 500 62px/1.04 "Fraunces", serif; letter-spacing: -0.02em; margin-bottom: 16px; }
+    .bs-head { font: 500 38px/1.1 "Fraunces", serif; letter-spacing: -0.01em; margin: 4px 0 12px; }
+    .bs-art { width: 100%; height: 300px; object-fit: cover; display: block; }
+    .bs-art.small { height: 150px; }
+    .bs-text { margin: 14px 0 20px; }
+    .bs-text i { display: block; height: 10px; margin: 10px 0; border-radius: 5px; background: #d9d3c4; }
+    .world.w-comic { background-color: #f2c94c; background-image: radial-gradient(rgba(35, 39, 32, .16) 2.4px, transparent 2.6px); background-size: 18px 18px; }
+    .strip { position: absolute; left: 110px; top: 130px; width: 1700px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+    .panel { position: relative; height: 700px; border: 7px solid var(--ink); border-radius: 8px; overflow: hidden; background: #fffdf7; box-shadow: 10px 10px 0 var(--ink); }
+    .panel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .bubble { position: absolute; left: 26px; right: 26px; top: 26px; padding: 20px 24px; border: 5px solid var(--ink); border-radius: 34px; background: #fffdf7; font: 800 40px/1.12 "Inter", sans-serif; text-align: center; }
+    .box { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px; background: var(--ink); color: #fcf8ef; font: 600 27px "Inter", sans-serif; text-align: center; }
+    .world.w-poster { background: #1d201b; }
+    .poster { position: absolute; left: 610px; top: 36px; width: 700px; height: 880px; background: #fbf7ec; padding: 44px 52px; box-sizing: border-box; box-shadow: 0 40px 90px rgba(0, 0, 0, .5); }
+    .poster .count { font: 400 270px/0.86 "Fraunces", serif; letter-spacing: -0.04em; color: var(--rust); }
+    .poster .head { font: 400 62px/1.04 "Fraunces", serif; letter-spacing: -0.028em; margin-top: 10px; }
+    .poster .list { margin-top: 26px; display: grid; gap: 12px; font: 400 29px/1.25 "Inter", sans-serif; }
+    .poster .list b { color: var(--rust); margin-right: 14px; }
+    .poster .strip-pic { position: absolute; left: 52px; bottom: 48px; width: 596px; height: 170px; object-fit: cover; }
+    .tablebox { position: absolute; left: 160px; top: 190px; width: 1600px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 10px 0; }
+    .tr { display: grid; grid-template-columns: 330px 1fr 310px 170px; align-items: center; padding: 26px 40px; font: 400 34px "Inter", sans-serif; }
+    .tr.row { border-top: 1px solid var(--line); }
+    .tr.head { font: 600 26px "Inter", sans-serif; color: var(--muted); padding-bottom: 16px; }
+    .tr .who { font-weight: 600; }
+    .tr .from { display: flex; align-items: center; gap: 12px; }
+    .tr .from .mark { width: 34px; height: 34px; object-fit: contain; }
+    .flash { position: absolute; left: 410px; top: 210px; width: 1100px; height: 560px; border-radius: 30px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 16px 44px rgba(35, 39, 32, .1); padding: 70px 80px; box-sizing: border-box; display: grid; align-content: center; gap: 24px; }
+    .flash.back2 { left: 454px; top: 254px; background: #efe9da; }
+    .flash.back1 { left: 432px; top: 232px; background: #f6f1e4; }
+    .flash .from { font: 400 28px "JetBrains Mono", monospace; color: var(--rust); }
+    .flash .q { font: 400 92px/1.06 "Fraunces", serif; letter-spacing: -0.028em; }
+    .langcard { position: absolute; left: 310px; top: 250px; width: 1300px; padding: 50px 60px 54px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 16px 44px rgba(35, 39, 32, .1); box-sizing: border-box; }
+    .langcard .who { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+    .langcard .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: 600 30px "Inter", sans-serif; color: #fffdf7; }
+    .langcard .name { font: 600 32px/1.2 "Inter", sans-serif; } .langcard .handle { font: 400 26px/1.2 "Inter", sans-serif; color: var(--muted); }
+    .langcard .mark { margin-left: auto; width: 44px; height: 44px; object-fit: contain; }
+    .langcard .es { font: 400 76px/1.14 "Fraunces", serif; letter-spacing: -0.02em; }
+    .langcard .note { margin-top: 22px; font: 400 28px "Inter", sans-serif; color: var(--rust); }
+    .largetype { position: absolute; left: 140px; right: 140px; top: 190px; font: 600 168px/1.04 "Inter", sans-serif; letter-spacing: -0.03em; }
+    .largewho { position: absolute; left: 148px; top: 800px; font: 400 44px "Inter", sans-serif; color: var(--muted); }
+    .collabel { position: absolute; top: 164px; width: 150px; text-align: center; font: 400 26px "Inter", sans-serif; color: var(--muted); }
+    .rowlabel { position: absolute; left: 150px; width: 310px; text-align: right; font: 400 28px "Inter", sans-serif; color: var(--ink); }
+    .dot { position: absolute; width: 78px; height: 78px; border-radius: 50%; background: #e4decd; }
+    #forms-any { position: absolute; left: 0; right: 0; top: 800px; text-align: center; font-size: 118px; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="forms" data-width="1920" data-height="1080">
+    <div class="paper" id="forms-stage">
+    <div class="content" id="forms-content">
+      <div class="clip world w-paper" id="forms-paper" data-start="0" data-duration="3.4" data-track-index="1">
+        <div class="sheet" id="forms-paper-in">
+          <div class="bs-rule"></div><div class="bs-name">The Daily Moi</div>
+          <div class="bs-date"><span>made for one reader</span><span>your edition, 7:00</span><span>no ads, by construction</span></div><div class="bs-rule"></div>
+          <div class="bs-cols">
+            <div><div class="bs-lead">A first week at the tide lab</div><img class="bs-art" src="assets/img/day/anemone.jpg" alt="" /><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i></div></div>
+            <div><div class="bs-head">Nine watts where forty stood</div><img class="bs-art small" src="assets/img/day/chip.jpg" alt="" /><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i><i style="width: 62%"></i></div><div class="bs-head">Low tide at 6:40. Bring boots.</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i></div></div>
+            <div><div class="bs-head">Twenty miles, three weeks to go</div><img class="bs-art small" src="assets/img/day/runner.jpg" alt="" /><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i><i style="width: 62%"></i></div><div class="bs-head">Who drives on Sunday?</div><div class="bs-text"><i style="width: 100%"></i><i style="width: 96%"></i><i style="width: 99%"></i><i style="width: 91%"></i><i style="width: 97%"></i></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="clip world w-comic" id="forms-comic" data-start="3.4" data-duration="3" data-track-index="1">
+        <div class="strip" id="forms-comic-in">
+          <div class="panel" id="forms-p1" style="transform: rotate(-1.5deg);"><img src="assets/img/day/shore.jpg" alt="" /><div class="bubble">Low tide at 6:40!</div><div class="box">Meanwhile, at the tide lab</div></div>
+          <div class="panel" id="forms-p2" style="transform: rotate(1deg);"><img src="assets/img/day/runner.jpg" alt="" /><div class="bubble">Twenty miles. Still smiling.</div></div>
+          <div class="panel" id="forms-p3" style="transform: rotate(-0.8deg);"><img src="assets/img/day/chip.jpg" alt="" /><div class="bubble">Nine watts!</div><div class="box">Nobody shouted. A good day.</div></div>
+        </div>
+      </div>
+      <div class="clip world w-poster" id="forms-poster" data-start="6.4" data-duration="2.6" data-track-index="1">
+        <div class="poster" id="forms-poster-in"><div class="count">3</div><div class="head">things worth<br />your morning</div>
+          <div class="list"><div><b>1</b>Maya's first week at the tide lab</div><div><b>2</b>John's nine watt chip</div><div><b>3</b>Lena's twenty miles</div></div>
+          <img class="strip-pic" src="assets/img/day/anemone.jpg" alt="" /></div>
+      </div>
+      <div class="clip world w-table" id="forms-table" data-start="9" data-duration="1.1" data-track-index="1">
+        <div class="tablebox">
+          <div class="tr head"><span>Who</span><span>What</span><span>From</span><span>When</span></div>
+          <div class="tr row"><span class="who">Maya Okafor</span><span>First week at the tide lab</span><span class="from"><img class="mark" src="assets/logos/linkedin.svg" alt="" />LinkedIn</span><span>9:12</span></div>
+          <div class="tr row"><span class="who">Maya Okafor</span><span>Low tide at 6:40 tomorrow</span><span class="from"><img class="mark" src="assets/logos/x.svg" alt="" />X</span><span>8:40</span></div>
+          <div class="tr row"><span class="who">John Doe</span><span>The new chip: 9 watts where 40 stood</span><span class="from"><img class="mark" src="assets/logos/x.svg" alt="" />X</span><span>8:05</span></div>
+          <div class="tr row"><span class="who">John Doe</span><span>A week with the new chip</span><span class="from"><img class="mark" src="assets/logos/youtube.svg" alt="" />YouTube</span><span>7:30</span></div>
+          <div class="tr row"><span class="who">Lena Fischer</span><span>Marathon, week 9: twenty miles</span><span class="from"><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg>her own site</span><span>Sunday</span></div>
+        </div>
+      </div>
+      <div class="clip world w-cards" id="forms-cards" data-start="10.1" data-duration="1.1" data-track-index="1">
+        <div class="flash back2"></div><div class="flash back1"></div>
+        <div class="flash"><div class="from">1 of 5, from Maya on X</div><div class="q">When is low tide tomorrow?</div></div>
+      </div>
+      <div class="clip world w-lang" id="forms-lang" data-start="11.2" data-duration="1.1" data-track-index="1">
+        <div class="langcard"><div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+          <div class="es">Marea baja mañana a las 6:40. Trae botas.</div><div class="note">as she wrote it, now in Spanish</div></div>
+      </div>
+      <div class="clip world w-large" id="forms-large" data-start="12.3" data-duration="1.1" data-track-index="1">
+        <div class="largetype">Low tide at 6:40 tomorrow. Bring boots.</div><div class="largewho">Maya Okafor, on X</div>
+      </div>
+      <div class="clip world w-grid" id="forms-grid" data-start="13.4" data-duration="4.8" data-track-index="1">
+        <div class="collabel" style="left: 464px;">text</div>
+        <div class="collabel" style="left: 614px;">a table</div>
+        <div class="collabel" style="left: 764px;">audio</div>
+        <div class="collabel" style="left: 914px;">a film</div>
+        <div class="collabel" style="left: 1064px;">a paper</div>
+        <div class="collabel" style="left: 1214px;">a poster</div>
+        <div class="collabel" style="left: 1364px;">a comic</div>
+        <div class="collabel" style="left: 1514px;">Spanish</div>
+        <div class="rowlabel" style="top: 246px;">a feed</div>
+        <div class="rowlabel" style="top: 350px;">your mail</div>
+        <div class="rowlabel" style="top: 454px;">a video</div>
+        <div class="rowlabel" style="top: 558px;">an article</div>
+        <div class="rowlabel" style="top: 662px;">a shop page</div>
+        <div class="dot" id="forms-d00" style="left: 500px; top: 226px;"></div><div class="dot" id="forms-d01" style="left: 650px; top: 226px;"></div><div class="dot" id="forms-d02" style="left: 800px; top: 226px;"></div><div class="dot" id="forms-d03" style="left: 950px; top: 226px;"></div><div class="dot" id="forms-d04" style="left: 1100px; top: 226px;"></div><div class="dot" id="forms-d05" style="left: 1250px; top: 226px;"></div><div class="dot" id="forms-d06" style="left: 1400px; top: 226px;"></div><div class="dot" id="forms-d07" style="left: 1550px; top: 226px;"></div><div class="dot" id="forms-d10" style="left: 500px; top: 330px;"></div><div class="dot" id="forms-d11" style="left: 650px; top: 330px;"></div><div class="dot" id="forms-d12" style="left: 800px; top: 330px;"></div><div class="dot" id="forms-d13" style="left: 950px; top: 330px;"></div><div class="dot" id="forms-d14" style="left: 1100px; top: 330px;"></div><div class="dot" id="forms-d15" style="left: 1250px; top: 330px;"></div><div class="dot" id="forms-d16" style="left: 1400px; top: 330px;"></div><div class="dot" id="forms-d17" style="left: 1550px; top: 330px;"></div><div class="dot" id="forms-d20" style="left: 500px; top: 434px;"></div><div class="dot" id="forms-d21" style="left: 650px; top: 434px;"></div><div class="dot" id="forms-d22" style="left: 800px; top: 434px;"></div><div class="dot" id="forms-d23" style="left: 950px; top: 434px;"></div><div class="dot" id="forms-d24" style="left: 1100px; top: 434px;"></div><div class="dot" id="forms-d25" style="left: 1250px; top: 434px;"></div><div class="dot" id="forms-d26" style="left: 1400px; top: 434px;"></div><div class="dot" id="forms-d27" style="left: 1550px; top: 434px;"></div><div class="dot" id="forms-d30" style="left: 500px; top: 538px;"></div><div class="dot" id="forms-d31" style="left: 650px; top: 538px;"></div><div class="dot" id="forms-d32" style="left: 800px; top: 538px;"></div><div class="dot" id="forms-d33" style="left: 950px; top: 538px;"></div><div class="dot" id="forms-d34" style="left: 1100px; top: 538px;"></div><div class="dot" id="forms-d35" style="left: 1250px; top: 538px;"></div><div class="dot" id="forms-d36" style="left: 1400px; top: 538px;"></div><div class="dot" id="forms-d37" style="left: 1550px; top: 538px;"></div><div class="dot" id="forms-d40" style="left: 500px; top: 642px;"></div><div class="dot" id="forms-d41" style="left: 650px; top: 642px;"></div><div class="dot" id="forms-d42" style="left: 800px; top: 642px;"></div><div class="dot" id="forms-d43" style="left: 950px; top: 642px;"></div><div class="dot" id="forms-d44" style="left: 1100px; top: 642px;"></div><div class="dot" id="forms-d45" style="left: 1250px; top: 642px;"></div><div class="dot" id="forms-d46" style="left: 1400px; top: 642px;"></div><div class="dot" id="forms-d47" style="left: 1550px; top: 642px;"></div>
+        <div class="say" id="forms-any">Anything as anything.</div>
+      </div>
+      <div class="cmd bar" id="forms-bar"><div class="slot"><span class="ask" id="forms-ask1" style="clip-path: inset(0 100% 0 0);">/as a newspaper</span><span class="ask" id="forms-ask2" style="clip-path: inset(0 100% 0 0);">/as a comic</span><span class="ask" id="forms-ask3" style="clip-path: inset(0 100% 0 0);">/as a poster</span><span class="ask" id="forms-ask4" style="clip-path: inset(0 100% 0 0);">/as a table</span><span class="ask" id="forms-ask5" style="clip-path: inset(0 100% 0 0);">/as flashcards</span><span class="ask" id="forms-ask6" style="clip-path: inset(0 100% 0 0);">/as Spanish</span><span class="ask" id="forms-ask7" style="clip-path: inset(0 100% 0 0);">/as large type</span><span class="caret" id="forms-caret"></span></div></div>
+      <audio id="forms-key1" class="clip" data-start="0.05" data-duration="0.62" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key2" class="clip" data-start="3.45" data-duration="0.48" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key3" class="clip" data-start="6.45" data-duration="0.52" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key4" class="clip" data-start="9.05" data-duration="0.48" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key5" class="clip" data-start="10.15" data-duration="0.59" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key6" class="clip" data-start="11.25" data-duration="0.48" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="forms-key7" class="clip" data-start="12.35" data-duration="0.59" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#forms-ask1", { opacity: 1 }, 0.05);
+      tl.to("#forms-ask1", { clipPath: "inset(0 0% 0 0)", duration: 0.53, ease: "steps(15)" }, 0.05);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 324.0, duration: 0.53, ease: "steps(15)", immediateRender: true }, 0.05);
+      tl.set("#forms-ask1", { opacity: 0 }, 3.41);
+      tl.set("#forms-ask2", { opacity: 1 }, 3.45);
+      tl.to("#forms-ask2", { clipPath: "inset(0 0% 0 0)", duration: 0.39, ease: "steps(11)" }, 3.45);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 237.6, duration: 0.39, ease: "steps(11)", immediateRender: false }, 3.45);
+      tl.set("#forms-ask2", { opacity: 0 }, 6.41);
+      tl.set("#forms-ask3", { opacity: 1 }, 6.45);
+      tl.to("#forms-ask3", { clipPath: "inset(0 0% 0 0)", duration: 0.42, ease: "steps(12)" }, 6.45);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 259.2, duration: 0.42, ease: "steps(12)", immediateRender: false }, 6.45);
+      tl.set("#forms-ask3", { opacity: 0 }, 9.01);
+      tl.set("#forms-ask4", { opacity: 1 }, 9.05);
+      tl.to("#forms-ask4", { clipPath: "inset(0 0% 0 0)", duration: 0.39, ease: "steps(11)" }, 9.05);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 237.6, duration: 0.39, ease: "steps(11)", immediateRender: false }, 9.05);
+      tl.set("#forms-ask4", { opacity: 0 }, 10.11);
+      tl.set("#forms-ask5", { opacity: 1 }, 10.15);
+      tl.to("#forms-ask5", { clipPath: "inset(0 0% 0 0)", duration: 0.49, ease: "steps(14)" }, 10.15);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 302.4, duration: 0.49, ease: "steps(14)", immediateRender: false }, 10.15);
+      tl.set("#forms-ask5", { opacity: 0 }, 11.21);
+      tl.set("#forms-ask6", { opacity: 1 }, 11.25);
+      tl.to("#forms-ask6", { clipPath: "inset(0 0% 0 0)", duration: 0.39, ease: "steps(11)" }, 11.25);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 237.6, duration: 0.39, ease: "steps(11)", immediateRender: false }, 11.25);
+      tl.set("#forms-ask6", { opacity: 0 }, 12.31);
+      tl.set("#forms-ask7", { opacity: 1 }, 12.35);
+      tl.to("#forms-ask7", { clipPath: "inset(0 0% 0 0)", duration: 0.49, ease: "steps(14)" }, 12.35);
+      tl.fromTo("#forms-caret", { x: 0 }, { x: 302.4, duration: 0.49, ease: "steps(14)", immediateRender: false }, 12.35);
+      tl.to("#forms-bar", { opacity: 0, duration: 0.2 }, 13.3);
+      tl.fromTo("#forms-paper-in", { scale: 1.0 }, { scale: 1.035, duration: 3.4, ease: "none" }, 0);
+      tl.fromTo("#forms-p1", { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.4, ease: "back.out(1.4)" }, 3.45);
+      tl.fromTo("#forms-p2", { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.4, ease: "back.out(1.4)" }, 3.67);
+      tl.fromTo("#forms-p3", { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.4, ease: "back.out(1.4)" }, 3.89);
+      tl.fromTo("#forms-poster-in", { y: 70, rotation: -4 }, { y: 0, rotation: -2, duration: 0.6, ease: "expo.out" }, 6.42);
+      tl.fromTo("#forms-d00", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.55);
+      tl.to("#forms-d00", { backgroundColor: "#b5401b", duration: 0.3 }, 14.30);
+      tl.fromTo("#forms-d01", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.62);
+      tl.to("#forms-d01", { backgroundColor: "#b5401b", duration: 0.3 }, 14.37);
+      tl.fromTo("#forms-d02", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.69);
+      tl.to("#forms-d02", { backgroundColor: "#b5401b", duration: 0.3 }, 14.44);
+      tl.fromTo("#forms-d03", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.76);
+      tl.to("#forms-d03", { backgroundColor: "#b5401b", duration: 0.3 }, 14.51);
+      tl.fromTo("#forms-d04", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.83);
+      tl.to("#forms-d04", { backgroundColor: "#b5401b", duration: 0.3 }, 14.58);
+      tl.fromTo("#forms-d05", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.90);
+      tl.to("#forms-d05", { backgroundColor: "#b5401b", duration: 0.3 }, 14.65);
+      tl.fromTo("#forms-d06", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.97);
+      tl.to("#forms-d06", { backgroundColor: "#b5401b", duration: 0.3 }, 14.72);
+      tl.fromTo("#forms-d07", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.04);
+      tl.to("#forms-d07", { backgroundColor: "#b5401b", duration: 0.3 }, 14.79);
+      tl.fromTo("#forms-d10", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.62);
+      tl.to("#forms-d10", { backgroundColor: "#b5401b", duration: 0.3 }, 14.37);
+      tl.fromTo("#forms-d11", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.69);
+      tl.to("#forms-d11", { backgroundColor: "#b5401b", duration: 0.3 }, 14.44);
+      tl.fromTo("#forms-d12", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.76);
+      tl.to("#forms-d12", { backgroundColor: "#b5401b", duration: 0.3 }, 14.51);
+      tl.fromTo("#forms-d13", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.83);
+      tl.to("#forms-d13", { backgroundColor: "#b5401b", duration: 0.3 }, 14.58);
+      tl.fromTo("#forms-d14", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.90);
+      tl.to("#forms-d14", { backgroundColor: "#b5401b", duration: 0.3 }, 14.65);
+      tl.fromTo("#forms-d15", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.97);
+      tl.to("#forms-d15", { backgroundColor: "#b5401b", duration: 0.3 }, 14.72);
+      tl.fromTo("#forms-d16", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.04);
+      tl.to("#forms-d16", { backgroundColor: "#b5401b", duration: 0.3 }, 14.79);
+      tl.fromTo("#forms-d17", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.11);
+      tl.to("#forms-d17", { backgroundColor: "#b5401b", duration: 0.3 }, 14.86);
+      tl.fromTo("#forms-d20", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.69);
+      tl.to("#forms-d20", { backgroundColor: "#b5401b", duration: 0.3 }, 14.44);
+      tl.fromTo("#forms-d21", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.76);
+      tl.to("#forms-d21", { backgroundColor: "#b5401b", duration: 0.3 }, 14.51);
+      tl.fromTo("#forms-d22", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.83);
+      tl.to("#forms-d22", { backgroundColor: "#b5401b", duration: 0.3 }, 14.58);
+      tl.fromTo("#forms-d23", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.90);
+      tl.to("#forms-d23", { backgroundColor: "#b5401b", duration: 0.3 }, 14.65);
+      tl.fromTo("#forms-d24", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.97);
+      tl.to("#forms-d24", { backgroundColor: "#b5401b", duration: 0.3 }, 14.72);
+      tl.fromTo("#forms-d25", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.04);
+      tl.to("#forms-d25", { backgroundColor: "#b5401b", duration: 0.3 }, 14.79);
+      tl.fromTo("#forms-d26", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.11);
+      tl.to("#forms-d26", { backgroundColor: "#b5401b", duration: 0.3 }, 14.86);
+      tl.fromTo("#forms-d27", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.18);
+      tl.to("#forms-d27", { backgroundColor: "#b5401b", duration: 0.3 }, 14.93);
+      tl.fromTo("#forms-d30", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.76);
+      tl.to("#forms-d30", { backgroundColor: "#b5401b", duration: 0.3 }, 14.51);
+      tl.fromTo("#forms-d31", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.83);
+      tl.to("#forms-d31", { backgroundColor: "#b5401b", duration: 0.3 }, 14.58);
+      tl.fromTo("#forms-d32", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.90);
+      tl.to("#forms-d32", { backgroundColor: "#b5401b", duration: 0.3 }, 14.65);
+      tl.fromTo("#forms-d33", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.97);
+      tl.to("#forms-d33", { backgroundColor: "#b5401b", duration: 0.3 }, 14.72);
+      tl.fromTo("#forms-d34", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.04);
+      tl.to("#forms-d34", { backgroundColor: "#b5401b", duration: 0.3 }, 14.79);
+      tl.fromTo("#forms-d35", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.11);
+      tl.to("#forms-d35", { backgroundColor: "#b5401b", duration: 0.3 }, 14.86);
+      tl.fromTo("#forms-d36", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.18);
+      tl.to("#forms-d36", { backgroundColor: "#b5401b", duration: 0.3 }, 14.93);
+      tl.fromTo("#forms-d37", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.25);
+      tl.to("#forms-d37", { backgroundColor: "#b5401b", duration: 0.3 }, 15.00);
+      tl.fromTo("#forms-d40", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.83);
+      tl.to("#forms-d40", { backgroundColor: "#b5401b", duration: 0.3 }, 14.58);
+      tl.fromTo("#forms-d41", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.90);
+      tl.to("#forms-d41", { backgroundColor: "#b5401b", duration: 0.3 }, 14.65);
+      tl.fromTo("#forms-d42", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 13.97);
+      tl.to("#forms-d42", { backgroundColor: "#b5401b", duration: 0.3 }, 14.72);
+      tl.fromTo("#forms-d43", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.04);
+      tl.to("#forms-d43", { backgroundColor: "#b5401b", duration: 0.3 }, 14.79);
+      tl.fromTo("#forms-d44", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.11);
+      tl.to("#forms-d44", { backgroundColor: "#b5401b", duration: 0.3 }, 14.86);
+      tl.fromTo("#forms-d45", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.18);
+      tl.to("#forms-d45", { backgroundColor: "#b5401b", duration: 0.3 }, 14.93);
+      tl.fromTo("#forms-d46", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.25);
+      tl.to("#forms-d46", { backgroundColor: "#b5401b", duration: 0.3 }, 15.00);
+      tl.fromTo("#forms-d47", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 14.32);
+      tl.to("#forms-d47", { backgroundColor: "#b5401b", duration: 0.3 }, 15.07);
+      tl.fromTo("#forms-any", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 14.5);
+      window.__timelines["forms"] = tl;
+    })();
+  </script>
+</template>

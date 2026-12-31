@@ -1,0 +1,118 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .card .pen { position: absolute; left: 22px; right: 22px; top: 150px; height: 5px; border-radius: 3px; background: var(--rust); transform-origin: left center; }
+    #rules-file { position: absolute; left: 75px; top: 64px; display: flex; align-items: baseline; gap: 34px; font: 400 28px "JetBrains Mono", monospace; }
+    #rules-file .name { color: var(--rust); font-weight: 600; }
+    .ruleline { opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="rules" data-width="1920" data-height="1080">
+    <div class="paper" id="rules-stage">
+    <div class="content" id="rules-content">
+      <div id="rules-file"><span class="name">feed.md</span><span class="ruleline" id="rules-l1">* No extreme politics.</span><span class="ruleline" id="rules-l2">* No violence.</span><span class="ruleline" id="rules-l3">* Nothing bleak tonight.</span><span class="ruleline" id="rules-l4">* No unboxing.</span></div>
+      <div class="card" id="rules-r1" style="left: 75px; top: 170px; height: 250px;">
+        <div class="who"><div class="face ada">A</div><div><div class="name">Ada Lin</div><div class="handle">@adalin</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">They are lying to you about the election.</div>
+      </div>
+      <div class="card" id="rules-r2" style="left: 520px; top: 170px; height: 250px;">
+        <div class="who"><div class="face john">J</div><div><div class="name">John Doe</div><div class="handle">@johndoe</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">The new chip does in 9 watts what took 40 last year.</div>
+      </div>
+      <div class="card" id="rules-r3" style="left: 965px; top: 170px; height: 250px;">
+        <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div><img class="mark" src="assets/logos/youtube.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">Street fight caught on camera.</div>
+      </div>
+      <div class="card" id="rules-r4" style="left: 1410px; top: 170px; height: 250px;">
+        <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/linkedin.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">First week at the tide lab. I love it here.</div>
+      </div>
+      <div class="card" id="rules-r5" style="left: 75px; top: 450px; height: 250px;">
+        <div class="who"><div class="face tomas">T</div><div><div class="name">Tomás Rivera</div><div class="handle">@tomasr</div></div><img class="mark" src="assets/logos/reddit.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">Nothing matters and it never will.</div>
+      </div>
+      <div class="card" id="rules-r6" style="left: 520px; top: 450px; height: 250px;">
+        <div class="who"><div class="face lena">L</div><div><div class="name">Lena Fischer</div><div class="handle">@lenaf</div></div><img class="mark" src="assets/logos/facebook.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">Marathon training, week 9. Twenty miles.</div>
+      </div>
+      <div class="card" id="rules-r7" style="left: 965px; top: 450px; height: 250px;">
+        <div class="who"><div class="face tomas">T</div><div><div class="name">Tomás Rivera</div><div class="handle">@tomasr</div></div><img class="mark" src="assets/logos/tiktok.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">Unboxing the phone everyone is fighting about.</div>
+      </div>
+      <div class="card" id="rules-r8" style="left: 1410px; top: 450px; height: 250px;">
+        <div class="who"><div class="face news">B</div><div><div class="name">Bay Dispatch</div><div class="handle">@baydispatch</div></div><img class="mark" src="assets/logos/facebook.svg" alt="" /></div>
+        <div class="pen"></div>
+        <div class="words">The other side wants to ruin this country. Share now.</div>
+      </div>
+      <audio id="rules-c1" class="clip" data-start="2.6" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-c2" class="clip" data-start="4.62" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-c3" class="clip" data-start="7.27" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <audio id="rules-c4" class="clip" data-start="9.22" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.4" src="assets/audio/sfx/click.mp3"></audio>
+      <div class="cmd bar" id="rules-bar"><div class="slot"><span class="ask" id="rules-ask1" style="clip-path: inset(0 100% 0 0);">No extreme politics.</span><span class="ask" id="rules-ask2" style="clip-path: inset(0 100% 0 0);">No violence.</span><span class="ask" id="rules-ask3" style="clip-path: inset(0 100% 0 0);">Nothing bleak tonight.</span><span class="ask" id="rules-ask4" style="clip-path: inset(0 100% 0 0);">No unboxing.</span><span class="caret" id="rules-caret"></span></div></div>
+      <audio id="rules-key1" class="clip" data-start="1.6" data-duration="0.8" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-key2" class="clip" data-start="3.9" data-duration="0.52" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-key3" class="clip" data-start="6.2" data-duration="0.87" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="rules-key4" class="clip" data-start="8.5" data-duration="0.52" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      gsap.set("#rules .pen", { scaleX: 0 });
+      tl.set("#rules-ask1", { opacity: 1 }, 1.6);
+      tl.to("#rules-ask1", { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "steps(20)" }, 1.6);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 432.0, duration: 0.7, ease: "steps(20)", immediateRender: true }, 1.6);
+      tl.set("#rules-ask1", { opacity: 0 }, 3.86);
+      tl.set("#rules-ask2", { opacity: 1 }, 3.9);
+      tl.to("#rules-ask2", { clipPath: "inset(0 0% 0 0)", duration: 0.42, ease: "steps(12)" }, 3.9);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 259.2, duration: 0.42, ease: "steps(12)", immediateRender: false }, 3.9);
+      tl.set("#rules-ask2", { opacity: 0 }, 6.16);
+      tl.set("#rules-ask3", { opacity: 1 }, 6.2);
+      tl.to("#rules-ask3", { clipPath: "inset(0 0% 0 0)", duration: 0.77, ease: "steps(22)" }, 6.2);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 475.2, duration: 0.77, ease: "steps(22)", immediateRender: false }, 6.2);
+      tl.set("#rules-ask3", { opacity: 0 }, 8.46);
+      tl.set("#rules-ask4", { opacity: 1 }, 8.5);
+      tl.to("#rules-ask4", { clipPath: "inset(0 0% 0 0)", duration: 0.42, ease: "steps(12)" }, 8.5);
+      tl.fromTo("#rules-caret", { x: 0 }, { x: 259.2, duration: 0.42, ease: "steps(12)", immediateRender: false }, 8.5);
+      tl.to("#rules-r1, #rules-r8", { scale: 1.06, zIndex: 5, duration: 0.2, ease: "power2.out" }, 2.40);
+      tl.to("#rules-r1 .pen, #rules-r8 .pen", { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 2.60);
+      tl.to("#rules-r1 .who, #rules-r1 .words, #rules-r8 .who, #rules-r8 .words", { opacity: 0.28, duration: 0.35, ease: "power1.out" }, 2.75);
+      tl.to("#rules-r1, #rules-r8", { backgroundColor: "#f3eee2", scale: 1, duration: 0.35 }, 2.85);
+      tl.to("#rules-l1", { opacity: 1, duration: 0.3, ease: "power2.out" }, 2.70);
+      tl.to("#rules-r3", { scale: 1.06, zIndex: 5, duration: 0.2, ease: "power2.out" }, 4.42);
+      tl.to("#rules-r3 .pen", { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 4.62);
+      tl.to("#rules-r3 .who, #rules-r3 .words", { opacity: 0.28, duration: 0.35, ease: "power1.out" }, 4.77);
+      tl.to("#rules-r3", { backgroundColor: "#f3eee2", scale: 1, duration: 0.35 }, 4.87);
+      tl.to("#rules-l2", { opacity: 1, duration: 0.3, ease: "power2.out" }, 4.72);
+      tl.to("#rules-r5", { scale: 1.06, zIndex: 5, duration: 0.2, ease: "power2.out" }, 7.07);
+      tl.to("#rules-r5 .pen", { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 7.27);
+      tl.to("#rules-r5 .who, #rules-r5 .words", { opacity: 0.28, duration: 0.35, ease: "power1.out" }, 7.42);
+      tl.to("#rules-r5", { backgroundColor: "#f3eee2", scale: 1, duration: 0.35 }, 7.52);
+      tl.to("#rules-l3", { opacity: 1, duration: 0.3, ease: "power2.out" }, 7.37);
+      tl.to("#rules-r7", { scale: 1.06, zIndex: 5, duration: 0.2, ease: "power2.out" }, 9.02);
+      tl.to("#rules-r7 .pen", { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 9.22);
+      tl.to("#rules-r7 .who, #rules-r7 .words", { opacity: 0.28, duration: 0.35, ease: "power1.out" }, 9.37);
+      tl.to("#rules-r7", { backgroundColor: "#f3eee2", scale: 1, duration: 0.35 }, 9.47);
+      tl.to("#rules-l4", { opacity: 1, duration: 0.3, ease: "power2.out" }, 9.32);
+      tl.to("#rules-bar", { opacity: 0, duration: 0.25, ease: "power1.in" }, 10.4);
+      tl.to("#rules-r1, #rules-r3, #rules-r5, #rules-r7, #rules-r8", { opacity: 0, scale: 0.94, duration: 0.35, ease: "power1.in" }, 10.4);
+      tl.to("#rules-r2", { x: -220, y: 160, duration: 0.7, ease: "power3.inOut" }, 10.6);
+      tl.to("#rules-r4", { x: -665, y: 160, duration: 0.7, ease: "power3.inOut" }, 10.6);
+      tl.to("#rules-r6", { x: 670, y: -120, duration: 0.7, ease: "power3.inOut" }, 10.6);
+      window.__timelines["rules"] = tl;
+    })();
+  </script>
+</template>

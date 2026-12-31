@@ -1,0 +1,261 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .night { position: absolute; inset: 0; --ink: #232720; --rust: #b5401b; background: #050505; color: #ece4d0; font-family: "Inter", sans-serif; }
+    .ground { position: absolute; inset: 0; }
+    #opening-world { position: absolute; inset: 0; }
+    #opening-world video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    #opening-disc { position: absolute; left: 620px; top: 110px; width: 680px; height: 680px; border-radius: 50%; overflow: hidden; }
+    .cast { position: absolute; left: 634px; top: 140px; width: 652px; height: 652px; border-radius: 50%; box-shadow: 0 40px 90px rgba(20, 16, 12, .5); }
+    .beat { position: absolute; inset: 0; background: #0b0b0b; }
+    .beat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #opening-shade { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .34) 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .09); }
+    #opening-feed { position: absolute; inset: 0; background: #e9e6df; }
+    #opening-column { position: absolute; left: 110px; top: -4922px; width: 460px; }
+    .fp { box-sizing: border-box; height: 190px; margin-bottom: 18px; border-radius: 16px; background: #fff; padding: 20px 22px; color: #232720; }
+    .fp.first { opacity: 0; }
+    .fp-head { box-sizing: border-box; height: 72px; margin-bottom: 18px; padding: 16px 6px 0; font: 600 34px/1.2 "Inter", sans-serif; color: #232720; }
+    .fp-who { display: flex; align-items: center; gap: 14px; }
+    .fp-who .face { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font: 600 24px "Inter", sans-serif; color: #fffdf7; }
+    .fp-name { font: 600 28px/1.2 "Inter", sans-serif; }
+    .fp-words { margin-top: 16px; font: 400 30px/1.3 "Inter", sans-serif; }
+    .fp-label { font: 600 22px/1.2 "Inter", sans-serif; color: #8b877c; }
+    .fp-bait { margin-top: 8px; height: 68px; font: 600 27px/1.25 "Inter", sans-serif; }
+    .fp-pic { margin-top: 8px; height: 40px; border-radius: 8px; }
+    #opening-paper { position: absolute; inset: 0; background: #fcf8ef; opacity: 0; }
+    .year { position: absolute; left: 0; right: 0; top: 806px; text-align: center; font: italic 500 116px/1 "Fraunces", serif; letter-spacing: -0.01em; color: #ece4d0; }
+    .year.ink { color: #2a2622; }
+    .arcline { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    .arcline text { font: 500 72px "Fraunces", serif; fill: #ece4d0; letter-spacing: 0.005em; }
+    .arcline.ink text { fill: #2a2622; }
+    .arcline.said text { font: italic 400 58px "Fraunces", serif; }
+    .arcline.over text { paint-order: stroke; stroke: rgba(12, 10, 8, .42); stroke-width: 7px; stroke-linejoin: round; }
+    .arcline .word { opacity: 0; }
+    .who { position: absolute; left: 0; right: 0; top: 992px; text-align: center; font: 400 26px/1.2 "Inter", sans-serif; color: #a39c8a; }
+    .tag { position: absolute; font: 400 34px/1.2 "Inter", sans-serif; color: #ece4d0; opacity: 0; }
+    .tag::after { content: ""; position: absolute; top: 20px; width: 54px; height: 1px; background: #8a8474; }
+    .tag.left::after { left: calc(100% + 14px); }
+    .tag.right::after { right: calc(100% + 14px); }
+    #opening-mark { position: absolute; }
+    #opening-ring { stroke-dasharray: 100 120; stroke-dashoffset: 110; }
+    #opening-name { position: absolute; line-height: 1; }
+    #opening-what { position: absolute; left: 0; right: 0; top: 596px; text-align: center; font-size: 54px; line-height: 1.2; opacity: 0; }
+    #opening-vignette { position: absolute; inset: 0; z-index: 90; background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .46) 100%); }
+    #opening-grain { position: absolute; inset: 0; z-index: 100; overflow: hidden; mix-blend-mode: overlay; }
+    @keyframes opening-grain-noise { 0%, 100% { transform: translate(0, 0); } 10% { transform: translate(-5%, -5%); } 20% { transform: translate(-10%, 5%); } 30% { transform: translate(5%, -10%); } 40% { transform: translate(-5%, 15%); } 50% { transform: translate(-10%, 5%); } 60% { transform: translate(15%, 0); } 70% { transform: translate(0, 10%); } 80% { transform: translate(-15%, 0); } 90% { transform: translate(10%, 5%); } }
+    #opening-grain .grain-texture { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E"); background-size: 260px 260px; opacity: 0.55; animation: opening-grain-noise 0.5s steps(1) infinite; }
+  </style>
+  <div id="root" data-composition-id="opening" data-width="1920" data-height="1080">
+    <div class="night" id="opening-stage">
+    <div class="content" id="opening-content">
+      <svg id="opening-defs" width="0" height="0"><defs><path id="opening-arc" d="M 240 676.7 A 1150 1150 0 0 0 1680 676.7" /></defs></svg>
+      <div class="clip ground" id="opening-g1964" data-start="10.8" data-duration="1.6" data-track-index="0" style="background: #2b2724;"></div>
+      <div class="clip ground" id="opening-g1991" data-start="14.0" data-duration="4.6" data-track-index="0" style="background: #2b2724;"></div>
+      <div class="clip ground" id="opening-g1998" data-start="18.6" data-duration="2.9" data-track-index="0" style="background: #cfc9bd;"></div>
+      <div class="clip cast" id="opening-cast1998" data-start="18.6" data-duration="2.9" data-track-index="0"></div>
+      <div id="opening-world">
+        <video id="opening-mountain" class="clip" data-start="0" data-duration="2.6" data-track-index="1" src="assets/video/mountain.mp4" muted playsinline></video>
+        <video id="opening-flowers" class="clip" data-start="2.6" data-duration="2.6" data-hf-media-start-basis="local" data-track-index="1" src="assets/video/flowers.mp4" muted playsinline></video>
+      </div>
+      <div id="opening-disc">
+        <div class="clip beat" id="opening-1958" data-start="5.2" data-duration="5.6" data-track-index="1"><img id="opening-1958-img" src="assets/img/opening/1958.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1964" data-start="10.8" data-duration="1.6" data-track-index="1"><img id="opening-1964-img" src="assets/img/opening/1964.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1984" data-start="12.4" data-duration="1.6" data-track-index="1"><img id="opening-1984-img" src="assets/img/opening/1984.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1991" data-start="14.0" data-duration="4.6" data-track-index="1"><img id="opening-1991-img" src="assets/img/opening/1991.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-1998" data-start="18.6" data-duration="2.9" data-track-index="1"><img id="opening-1998-img" src="assets/img/opening/1998.jpg" alt="" /></div>
+        <div class="clip beat" id="opening-2009" data-start="21.5" data-duration="5.4" data-track-index="1"><img id="opening-2009-img" src="assets/img/opening/2009.jpg" alt="" /></div>
+        <div class="clip" id="opening-feed" data-start="26.9" data-duration="19.9" data-track-index="1"><div id="opening-column" data-layout-allow-overflow><div class="fp ins" id="opening-in24"><div class="fp-label">Suggested for you</div><div class="fp-bait">Because you paused on a video once</div><div class="fp-pic" style="background: #d8c3d6;"></div></div><div class="fp ins" id="opening-in23"><div class="fp-label">Trending</div><div class="fp-bait">The fight that is tearing the internet apart</div><div class="fp-pic" style="background: #b9cbb5;"></div></div><div class="fp ins" id="opening-in22"><div class="fp-label">Sponsored</div><div class="fp-bait">Only 2 left. Buy now</div><div class="fp-pic" style="background: #e2c9b0;"></div></div><div class="fp ins" id="opening-in21"><div class="fp-label">Suggested for you</div><div class="fp-bait">148 people you may know</div><div class="fp-pic" style="background: #c9d6df;"></div></div><div class="fp ins" id="opening-in20"><div class="fp-label">Promoted</div><div class="fp-bait">One weird trick the experts hate</div><div class="fp-pic" style="background: #e6d49a;"></div></div><div class="fp ins" id="opening-in19"><div class="fp-label">Trending</div><div class="fp-bait">Everyone is furious about this</div><div class="fp-pic" style="background: #d8c3d6;"></div></div><div class="fp ins" id="opening-in18"><div class="fp-label">Sponsored</div><div class="fp-bait">Last chance: 70% off ends tonight</div><div class="fp-pic" style="background: #b9cbb5;"></div></div><div class="fp ins" id="opening-in17"><div class="fp-label">Suggested for you</div><div class="fp-bait">You won't believe what she said next</div><div class="fp-pic" style="background: #e2c9b0;"></div></div><div class="fp ins" id="opening-in16"><div class="fp-label">Suggested for you</div><div class="fp-bait">Because you paused on a video once</div><div class="fp-pic" style="background: #c9d6df;"></div></div><div class="fp ins" id="opening-in15"><div class="fp-label">Trending</div><div class="fp-bait">The fight that is tearing the internet apart</div><div class="fp-pic" style="background: #e6d49a;"></div></div><div class="fp ins" id="opening-in14"><div class="fp-label">Sponsored</div><div class="fp-bait">Only 2 left. Buy now</div><div class="fp-pic" style="background: #d8c3d6;"></div></div><div class="fp ins" id="opening-in13"><div class="fp-label">Suggested for you</div><div class="fp-bait">148 people you may know</div><div class="fp-pic" style="background: #b9cbb5;"></div></div><div class="fp ins" id="opening-in12"><div class="fp-label">Promoted</div><div class="fp-bait">One weird trick the experts hate</div><div class="fp-pic" style="background: #e2c9b0;"></div></div><div class="fp ins" id="opening-in11"><div class="fp-label">Trending</div><div class="fp-bait">Everyone is furious about this</div><div class="fp-pic" style="background: #c9d6df;"></div></div><div class="fp ins" id="opening-in10"><div class="fp-label">Sponsored</div><div class="fp-bait">Last chance: 70% off ends tonight</div><div class="fp-pic" style="background: #e6d49a;"></div></div><div class="fp ins" id="opening-in9"><div class="fp-label">Suggested for you</div><div class="fp-bait">You won't believe what she said next</div><div class="fp-pic" style="background: #d8c3d6;"></div></div><div class="fp ins" id="opening-in8"><div class="fp-label">Suggested for you</div><div class="fp-bait">Because you paused on a video once</div><div class="fp-pic" style="background: #b9cbb5;"></div></div><div class="fp ins" id="opening-in7"><div class="fp-label">Trending</div><div class="fp-bait">The fight that is tearing the internet apart</div><div class="fp-pic" style="background: #e2c9b0;"></div></div><div class="fp ins" id="opening-in6"><div class="fp-label">Sponsored</div><div class="fp-bait">Only 2 left. Buy now</div><div class="fp-pic" style="background: #c9d6df;"></div></div><div class="fp ins" id="opening-in5"><div class="fp-label">Suggested for you</div><div class="fp-bait">148 people you may know</div><div class="fp-pic" style="background: #e6d49a;"></div></div><div class="fp ins" id="opening-in4"><div class="fp-label">Promoted</div><div class="fp-bait">One weird trick the experts hate</div><div class="fp-pic" style="background: #d8c3d6;"></div></div><div class="fp ins" id="opening-in3"><div class="fp-label">Trending</div><div class="fp-bait">Everyone is furious about this</div><div class="fp-pic" style="background: #b9cbb5;"></div></div><div class="fp ins" id="opening-in2"><div class="fp-label">Sponsored</div><div class="fp-bait">Last chance: 70% off ends tonight</div><div class="fp-pic" style="background: #e2c9b0;"></div></div><div class="fp ins first" id="opening-in1"><div class="fp-label">Suggested for you</div><div class="fp-bait">You won't believe what she said next</div><div class="fp-pic" style="background: #c9d6df;"></div></div><div class="fp-head">Following</div><div class="fp"><div class="fp-who"><div class="face maya">M</div><div class="fp-name">Maya Okafor</div></div><div class="fp-words">First week at the tide lab.</div></div><div class="fp"><div class="fp-who"><div class="face john">J</div><div class="fp-name">John Doe</div></div><div class="fp-words">Nine watts where forty stood.</div></div><div class="fp"><div class="fp-who"><div class="face lena">L</div><div class="fp-name">Lena Fischer</div></div><div class="fp-words">Twenty miles and still smiling.</div></div></div></div>
+        <div class="clip" id="opening-shade" data-start="5.2" data-duration="40.9" data-track-index="4"></div>
+        <div id="opening-paper"></div>
+      </div>
+      <div class="clip year" id="opening-y1958" data-start="5.2" data-duration="0.8" data-track-index="2">1958</div>
+      <div class="clip year" id="opening-y1964" data-start="10.8" data-duration="1.6" data-track-index="2">1964</div>
+      <div class="clip year" id="opening-y1984" data-start="12.4" data-duration="1.6" data-track-index="2">1984</div>
+      <div class="clip year" id="opening-y1991" data-start="14.0" data-duration="0.8" data-track-index="2">1991</div>
+      <div class="clip year ink" id="opening-y1998" data-start="18.6" data-duration="0.8" data-track-index="2">1998</div>
+      <div class="clip year" id="opening-y2009" data-start="21.5" data-duration="0.8" data-track-index="2">2009</div>
+      <div class="clip year" id="opening-y2016" data-start="28.4" data-duration="0.8" data-track-index="2">2016</div>
+      <svg class="clip arcline over" id="opening-a1" data-start="0.3" data-duration="2.2" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a1w1" class="word" data-layout-allow-overlap>Nobody </tspan><tspan id="opening-a1w2" class="word" data-layout-allow-overlap>ranked </tspan><tspan id="opening-a1w3" class="word" data-layout-allow-overlap>the </tspan><tspan id="opening-a1w4" class="word" data-layout-allow-overlap>mountains.</tspan></textPath></text></svg>
+      <svg class="clip arcline over" id="opening-a2" data-start="2.9" data-duration="2.2" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a2w1" class="word" data-layout-allow-overlap>Nobody </tspan><tspan id="opening-a2w2" class="word" data-layout-allow-overlap>sorted </tspan><tspan id="opening-a2w3" class="word" data-layout-allow-overlap>the </tspan><tspan id="opening-a2w4" class="word" data-layout-allow-overlap>flowers.</tspan></textPath></text></svg>
+      <svg class="clip arcline ink" id="opening-a3" data-start="19.4" data-duration="2.1" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a3w1" class="word" data-layout-allow-overlap>You </tspan><tspan id="opening-a3w2" class="word" data-layout-allow-overlap>asked. </tspan><tspan id="opening-a3w3" class="word" data-layout-allow-overlap>It </tspan><tspan id="opening-a3w4" class="word" data-layout-allow-overlap>answered.</tspan></textPath></text></svg>
+      <svg class="clip arcline" id="opening-a4" data-start="29.3" data-duration="3.9" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a4w1" class="word" data-layout-allow-overlap>Then </tspan><tspan id="opening-a4w2" class="word" data-layout-allow-overlap>a </tspan><tspan id="opening-a4w3" class="word" data-layout-allow-overlap>few </tspan><tspan id="opening-a4w4" class="word" data-layout-allow-overlap>closed </tspan><tspan id="opening-a4w5" class="word" data-layout-allow-overlap>platforms </tspan><tspan id="opening-a4w6" class="word" data-layout-allow-overlap>chose </tspan><tspan id="opening-a4w7" class="word" data-layout-allow-overlap>for </tspan><tspan id="opening-a4w8" class="word" data-layout-allow-overlap>you.</tspan></textPath></text></svg>
+      <svg class="clip arcline" id="opening-a5" data-start="43" data-duration="2.5" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a5w1" class="word" data-layout-allow-overlap>You </tspan><tspan id="opening-a5w2" class="word" data-layout-allow-overlap>never </tspan><tspan id="opening-a5w3" class="word" data-layout-allow-overlap>chose </tspan><tspan id="opening-a5w4" class="word" data-layout-allow-overlap>any </tspan><tspan id="opening-a5w5" class="word" data-layout-allow-overlap>of </tspan><tspan id="opening-a5w6" class="word" data-layout-allow-overlap>it.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a6" data-start="5.7" data-duration="2.45" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a6w1" class="word" data-layout-allow-overlap>A </tspan><tspan id="opening-a6w2" class="word" data-layout-allow-overlap>computer </tspan><tspan id="opening-a6w3" class="word" data-layout-allow-overlap>generated </tspan><tspan id="opening-a6w4" class="word" data-layout-allow-overlap>visual </tspan><tspan id="opening-a6w5" class="word" data-layout-allow-overlap>display,</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a7" data-start="8.2" data-duration="2.6" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a7w1" class="word" data-layout-allow-overlap>on </tspan><tspan id="opening-a7w2" class="word" data-layout-allow-overlap>call </tspan><tspan id="opening-a7w3" class="word" data-layout-allow-overlap>as </tspan><tspan id="opening-a7w4" class="word" data-layout-allow-overlap>needed.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a8" data-start="14.75" data-duration="3.75" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a8w1" class="word" data-layout-allow-overlap>Now </tspan><tspan id="opening-a8w2" class="word" data-layout-allow-overlap>even </tspan><tspan id="opening-a8w3" class="word" data-layout-allow-overlap>my </tspan><tspan id="opening-a8w4" class="word" data-layout-allow-overlap>cat </tspan><tspan id="opening-a8w5" class="word" data-layout-allow-overlap>has </tspan><tspan id="opening-a8w6" class="word" data-layout-allow-overlap>its </tspan><tspan id="opening-a8w7" class="word" data-layout-allow-overlap>own </tspan><tspan id="opening-a8w8" class="word" data-layout-allow-overlap>web </tspan><tspan id="opening-a8w9" class="word" data-layout-allow-overlap>page.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a9" data-start="22.3" data-duration="3.8" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a9w1" class="word" data-layout-allow-overlap>Information </tspan><tspan id="opening-a9w2" class="word" data-layout-allow-overlap>becomes </tspan><tspan id="opening-a9w3" class="word" data-layout-allow-overlap>a </tspan><tspan id="opening-a9w4" class="word" data-layout-allow-overlap>distraction,</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a10" data-start="26.15" data-duration="2.35" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a10w1" class="word" data-layout-allow-overlap>a </tspan><tspan id="opening-a10w2" class="word" data-layout-allow-overlap>diversion, </tspan><tspan id="opening-a10w3" class="word" data-layout-allow-overlap>a </tspan><tspan id="opening-a10w4" class="word" data-layout-allow-overlap>form </tspan><tspan id="opening-a10w5" class="word" data-layout-allow-overlap>of </tspan><tspan id="opening-a10w6" class="word" data-layout-allow-overlap>entertainment.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a11" data-start="33.5" data-duration="1.28" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a11w1" class="word" data-layout-allow-overlap>Pull </tspan><tspan id="opening-a11w2" class="word" data-layout-allow-overlap>to </tspan><tspan id="opening-a11w3" class="word" data-layout-allow-overlap>refresh </tspan><tspan id="opening-a11w4" class="word" data-layout-allow-overlap>your </tspan><tspan id="opening-a11w5" class="word" data-layout-allow-overlap>newsfeed,</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a12" data-start="34.8" data-duration="1.6" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a12w1" class="word" data-layout-allow-overlap>that </tspan><tspan id="opening-a12w2" class="word" data-layout-allow-overlap>operates </tspan><tspan id="opening-a12w3" class="word" data-layout-allow-overlap>like </tspan><tspan id="opening-a12w4" class="word" data-layout-allow-overlap>a </tspan><tspan id="opening-a12w5" class="word" data-layout-allow-overlap>slot </tspan><tspan id="opening-a12w6" class="word" data-layout-allow-overlap>machine.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a13" data-start="36.5" data-duration="2.3" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a13w1" class="word" data-layout-allow-overlap>We </tspan><tspan id="opening-a13w2" class="word" data-layout-allow-overlap>naturally </tspan><tspan id="opening-a13w3" class="word" data-layout-allow-overlap>remove </tspan><tspan id="opening-a13w4" class="word" data-layout-allow-overlap>the </tspan><tspan id="opening-a13w5" class="word" data-layout-allow-overlap>stopping </tspan><tspan id="opening-a13w6" class="word" data-layout-allow-overlap>cues,</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a14" data-start="38.85" data-duration="1.65" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a14w1" class="word" data-layout-allow-overlap>and </tspan><tspan id="opening-a14w2" class="word" data-layout-allow-overlap>this </tspan><tspan id="opening-a14w3" class="word" data-layout-allow-overlap>is </tspan><tspan id="opening-a14w4" class="word" data-layout-allow-overlap>what </tspan><tspan id="opening-a14w5" class="word" data-layout-allow-overlap>keeps </tspan><tspan id="opening-a14w6" class="word" data-layout-allow-overlap>people </tspan><tspan id="opening-a14w7" class="word" data-layout-allow-overlap>scrolling.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a15" data-start="45.8" data-duration="3.3" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a15w1" class="word" data-layout-allow-overlap>We </tspan><tspan id="opening-a15w2" class="word" data-layout-allow-overlap>choose </tspan><tspan id="opening-a15w3" class="word" data-layout-allow-overlap>to </tspan><tspan id="opening-a15w4" class="word" data-layout-allow-overlap>go </tspan><tspan id="opening-a15w5" class="word" data-layout-allow-overlap>to </tspan><tspan id="opening-a15w6" class="word" data-layout-allow-overlap>the </tspan><tspan id="opening-a15w7" class="word" data-layout-allow-overlap>moon.</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a16" data-start="49.15" data-duration="2.3" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a16w1" class="word" data-layout-allow-overlap>Not </tspan><tspan id="opening-a16w2" class="word" data-layout-allow-overlap>because </tspan><tspan id="opening-a16w3" class="word" data-layout-allow-overlap>they </tspan><tspan id="opening-a16w4" class="word" data-layout-allow-overlap>are </tspan><tspan id="opening-a16w5" class="word" data-layout-allow-overlap>easy,</tspan></textPath></text></svg>
+      <svg class="clip arcline said" id="opening-a17" data-start="51.5" data-duration="1.95" data-track-index="3" viewBox="0 0 1920 1080" data-layout-allow-overlap><text xml:space="preserve"><textPath href="#opening-arc" startOffset="50%" text-anchor="middle"><tspan id="opening-a17w1" class="word" data-layout-allow-overlap>but </tspan><tspan id="opening-a17w2" class="word" data-layout-allow-overlap>because </tspan><tspan id="opening-a17w3" class="word" data-layout-allow-overlap>they </tspan><tspan id="opening-a17w4" class="word" data-layout-allow-overlap>are </tspan><tspan id="opening-a17w5" class="word" data-layout-allow-overlap>hard.</tspan></textPath></text></svg>
+      <audio id="opening-v1" class="clip" data-start="5.6" data-duration="5.3" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.72" src="assets/audio/opening/sage_display.m4a"></audio>
+      <div class="clip who" id="opening-who1" data-start="5.6" data-duration="5.3" data-track-index="6">From the film On Guard!, 1956</div>
+      <audio id="opening-v2" class="clip" data-start="14.7" data-duration="3.9" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.85" src="assets/audio/opening/clinton_cat.m4a"></audio>
+      <div class="clip who" id="opening-who2" data-start="14.7" data-duration="3.9" data-track-index="6">Bill Clinton, 1996</div>
+      <audio id="opening-v3" class="clip" data-start="22.1" data-duration="6.5" data-hf-media-start-basis="local" data-track-index="5" data-volume="1.15" src="assets/audio/opening/obama_distraction.m4a"></audio>
+      <div class="clip who" id="opening-who3" data-start="22.1" data-duration="6.5" data-track-index="6">Barack Obama, 2010</div>
+      <audio id="opening-v4" class="clip" data-start="33.4" data-duration="2.8" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/harris_slot.m4a"></audio>
+      <div class="clip who" id="opening-who4" data-start="33.4" data-duration="2.8" data-track-index="6">Tristan Harris, to the U.S. Senate, 2019</div>
+      <audio id="opening-v5" class="clip" data-start="36.5" data-duration="4.0" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/harris_scrolling.m4a"></audio>
+      <div class="clip who" id="opening-who5" data-start="36.5" data-duration="4.0" data-track-index="6">Tristan Harris, to the U.S. Senate, 2019</div>
+      <audio id="opening-v6" class="clip" data-start="45.8" data-duration="3.3" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/kennedy_moon.m4a"></audio>
+      <div class="clip who" id="opening-who6" data-start="45.8" data-duration="3.3" data-track-index="6">John F. Kennedy, 1962</div>
+      <audio id="opening-v7" class="clip" data-start="49.15" data-duration="4.4" data-hf-media-start-basis="local" data-track-index="5" data-volume="1" src="assets/audio/opening/kennedy_hard.m4a"></audio>
+      <div class="clip who" id="opening-who7" data-start="49.15" data-duration="4.4" data-track-index="6">John F. Kennedy, 1962</div>
+      <div class="tag left" id="opening-t1" style="top: 330px; right: 1420px; text-align: right;">ranked for time on site</div>
+      <div class="tag right" id="opening-t2" style="top: 520px; left: 1420px;">ads in between</div>
+      <audio id="opening-s1" class="clip" data-start="0.0" data-duration="5.4" data-track-index="7" data-volume="0.8" src="assets/audio/opening/birds.m4a"></audio>
+      <audio id="opening-s2" class="clip" data-start="5.2" data-duration="1.4" data-hf-media-start-basis="local" data-track-index="8" data-volume="1" src="assets/audio/opening/era_1958.m4a"></audio>
+      <audio id="opening-s3" class="clip" data-start="10.8" data-duration="1.3" data-hf-media-start-basis="local" data-track-index="7" data-volume="1" src="assets/audio/opening/era_1964.m4a"></audio>
+      <audio id="opening-s4" class="clip" data-start="12.4" data-duration="1.3" data-hf-media-start-basis="local" data-track-index="8" data-volume="1" src="assets/audio/opening/era_1984.m4a"></audio>
+      <audio id="opening-s5" class="clip" data-start="14.0" data-duration="1.1" data-hf-media-start-basis="local" data-track-index="7" data-volume="1" src="assets/audio/opening/era_1991.m4a"></audio>
+      <audio id="opening-s6" class="clip" data-start="18.6" data-duration="2.2" data-hf-media-start-basis="local" data-track-index="8" data-volume="1" src="assets/audio/opening/era_1998.m4a"></audio>
+      <audio id="opening-s7" class="clip" data-start="21.5" data-duration="0.5" data-hf-media-start-basis="local" data-track-index="7" data-volume="0.6" src="assets/audio/opening/era_alert.m4a"></audio>
+      <audio id="opening-s8" class="clip" data-start="26.9" data-duration="16" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.3" src="assets/audio/opening/swarm.m4a"></audio>
+      <audio id="opening-hiss" class="clip" data-start="4.65" data-duration="38.25" data-hf-media-start-basis="local" data-track-index="9" data-volume="1" src="assets/audio/opening/hiss.m4a"></audio>
+      <svg id="opening-mark" viewBox="-2 -2 44 44" style="left: 621px; top: 380px; width: 140px; height: 140px;"><ellipse id="opening-ring" cx="20" cy="20" rx="20" ry="7" transform="rotate(-33 20 20)" fill="none" stroke="#b5401b" stroke-width="1.8" pathLength="100" /></svg>
+      <div class="say" id="opening-name" style="left: 789px; top: 370px; font-size: 160px; clip-path: inset(0 100% 0 0);">openMoi</div>
+      <div class="say" id="opening-what">Your app that reads the web for you,<br />by rules you write.</div>
+      <div id="opening-vignette" data-layout-ignore></div>
+      <div id="opening-grain" data-layout-ignore><div class="grain-texture"></div></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      gsap.set("#opening-world", { clipPath: "circle(1300px at 960px 450px)" });
+      tl.to("#opening-world", { clipPath: "circle(340px at 960px 450px)", duration: 0.55, ease: "power3.inOut" }, 4.65);
+      tl.fromTo("#opening-1958-img", { scale: 1.04, rotation: 1.6 }, { scale: 1.12, rotation: -1.6, duration: 5.6, ease: "none" }, 5.2);
+      tl.fromTo("#opening-1964-img", { scale: 1.04, rotation: -1.6 }, { scale: 1.12, rotation: 1.6, duration: 1.6, ease: "none" }, 10.8);
+      tl.fromTo("#opening-1984-img", { scale: 1.04, rotation: 1.6 }, { scale: 1.12, rotation: -1.6, duration: 1.6, ease: "none" }, 12.4);
+      tl.fromTo("#opening-1991-img", { scale: 1.04, rotation: -1.6 }, { scale: 1.12, rotation: 1.6, duration: 4.6, ease: "none" }, 14.0);
+      tl.fromTo("#opening-1998-img", { scale: 1.04, rotation: 1.6 }, { scale: 1.12, rotation: -1.6, duration: 2.9, ease: "none" }, 18.6);
+      tl.fromTo("#opening-2009-img", { scale: 1.04, rotation: -1.6 }, { scale: 1.12, rotation: 1.6, duration: 5.4, ease: "none" }, 21.5);
+      tl.to("#opening-a1w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 0.34);
+      tl.to("#opening-a1w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 0.47);
+      tl.to("#opening-a1w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 0.60);
+      tl.to("#opening-a1w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 0.73);
+      tl.to("#opening-a2w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 2.94);
+      tl.to("#opening-a2w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 3.07);
+      tl.to("#opening-a2w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 3.20);
+      tl.to("#opening-a2w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 3.33);
+      tl.to("#opening-a3w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 19.44);
+      tl.to("#opening-a3w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 19.57);
+      tl.to("#opening-a3w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 19.70);
+      tl.to("#opening-a3w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 19.83);
+      tl.to("#opening-a4w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.34);
+      tl.to("#opening-a4w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.47);
+      tl.to("#opening-a4w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.60);
+      tl.to("#opening-a4w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.73);
+      tl.to("#opening-a4w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.86);
+      tl.to("#opening-a4w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 29.99);
+      tl.to("#opening-a4w7", { opacity: 1, duration: 0.22, ease: "power1.out" }, 30.12);
+      tl.to("#opening-a4w8", { opacity: 1, duration: 0.22, ease: "power1.out" }, 30.25);
+      tl.to("#opening-a5w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.04);
+      tl.to("#opening-a5w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.17);
+      tl.to("#opening-a5w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.30);
+      tl.to("#opening-a5w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.43);
+      tl.to("#opening-a5w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.56);
+      tl.to("#opening-a5w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 43.69);
+      tl.to("#opening-a6w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 5.74);
+      tl.to("#opening-a6w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 5.84);
+      tl.to("#opening-a6w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 5.94);
+      tl.to("#opening-a6w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 6.04);
+      tl.to("#opening-a6w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 6.14);
+      tl.to("#opening-a7w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 8.24);
+      tl.to("#opening-a7w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 8.34);
+      tl.to("#opening-a7w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 8.44);
+      tl.to("#opening-a7w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 8.54);
+      tl.to("#opening-a8w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 14.79);
+      tl.to("#opening-a8w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 14.89);
+      tl.to("#opening-a8w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 14.99);
+      tl.to("#opening-a8w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.09);
+      tl.to("#opening-a8w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.19);
+      tl.to("#opening-a8w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.29);
+      tl.to("#opening-a8w7", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.39);
+      tl.to("#opening-a8w8", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.49);
+      tl.to("#opening-a8w9", { opacity: 1, duration: 0.22, ease: "power1.out" }, 15.59);
+      tl.to("#opening-a9w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 22.34);
+      tl.to("#opening-a9w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 22.44);
+      tl.to("#opening-a9w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 22.54);
+      tl.to("#opening-a9w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 22.64);
+      tl.to("#opening-a10w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.19);
+      tl.to("#opening-a10w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.29);
+      tl.to("#opening-a10w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.39);
+      tl.to("#opening-a10w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.49);
+      tl.to("#opening-a10w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.59);
+      tl.to("#opening-a10w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 26.69);
+      tl.to("#opening-a11w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 33.54);
+      tl.to("#opening-a11w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 33.64);
+      tl.to("#opening-a11w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 33.74);
+      tl.to("#opening-a11w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 33.84);
+      tl.to("#opening-a11w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 33.94);
+      tl.to("#opening-a12w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 34.84);
+      tl.to("#opening-a12w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 34.94);
+      tl.to("#opening-a12w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 35.04);
+      tl.to("#opening-a12w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 35.14);
+      tl.to("#opening-a12w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 35.24);
+      tl.to("#opening-a12w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 35.34);
+      tl.to("#opening-a13w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 36.54);
+      tl.to("#opening-a13w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 36.64);
+      tl.to("#opening-a13w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 36.74);
+      tl.to("#opening-a13w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 36.84);
+      tl.to("#opening-a13w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 36.94);
+      tl.to("#opening-a13w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 37.04);
+      tl.to("#opening-a14w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 38.89);
+      tl.to("#opening-a14w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 38.99);
+      tl.to("#opening-a14w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 39.09);
+      tl.to("#opening-a14w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 39.19);
+      tl.to("#opening-a14w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 39.29);
+      tl.to("#opening-a14w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 39.39);
+      tl.to("#opening-a14w7", { opacity: 1, duration: 0.22, ease: "power1.out" }, 39.49);
+      tl.to("#opening-a15w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 45.84);
+      tl.to("#opening-a15w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 45.94);
+      tl.to("#opening-a15w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 46.04);
+      tl.to("#opening-a15w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 46.14);
+      tl.to("#opening-a15w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 46.24);
+      tl.to("#opening-a15w6", { opacity: 1, duration: 0.22, ease: "power1.out" }, 46.34);
+      tl.to("#opening-a15w7", { opacity: 1, duration: 0.22, ease: "power1.out" }, 46.44);
+      tl.to("#opening-a16w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 49.19);
+      tl.to("#opening-a16w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 49.29);
+      tl.to("#opening-a16w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 49.39);
+      tl.to("#opening-a16w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 49.49);
+      tl.to("#opening-a16w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 49.59);
+      tl.to("#opening-a17w1", { opacity: 1, duration: 0.22, ease: "power1.out" }, 51.54);
+      tl.to("#opening-a17w2", { opacity: 1, duration: 0.22, ease: "power1.out" }, 51.64);
+      tl.to("#opening-a17w3", { opacity: 1, duration: 0.22, ease: "power1.out" }, 51.74);
+      tl.to("#opening-a17w4", { opacity: 1, duration: 0.22, ease: "power1.out" }, 51.84);
+      tl.to("#opening-a17w5", { opacity: 1, duration: 0.22, ease: "power1.out" }, 51.94);
+      tl.to("#opening-t1", { opacity: 1, duration: 0.4, ease: "power2.out" }, 30.50);
+      tl.to("#opening-t2", { opacity: 1, duration: 0.4, ease: "power2.out" }, 31.70);
+      tl.set("#opening-in1", { opacity: 1 }, 30.10);
+      tl.to("#opening-column", { y: 208, duration: 0.5, ease: "back.out(1.3)" }, 30.10);
+      tl.to("#opening-column", { y: 416, duration: 0.5, ease: "back.out(1.3)" }, 31.30);
+      tl.to("#opening-column", { y: 624, duration: 0.5, ease: "back.out(1.3)" }, 32.50);
+      tl.to("#opening-column", { y: 2288, duration: 1.4, ease: "power3.inOut" }, 34.90);
+      tl.to("#opening-column", { y: 4576, duration: 6.4, ease: "power2.in" }, 36.50);
+      tl.to("#opening .tag, #opening-shade", { opacity: 0, duration: 0.6, ease: "power1.in" }, 45.5);
+      tl.to("#opening-paper", { opacity: 1, duration: 1.0, ease: "power2.inOut" }, 45.7);
+      tl.to("#opening-disc", { scale: 1.05, duration: 7.1, ease: "none" }, 45.7);
+      tl.to("#opening-paper", { backgroundColor: "#b5401b", duration: 0.9, ease: "power2.inOut" }, 52.8);
+      tl.to("#opening-grain, #opening-vignette", { opacity: 0, duration: 1.2, ease: "power1.in" }, 52.8);
+      tl.to("#opening-stage", { backgroundColor: "#fcf8ef", duration: 1.5, ease: "power2.inOut" }, 53);
+      tl.to("#opening-disc", { x: -269, scale: 0.1123, duration: 1.6, ease: "power3.inOut" }, 53.1);
+      tl.to("#opening-ring", { strokeDashoffset: 0, autoRound: false, duration: 0.7, ease: "power2.inOut" }, 54.4);
+      tl.to("#opening-name", { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "power3.inOut" }, 54.3);
+      tl.fromTo("#opening-what", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 55.4);
+      window.__timelines["opening"] = tl;
+    })();
+  </script>
+</template>

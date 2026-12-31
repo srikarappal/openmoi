@@ -1,0 +1,141 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .topline { position: absolute; left: 100px; top: 56px; font-size: 56px; }
+    .rows .card { width: 400px; height: 250px; padding: 16px 18px; }
+    .rows .card .words { font-size: 24px; line-height: 1.3; }
+    .rows .card .pic { display: block; width: 100%; height: 86px; margin-top: 10px; object-fit: cover; border-radius: 8px; }
+
+    .eye { position: absolute; left: 100px; top: 330px; width: 380px; height: 380px; border-radius: 50%; overflow: hidden; background: #e9e6df; box-shadow: 0 0 0 3px var(--rust), 0 18px 50px rgba(35, 39, 32, .16); }
+    .eye-in { position: absolute; left: 50%; top: 0; width: 460px; margin-left: -230px; transform: scale(.58); transform-origin: 50% 0; }
+    .eye-col { position: absolute; left: 0; top: -5200px; width: 460px; }
+    .rl { box-sizing: border-box; height: 150px; margin-bottom: 16px; border-radius: 16px; background: #fff; padding: 18px 20px; color: #232720; }
+    .rl-label { font: 600 22px/1.2 "Inter", sans-serif; color: #8b877c; }
+    .rl-bait { margin-top: 8px; font: 600 27px/1.25 "Inter", sans-serif; }
+    .eye-note { position: absolute; left: 60px; top: 736px; width: 460px; height: 40px; text-align: center; }
+    .reading { position: absolute; left: 0; right: 0; top: 0; font: 400 28px/40px "Inter", sans-serif; color: var(--muted); opacity: 0; }
+    .reading b { color: var(--ink); font-weight: 600; }
+
+    #day-film { position: absolute; inset: 0; background: #050505; opacity: 0; z-index: 30; overflow: hidden; }
+    #day-band { position: absolute; left: 0; top: 138px; width: 1920px; height: 804px; overflow: hidden; }
+    .shot { position: absolute; inset: 0; }
+    .shot video { position: absolute; left: 0; top: 0; width: 1920px; height: 804px; object-fit: cover; }
+    .over { position: absolute; left: 0; top: 138px; width: 1920px; height: 804px; background: linear-gradient(to top, rgba(5, 5, 5, .62), rgba(5, 5, 5, 0) 46%); }
+    .over .line { position: absolute; left: 120px; bottom: 132px; font: 400 92px/1.05 "Fraunces", serif; letter-spacing: -0.02em; color: #fcf8ef; }
+    .over.last { background: rgba(5, 5, 5, .38); }
+    .over.last .line { left: 0; right: 0; bottom: 350px; text-align: center; font-size: 112px; }
+    .lower { position: absolute; left: 124px; bottom: 60px; display: flex; align-items: center; gap: 14px; font: 600 30px "Inter", sans-serif; color: #fcf8ef; }
+    .lower .face { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 600 22px "Inter", sans-serif; color: #fffdf7; }
+    .lower .mark { width: 34px; height: 34px; padding: 5px; border-radius: 9px; background: #fcf8ef; object-fit: contain; box-sizing: border-box; }
+    #day-from { position: absolute; right: 70px; bottom: 44px; display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 26px; background: #fcf8ef; font: 400 24px "Inter", sans-serif; color: #232720; }
+    #day-from .mark { width: 28px; height: 28px; object-fit: contain; }
+    #day-title { position: absolute; left: 70px; bottom: 54px; font: 400 24px "Inter", sans-serif; color: #a39c8a; }
+    #day-played { position: absolute; left: 0; bottom: 0; width: 1920px; height: 5px; background: #b5401b; transform-origin: left center; }
+  </style>
+  <div id="root" data-composition-id="day" data-width="1920" data-height="1080">
+    <div class="paper" id="day-stage">
+    <div class="content" id="day-content">
+      <div class="say topline" id="day-line">Everyone you follow. One place. As it happens.</div>
+      <div class="eye" id="day-eye"><div class="eye-in"><div class="eye-col" id="day-reel"><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">You won't believe what she said next</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Last chance: 70% off ends tonight</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">Everyone is furious about this</div></div><div class="rl"><div class="rl-label">Promoted</div><div class="rl-bait">One weird trick the experts hate</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">148 people you may know</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Only 2 left. Buy now</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">The fight that is tearing the internet apart</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">Because you paused on a video once</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">You won't believe what she said next</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Last chance: 70% off ends tonight</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">Everyone is furious about this</div></div><div class="rl"><div class="rl-label">Promoted</div><div class="rl-bait">One weird trick the experts hate</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">148 people you may know</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Only 2 left. Buy now</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">The fight that is tearing the internet apart</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">Because you paused on a video once</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">You won't believe what she said next</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Last chance: 70% off ends tonight</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">Everyone is furious about this</div></div><div class="rl"><div class="rl-label">Promoted</div><div class="rl-bait">One weird trick the experts hate</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">148 people you may know</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Only 2 left. Buy now</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">The fight that is tearing the internet apart</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">Because you paused on a video once</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">You won't believe what she said next</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Last chance: 70% off ends tonight</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">Everyone is furious about this</div></div><div class="rl"><div class="rl-label">Promoted</div><div class="rl-bait">One weird trick the experts hate</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">148 people you may know</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Only 2 left. Buy now</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">The fight that is tearing the internet apart</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">Because you paused on a video once</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">You won't believe what she said next</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Last chance: 70% off ends tonight</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">Everyone is furious about this</div></div><div class="rl"><div class="rl-label">Promoted</div><div class="rl-bait">One weird trick the experts hate</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">148 people you may know</div></div><div class="rl"><div class="rl-label">Sponsored</div><div class="rl-bait">Only 2 left. Buy now</div></div><div class="rl"><div class="rl-label">Trending</div><div class="rl-bait">The fight that is tearing the internet apart</div></div><div class="rl"><div class="rl-label">Suggested for you</div><div class="rl-bait">Because you paused on a video once</div></div></div></div></div>
+      <div class="rows">
+      <div class="card" id="day-c1" style="left: 560px; top: 150px;">
+        <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/linkedin.svg" alt="" /></div>
+        <div class="words">First week at the tide lab. My microscope is older than I am.</div>
+        <img class="pic" src="assets/img/day/shore.jpg" alt="" />
+      </div>
+      <div class="card" id="day-c2" style="left: 560px; top: 420px;">
+        <div class="who"><div class="face john">J</div><div><div class="name">John Doe</div><div class="handle">@johndoe</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="words">The new chip does in 9 watts what took 40 last year.</div>
+        <img class="pic" src="assets/img/day/chip.jpg" alt="" />
+      </div>
+      <div class="card" id="day-c3" style="left: 560px; top: 690px;">
+        <div class="who"><div class="face lena">L</div><div><div class="name">Lena Fischer</div><div class="handle">@lenaf</div></div><img class="mark" src="assets/logos/facebook.svg" alt="" /></div>
+        <div class="words">Marathon training, week 9. Twenty miles and still smiling.</div>
+        <img class="pic" src="assets/img/day/runner.jpg" alt="" />
+      </div>
+      <div class="card" id="day-c4" style="left: 990px; top: 150px;">
+        <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/x.svg" alt="" /></div>
+        <div class="words">Low tide at 6:40 tomorrow. Bring boots.</div>
+      </div>
+      <div class="card" id="day-c5" style="left: 990px; top: 420px;">
+        <div class="who"><div class="face john">J</div><div><div class="name">John Doe</div><div class="handle">@johndoe</div></div><img class="mark" src="assets/logos/youtube.svg" alt="" /></div>
+        <div class="words">I ran the new chip for a week. The video is up.</div>
+      </div>
+      <div class="card" id="day-c6" style="left: 990px; top: 690px;">
+        <div class="who"><div class="face lena">L</div><div><div class="name">Lena Fischer</div><div class="handle">@lenaf</div></div><svg class="mark" viewBox="0 0 66 66" fill="none" stroke="#232720" stroke-width="4" stroke-linejoin="round"><rect x="7" y="15" width="52" height="38" rx="6" /><path d="m9 19 24 19 24-19" /></svg></div>
+        <div class="words">Race day plan: who is driving on Sunday?</div>
+      </div>
+      <div class="card" id="day-c7" style="left: 1420px; top: 150px;">
+        <div class="who"><div class="face maya">M</div><div><div class="name">Maya Okafor</div><div class="handle">@mayaokafor</div></div><img class="mark" src="assets/logos/instagram.svg" alt="" /></div>
+        <div class="words">Anemones, wide awake at dawn.</div>
+        <img class="pic" src="assets/img/day/anemone.jpg" alt="" />
+      </div>
+      <div class="card" id="day-c8" style="left: 1420px; top: 420px;">
+        <div class="who"><div class="face john">J</div><div><div class="name">John Doe</div><div class="handle">@johndoe</div></div><img class="mark" src="assets/logos/reddit.svg" alt="" /></div>
+        <div class="words">Benchmarks thread: post your numbers here.</div>
+      </div>
+      </div>
+      <div class="cmd bar" id="day-bar"><div class="slot"><span class="ask" id="day-ask1" style="clip-path: inset(0 100% 0 0);">/as a film of my day</span><span class="caret" id="day-caret"></span></div></div>
+      <audio id="day-key1" class="clip" data-start="0.35" data-duration="0.8" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="day-enter" class="clip" data-start="1.2" data-duration="0.36" data-hf-media-start-basis="local" data-track-index="8" data-volume="0.45" src="assets/audio/sfx/click.mp3"></audio>
+      <div id="day-film">
+        <div id="day-band">
+        <div class="shot" id="day-shot1"><video id="day-v1" class="clip" data-start="1.75" data-duration="2.95" data-media-start="0.35" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day/shore.mp4" muted playsinline></video></div>
+        <div class="clip over" id="day-w1" data-start="1.75" data-duration="2.95" data-track-index="3"><div class="line" id="day-l1">Low tide, 6:40.</div><div class="lower"><div class="face maya">M</div><span>Maya Okafor</span><img class="mark" src="assets/logos/x.svg" alt="" /></div></div>
+        <div class="shot" id="day-shot2"><video id="day-v2" class="clip" data-start="4.7" data-duration="4" data-media-start="3" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day/anemone.mp4" muted playsinline></video></div>
+        <div class="clip over" id="day-w2" data-start="4.7" data-duration="4" data-track-index="3"><div class="line" id="day-l2">Maya's first week at the tide lab.</div><div class="lower"><div class="face maya">M</div><span>Maya Okafor</span><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /></div></div>
+        <div class="shot" id="day-shot3"><video id="day-v3" class="clip" data-start="8.7" data-duration="3.9" data-media-start="6" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day/runner.mp4" muted playsinline></video></div>
+        <div class="clip over" id="day-w3" data-start="8.7" data-duration="3.9" data-track-index="3"><div class="line" id="day-l3">Twenty miles before sunrise.</div><div class="lower"><div class="face lena">L</div><span>Lena Fischer</span><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg><svg class="mark" viewBox="0 0 66 66" fill="none" stroke="#232720" stroke-width="4" stroke-linejoin="round"><rect x="7" y="15" width="52" height="38" rx="6" /><path d="m9 19 24 19 24-19" /></svg></div></div>
+        <div class="shot" id="day-shot4"><video id="day-v4" class="clip" data-start="12.6" data-duration="2.8" data-media-start="1.5" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day/chip.mp4" muted playsinline></video></div>
+        <div class="clip over" id="day-w4" data-start="12.6" data-duration="2.8" data-track-index="3"><div class="line" id="day-l4">Nine watts.</div><div class="lower"><div class="face john">J</div><span>John Doe</span><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /></div></div>
+        <div class="shot" id="day-shot5"><video id="day-v5" class="clip" data-start="15.4" data-duration="2" data-media-start="5" data-hf-media-start-basis="local" data-track-index="2" src="assets/video/day/shore.mp4" muted playsinline></video></div>
+        <div class="clip over last" id="day-w5" data-start="15.4" data-duration="2" data-track-index="3"><div class="line" id="day-l5">That was your day.</div></div>
+        </div>
+        <div id="day-title">My day, a film by openMoi</div>
+        <div id="day-from"><span>Made from 5 sources</span><img class="mark" src="assets/logos/x.svg" alt="" /><img class="mark" src="assets/logos/linkedin.svg" alt="" /><img class="mark" src="assets/logos/instagram.svg" alt="" /><img class="mark" src="assets/logos/youtube.svg" alt="" /><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#232720" stroke-width="2.4" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.7" fill="#232720" stroke="none" /></svg></div>
+        <div id="day-played"></div>
+      </div>
+      <audio id="day-voice" class="clip" data-start="2.4" data-duration="14.6" data-media-start="0.45" data-hf-media-start-basis="local" data-track-index="5" data-volume="0.8" src="assets/audio/day_voice.m4a"></audio>
+      <audio id="day-surf" class="clip" data-start="2.4" data-duration="15" data-hf-media-start-basis="local" data-track-index="7" data-volume="0.35" data-fade-out="0.8" src="assets/audio/surf.m4a"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#day-reel", { y: 0 }, { y: 1400, duration: 2.4, ease: "none" }, 0);
+      tl.set("#day-ask1", { opacity: 1 }, 0.35);
+      tl.to("#day-ask1", { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "steps(20)" }, 0.35);
+      tl.fromTo("#day-caret", { x: 0 }, { x: 432.0, duration: 0.7, ease: "steps(20)", immediateRender: true }, 0.35);
+      tl.fromTo("#day-bar", { borderColor: "#ded9c9" }, { borderColor: "#b5401b", duration: 0.15 }, 1.2);
+      tl.to("#day-c1", { x: 200, y: 265, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.45);
+      tl.to("#day-c2", { x: 200, y: -5, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.47);
+      tl.to("#day-c3", { x: 200, y: -275, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.49);
+      tl.to("#day-c4", { x: -230, y: 265, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.51);
+      tl.to("#day-c5", { x: -230, y: -5, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.53);
+      tl.to("#day-c6", { x: -230, y: -275, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.55);
+      tl.to("#day-c7", { x: -660, y: 265, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.57);
+      tl.to("#day-c8", { x: -660, y: -5, scale: 0.2, opacity: 0, duration: 0.5, ease: "power3.in" }, 1.59);
+      tl.to("#day-eye, #day-line, #day-bar", { opacity: 0, duration: 0.35, ease: "power1.in" }, 1.5);
+      tl.fromTo("#day-film", { opacity: 0, scale: 0.34 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.inOut" }, 1.75);
+      tl.fromTo("#day-played", { scaleX: 0 }, { scaleX: 1, duration: 15, ease: "none" }, 2.4);
+      tl.fromTo("#day-shot1", { scale: 1.0 }, { scale: 1.08, duration: 2.95, ease: "none" }, 1.75);
+      tl.fromTo("#day-l1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.9);
+      tl.fromTo("#day-shot2", { scale: 1.0 }, { scale: 1.08, duration: 4, ease: "none" }, 4.7);
+      tl.fromTo("#day-l2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 4.85);
+      tl.fromTo("#day-shot3", { scale: 1.0 }, { scale: 1.08, duration: 3.9, ease: "none" }, 8.7);
+      tl.fromTo("#day-l3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 8.85);
+      tl.fromTo("#day-shot4", { scale: 1.0 }, { scale: 1.08, duration: 2.8, ease: "none" }, 12.6);
+      tl.fromTo("#day-l4", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 12.75);
+      tl.fromTo("#day-shot5", { scale: 1.0 }, { scale: 1.08, duration: 2, ease: "none" }, 15.4);
+      tl.fromTo("#day-l5", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 15.55);
+      window.__timelines["day"] = tl;
+    })();
+  </script>
+</template>

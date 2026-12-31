@@ -1,0 +1,64 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .askbox { position: absolute; inset: 0; }
+    .whose { position: absolute; left: 150px; top: 380px; font: 400 30px "Inter", sans-serif; color: var(--rust); }
+    .wish { position: absolute; left: 146px; top: 436px; width: 900px; font-size: 80px; }
+    .glimpse { position: absolute; left: 1150px; top: 380px; width: 620px; padding: 30px 36px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 16px 44px rgba(35, 39, 32, .1); box-sizing: border-box; font: 400 30px "Inter", sans-serif; }
+    .grow { display: flex; justify-content: space-between; gap: 20px; padding: 16px 0; border-top: 1px solid var(--line); }
+    .grow:first-child { border-top: 0; }
+    .grow b { color: var(--rust); font-weight: 600; white-space: nowrap; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .tiles div { height: 130px; border-radius: 14px; display: grid; place-items: end start; padding: 12px; box-sizing: border-box; font: 600 24px "Inter", sans-serif; }
+    .left { margin-top: 18px; color: var(--muted); }
+    .podwave { display: flex; align-items: center; gap: 5px; height: 130px; }
+    .podwave i { flex: 1; border-radius: 4px; background: var(--rust); }
+    .pt { font: 400 46px/1.15 "Fraunces", serif; letter-spacing: -0.02em; }
+    #asks-you { position: absolute; left: 0; right: 0; top: 440px; text-align: center; font-size: 132px; }
+  </style>
+  <div id="root" data-composition-id="asks" data-width="1920" data-height="1080">
+    <div class="paper" id="asks-stage">
+    <div class="content" id="asks-content">
+      <div class="clip askbox" id="asks-1" data-start="0" data-duration="2.7" data-track-index="1">
+        <div class="whose" id="asks-w1">a renter</div><div class="say wish" id="asks-s1">Flats under $3,000, my commute first.</div><div class="glimpse flats" id="asks-g1"><div class="grow"><span>2 bed, Maple Street</span><b>18 min</b></div><div class="grow"><span>1 bed, Harbor Road</span><b>34 min</b></div><div class="grow"><span>Studio, Pine Avenue</span><b>52 min</b></div></div>
+      </div>
+      <div class="clip askbox" id="asks-2" data-start="2.7" data-duration="3" data-track-index="1">
+        <div class="whose" id="asks-w2">a parent</div><div class="say wish" id="asks-s2">Only science and building videos. Thirty minutes.</div><div class="glimpse kids" id="asks-g2"><div class="tiles"><div style="background: #b9cbb5;">volcanoes</div><div style="background: #c9d6df;">bridges</div><div style="background: #e6d49a;">gears</div></div><div class="left">30 minutes, then it ends</div></div>
+      </div>
+      <div class="clip askbox" id="asks-3" data-start="5.7" data-duration="3.9" data-track-index="1">
+        <div class="whose" id="asks-w3">a researcher</div><div class="say wish" id="asks-s3">This week's battery papers, as a podcast for Friday's drive.</div><div class="glimpse pod" id="asks-g3"><div class="podwave"><i style="height: 24px"></i><i style="height: 61px"></i><i style="height: 98px"></i><i style="height: 39px"></i><i style="height: 76px"></i><i style="height: 113px"></i><i style="height: 54px"></i><i style="height: 91px"></i><i style="height: 32px"></i><i style="height: 69px"></i><i style="height: 106px"></i><i style="height: 47px"></i><i style="height: 84px"></i><i style="height: 25px"></i><i style="height: 62px"></i><i style="height: 99px"></i><i style="height: 40px"></i><i style="height: 77px"></i><i style="height: 114px"></i><i style="height: 55px"></i><i style="height: 92px"></i><i style="height: 33px"></i><i style="height: 70px"></i><i style="height: 107px"></i><i style="height: 48px"></i><i style="height: 85px"></i><i style="height: 26px"></i><i style="height: 63px"></i><i style="height: 100px"></i><i style="height: 41px"></i><i style="height: 78px"></i><i style="height: 115px"></i><i style="height: 56px"></i><i style="height: 93px"></i></div><div class="left">38 minutes, ready Friday at 8</div></div>
+      </div>
+      <div class="clip askbox" id="asks-4" data-start="9.6" data-duration="3.3" data-track-index="1">
+        <div class="whose" id="asks-w4">a daughter</div><div class="say wish" id="asks-s4">My mother's posts, read to me in Portuguese.</div><div class="glimpse lang" id="asks-g4"><div class="pt">A maré baixa é às 6:40. Leva botas.</div><div class="left">read aloud</div></div>
+      </div>
+      <div class="clip askbox" id="asks-5" data-start="12.9" data-duration="3.9" data-track-index="1">
+        <div class="whose" id="asks-w5">anyone with bills</div><div class="say wish" id="asks-s5">Every bill and deadline, from every portal, on one page.</div><div class="glimpse bills" id="asks-g5"><div class="grow"><span>School fee</span><b>Friday</b></div><div class="grow"><span>Power bill, $84</span><b>the 3rd</b></div><div class="grow"><span>Car insurance renews</span><b>in 12 days</b></div></div>
+      </div>
+      <div class="clip askbox" id="asks-last" data-start="16.8" data-duration="2.6" data-track-index="1"><div class="say" id="asks-you">What will you ask for?</div></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#asks-s1", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+      tl.fromTo("#asks-g1", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.7);
+      tl.fromTo("#asks-s2", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 2.75);
+      tl.fromTo("#asks-g2", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 3.4);
+      tl.fromTo("#asks-s3", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 5.75);
+      tl.fromTo("#asks-g3", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 6.4);
+      tl.fromTo("#asks-s4", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 9.65);
+      tl.fromTo("#asks-g4", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 10.3);
+      tl.fromTo("#asks-s5", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 12.95);
+      tl.fromTo("#asks-g5", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 13.6);
+      tl.fromTo("#asks-you", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 16.9);
+      window.__timelines["asks"] = tl;
+    })();
+  </script>
+</template>

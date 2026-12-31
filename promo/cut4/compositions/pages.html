@@ -1,0 +1,95 @@
+<template>
+  <link rel="stylesheet" href="assets/css/kit.css" />
+  <style>
+    @font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Fraunces_normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url("assets/fonts/Fraunces_italic.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; src: url("assets/fonts/Inter_normal.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; src: url("assets/fonts/JetBrainsMono_normal.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+
+    .topline { position: absolute; left: 100px; top: 56px; font-size: 56px; }
+    .pagebox { position: absolute; inset: 0; }
+    .page { position: absolute; left: 360px; top: 200px; width: 1200px; min-height: 520px; padding: 44px 56px 50px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(35, 39, 32, .1); box-sizing: border-box; }
+    .site { font: 400 26px "JetBrains Mono", monospace; color: var(--muted); margin-bottom: 26px; }
+    .headline { position: relative; display: inline-block; font: 500 66px/1.1 "Fraunces", serif; letter-spacing: -0.02em; }
+    .headline .pen { position: absolute; left: 0; right: 0; top: 52%; height: 6px; border-radius: 3px; background: var(--rust); transform-origin: left center; }
+    .headline.answer { display: block; margin-top: 30px; opacity: 0; }
+    .by { margin-top: 18px; font: 400 28px "Inter", sans-serif; color: var(--rust); opacity: 0; }
+    .item { display: flex; align-items: center; gap: 30px; }
+    .thumb { width: 150px; height: 150px; border-radius: 16px; background: #e2c9b0; }
+    .what { font: 600 44px "Inter", sans-serif; }
+    .pills { display: flex; gap: 14px; margin-top: 16px; }
+    .pill { padding: 8px 18px; border-radius: 22px; background: #c62f1d; color: #fff; font: 700 28px "Inter", sans-serif; overflow: hidden; white-space: nowrap; }
+    .price { margin-left: auto; font: 600 76px "Inter", sans-serif; }
+    .addon { display: flex; align-items: center; gap: 16px; margin-top: 34px; height: 44px; font: 400 32px "Inter", sans-serif; color: var(--muted); overflow: hidden; }
+    .total { margin-top: 34px; font: 400 44px "Inter", sans-serif; opacity: 0; }
+    .total b { font: 600 76px "Inter", sans-serif; margin-right: 14px; }
+    .frow { display: grid; grid-template-columns: 1fr 240px 300px; align-items: center; padding: 26px 0; border-top: 1px solid var(--line); font: 400 42px "Inter", sans-serif; }
+    .frow.fhead { border-top: 0; padding: 0 0 16px; font: 600 28px "Inter", sans-serif; color: var(--muted); }
+    .frow .mine { color: var(--rust); font-weight: 600; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="pages" data-width="1920" data-height="1080">
+    <div class="paper" id="pages-stage">
+    <div class="content" id="pages-content">
+      <div class="say topline">Not just feeds. Any page.</div>
+      <div class="clip pagebox" id="pages-news" data-start="0" data-duration="4.2" data-track-index="1">
+        <div class="page" id="pages-news-in">
+          <div class="site">thedailybite.example</div>
+          <div class="headline" id="pages-bait">The one food doctors say you should never eat<div class="pen" id="pages-pen1"></div></div>
+          <div class="headline answer" id="pages-answer">Doctors advise against processed meat.</div>
+          <div class="by" id="pages-by">rewritten from the article itself</div>
+        </div>
+      </div>
+      <div class="clip pagebox" id="pages-shop" data-start="4.2" data-duration="4.4" data-track-index="1">
+        <div class="page" id="pages-shop-in">
+          <div class="site">checkout</div>
+          <div class="item"><div class="thumb"></div><div><div class="what">Trail shoes, size 9</div><div class="pills"><span class="pill" id="pages-pill1">Only 2 left!</span><span class="pill" id="pages-pill2">Offer ends in 04:59</span></div></div><div class="price" id="pages-price-a">$49</div></div>
+          <div class="addon" id="pages-addon"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#232720" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="4" /><path d="m7 12 4 4 6-8" id="pages-tick" /></svg><span>Protection plan, $9, added for you</span></div>
+          <div class="total" id="pages-total"><b>$61.40</b> with shipping and tax. In stock.</div>
+        </div>
+      </div>
+      <div class="clip pagebox" id="pages-flats" data-start="8.6" data-duration="3.8" data-track-index="1">
+        <div class="page" id="pages-flats-in">
+          <div class="site">flats under $3,000</div>
+          <div class="frow fhead"><span>Place</span><span>Rent</span><span class="mine" id="pages-colhead">To your desk</span></div>
+          <div class="frow"><span>2 bed, Maple Street</span><span>$2,850</span><span class="mine" id="pages-col1">18 min</span></div>
+          <div class="frow"><span>1 bed, Harbor Road</span><span>$2,400</span><span class="mine" id="pages-col2">34 min</span></div>
+          <div class="frow"><span>Studio, Pine Avenue</span><span>$2,100</span><span class="mine" id="pages-col3">52 min</span></div>
+        </div>
+      </div>
+      <div class="cmd bar" id="pages-bar"><div class="slot"><span class="ask" id="pages-ask1" style="clip-path: inset(0 100% 0 0);">Headlines that say what happened.</span><span class="ask" id="pages-ask2" style="clip-path: inset(0 100% 0 0);">Real total first. No fake urgency.</span><span class="ask" id="pages-ask3" style="clip-path: inset(0 100% 0 0);">Add the commute to my desk.</span><span class="caret" id="pages-caret"></span></div></div>
+      <audio id="pages-key1" class="clip" data-start="0.3" data-duration="1.26" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="pages-key2" class="clip" data-start="4.5" data-duration="1.29" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+      <audio id="pages-key3" class="clip" data-start="8.9" data-duration="1.05" data-hf-media-start-basis="local" data-track-index="8" data-volume="1.2" src="assets/audio/sfx/typing.mp3"></audio>
+    </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      gsap.set("#pages-pen1", { scaleX: 0 });
+      tl.set("#pages-ask1", { opacity: 1 }, 0.3);
+      tl.to("#pages-ask1", { clipPath: "inset(0 0% 0 0)", duration: 1.16, ease: "steps(33)" }, 0.3);
+      tl.fromTo("#pages-caret", { x: 0 }, { x: 712.8, duration: 1.16, ease: "steps(33)", immediateRender: true }, 0.3);
+      tl.set("#pages-ask1", { opacity: 0 }, 4.46);
+      tl.set("#pages-ask2", { opacity: 1 }, 4.5);
+      tl.to("#pages-ask2", { clipPath: "inset(0 0% 0 0)", duration: 1.19, ease: "steps(34)" }, 4.5);
+      tl.fromTo("#pages-caret", { x: 0 }, { x: 734.4, duration: 1.19, ease: "steps(34)", immediateRender: false }, 4.5);
+      tl.set("#pages-ask2", { opacity: 0 }, 8.86);
+      tl.set("#pages-ask3", { opacity: 1 }, 8.9);
+      tl.to("#pages-ask3", { clipPath: "inset(0 0% 0 0)", duration: 0.95, ease: "steps(27)" }, 8.9);
+      tl.fromTo("#pages-caret", { x: 0 }, { x: 583.2, duration: 0.95, ease: "steps(27)", immediateRender: false }, 8.9);
+      tl.fromTo("#pages-news-in", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 0.02);
+      tl.fromTo("#pages-shop-in", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 4.22);
+      tl.fromTo("#pages-flats-in", { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 8.62);
+      tl.to("#pages-pen1", { scaleX: 1, duration: 0.35, ease: "power2.inOut" }, 1.81);
+      tl.to("#pages-bait", { opacity: 0.32, duration: 0.3 }, 1.91);
+      tl.fromTo("#pages-answer, #pages-by", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 2.10);
+      tl.to("#pages-pill1, #pages-pill2, #pages-addon", { opacity: 0, duration: 0.4, ease: "power2.inOut" }, 6.04);
+      tl.to("#pages-price-a", { opacity: 0.3, duration: 0.3 }, 6.04);
+      tl.fromTo("#pages-total", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 6.34);
+      tl.fromTo("#pages-colhead, #pages-col1, #pages-col2, #pages-col3", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out", stagger: 0.08 }, 10.20);
+      window.__timelines["pages"] = tl;
+    })();
+  </script>
+</template>

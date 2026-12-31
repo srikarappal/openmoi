@@ -1,0 +1,68 @@
+{
+  "seconds": 224.5,
+  "starts": {
+    "opening": 0,
+    "link": 60.2,
+    "live": 65.7,
+    "day": 73.3,
+    "brief": 90.7,
+    "forms": 100.0,
+    "pages": 118.2,
+    "clusters": 130.6,
+    "rules": 137.4,
+    "slow": 150.3,
+    "end": 158.3,
+    "ask": 164.9,
+    "file": 172.1,
+    "asks": 184.9,
+    "ending": 204.3
+  },
+  "beds": {
+    "mm_nature": {
+      "start": 0,
+      "seconds": 5.6
+    },
+    "mk_takeover": {
+      "start": 10.8,
+      "seconds": 32.1,
+      "explodes": 40.5,
+      "voices": [
+        [
+          5.6,
+          10.899999999999999
+        ],
+        [
+          14.7,
+          18.599999999999998
+        ],
+        [
+          22.1,
+          28.6
+        ],
+        [
+          33.4,
+          36.199999999999996
+        ],
+        [
+          36.5,
+          40.5
+        ]
+      ]
+    },
+    "mm_reveal": {
+      "start": 50.8,
+      "seconds": 24.4,
+      "name_whole": 55.0,
+      "voice_ends": 53.55
+    },
+    "anitra_tour": {
+      "start": 100.0,
+      "seconds": 102.5
+    },
+    "mm_ending": {
+      "start": 204.3,
+      "seconds": 20.2,
+      "sunrise_at": 5.2
+    }
+  }
+}
