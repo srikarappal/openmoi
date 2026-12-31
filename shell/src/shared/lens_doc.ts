@@ -1,6 +1,6 @@
 // Everything about turning untrusted lens HTML into a safe document and trusting nothing it sends back.
 import { createHash } from "node:crypto"
-import type { LensToHost, ViewItem } from "./types"
+import type { LensToHost, Sheet, ViewItem } from "./types"
 
 // What a lens may load: nothing to connect to, images and media only through the media proxy or data URLs. Scripts
 // run only when they are the lens's own <script> blocks, each allowed by its hash, so an event handler written into
@@ -82,6 +82,12 @@ function is_id(value: unknown): value is string {
 }
 
 // Lens code is generated, so every message is checked before the host acts on it.
+// What a form's lens is handed: the script's title and parts, plainly. The same again under "script", for a lens
+// that reads it there.
+export function sheet_for_lens(sheet: Sheet): Record<string, unknown> {
+  return sheet.script ? { title: sheet.script.title, scenes: sheet.script.scenes, script: sheet.script } : { title: "", scenes: [], script: null }
+}
+
 export function parse_lens_message(raw: unknown): LensToHost | null {
   if (typeof raw !== "object" || raw === null) return null
   const message = raw as Record<string, unknown>

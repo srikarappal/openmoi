@@ -256,7 +256,7 @@ def test_the_schedule_lists_views_with_time_and_never_asks_the_model(timed, path
     calls = len(services.model_calls())
     entries = {entry["view_id"]: entry for entry in timed.get("/schedule").json()}
     assert set(entries) == {"morning", "break"}
-    assert entries["break"] == {"view_id": "break", "title": "Break", "edition": None, "next_edition": None, "read_for": None, "visit_minutes": 5}
+    assert entries["break"] == {"view_id": "break", "title": "Break", "edition": None, "next_edition": None, "read_for": None, "visit_minutes": 5, "form": "", "form_due": None}
     assert entries["morning"]["next_edition"].startswith("2026-11-10T07:00")
     assert len(services.model_calls()) == calls
 

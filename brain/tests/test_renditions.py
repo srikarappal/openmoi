@@ -219,7 +219,7 @@ def test_your_items_reach_a_hosted_model_for_a_script_only_when_you_allow_summar
 def test_a_view_says_the_form_its_form_section_names(client, paths, brain):
     (paths.views / "feed.md").write_text((paths.views / "feed.md").read_text() + "\n## Form\n* A two minute video\n")
     assert client.post("/view/feed", json={}).json()["form"] == "A two minute video"
-    assert brain.compiler.compiled("feed").form.model_dump() == {"form": "video", "seconds": 120, "words": "A two minute video"}
+    assert brain.compiler.compiled("feed").form.model_dump() == {"form": "video", "seconds": 120, "words": "A two minute video", "ready": None}
     (paths.views / "feed.md").write_text((paths.views / "feed.md").read_text().replace("* A two minute video", "* A hologram"))
     # Any other words are a form too: one the view itself is drawn in, with nothing to warn about.
     page = client.post("/view/feed", json={}).json()

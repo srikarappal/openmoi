@@ -1,12 +1,12 @@
 // Preload for lens views: exposes the moi helper, the only thing a lens can call.
 import { contextBridge, ipcRenderer } from "electron"
-import type { HostToLens, LensToHost, Sheet, ViewItem } from "../shared/types"
+import type { HostToLens, LensToHost, ViewItem } from "../shared/types"
 
 type Listener = (items: ViewItem[], cursor: string | null, note: string | null, title?: string, scene?: HostToLens["scene"]) => void
 
 const listeners: Record<HostToLens["type"], Listener[]> = { render: [], append: [], update: [] }
 // What openMoi wrote for a form's lens that asked for a script comes on a channel of its own: no item changes.
-const sheet_listeners: Array<(sheet: Sheet) => void> = []
+const sheet_listeners: Array<(sheet: unknown) => void> = []
 
 // The same viewport logic serves both the default layout and saved user layouts.
 let available_cursor: string | null = null
@@ -141,7 +141,7 @@ ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   }
 })
 
-ipcRenderer.on("moi:lens_sheet", (_event, sheet: Sheet) => {
+ipcRenderer.on("moi:lens_sheet", (_event, sheet: unknown) => {
   for (const listener of sheet_listeners) listener(sheet)
 })
 
@@ -159,7 +159,7 @@ contextBridge.exposeInMainWorld("moi", {
   on_render: (listener: Listener) => listeners.render.push(listener),
   on_append: (listener: Listener) => listeners.append.push(listener),
   on_update: (listener: Listener) => listeners.update.push(listener),
-  on_sheet: (listener: (sheet: Sheet) => void) => sheet_listeners.push(listener),
+  on_sheet: (listener: (sheet: unknown) => void) => sheet_listeners.push(listener),
   ready: () => send({ type: "ready" }),
   open: (item_id: string) => {
     if (by_you()) send({ type: "open", item_id: String(item_id) })

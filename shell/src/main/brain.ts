@@ -368,6 +368,11 @@ export class BrainClient {
     return this.request("GET", "/schedule")
   }
 
+  // The form a view makes ahead was made for this ready time, or could not be: it is not tried again for it.
+  form_made(view_id: string, ready: string): Promise<{ status: string }> {
+    return this.request("POST", "/schedule/form_made", { view_id, ready })
+  }
+
   schedule_done(view_id: string, edition: string): Promise<{ status: string }> {
     return this.request("POST", "/schedule/done", { view_id, edition })
   }

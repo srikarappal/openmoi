@@ -3,7 +3,7 @@
 // hidden, your own openMoi untouched. It prints what each form cost and keeps a still of each under
 // recordings/real_use.
 //   npm run build && FORMS="a newspaper|a table" npx playwright test -c playwright.real.config.ts tests/real/open_forms.spec.ts
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 import { expect, test } from "@playwright/test"
@@ -85,11 +85,18 @@ test("real news is drawn in any form a strong model can write a lens for", async
       await eventually(async () => (await drawn.count()) + (await failed.count()), (count) => count > 0, 20 * 60_000)
       const tries = await harness.chrome.locator(".message.moi", { hasText: /^Try \d of 3/ }).allInnerTexts()
       const name = `form_${form.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}`
-      await harness.chrome.waitForTimeout(2500)
+      // A script the lens asked for is written after the first drawing.
+      await harness.chrome.waitForTimeout(25_000)
       await still(harness, name)
       const outcome = (await drawn.count()) ? "drawn" : "FAILED"
       console.log(`FORM ${form}: ${outcome} after ${((Date.now() - asked) / 1000).toFixed(0)} s, ${await shown(harness)} items on the page, ${spent(before)}`)
       for (const text of [...tries, ...(await failed.allInnerTexts())]) console.log(`  ${text.slice(0, 400)}`)
+      // A form with words of its own: whether its lens asked for a script and what was written for it.
+      const sheets = path.join(HOME, ".moi", "sheets")
+      for (const file of existsSync(sheets) ? readdirSync(sheets) : []) {
+        const kept = JSON.parse(readFileSync(path.join(sheets, file), "utf-8")) as { script: { title: string; scenes: Array<{ heading: string; narration: string }> } }
+        console.log(`  script ${file}: "${kept.script.title}", ${kept.script.scenes.length} parts; first: ${kept.script.scenes[0]?.heading.slice(0, 90)} / ${kept.script.scenes[0]?.narration.slice(0, 120)}`)
+      }
       expect.soft(await drawn.count(), form).toBe(1)
     }
     console.log(`ALL ${spent(0)}; stills in ${STILLS}`)

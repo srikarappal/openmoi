@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { describe, expect, it, vi } from "vitest"
 import { normalize_address, site_domain, youtube_video_id } from "../../src/shared/address"
 import { looks_like_challenge } from "../../src/shared/challenge"
-import { LENS_CSP, lens_csp, lens_data_url, lens_request_allowed, parse_lens_message, with_media, wrap_lens } from "../../src/shared/lens_doc"
+import { LENS_CSP, lens_csp, lens_data_url, lens_request_allowed, parse_lens_message, sheet_for_lens, with_media, wrap_lens } from "../../src/shared/lens_doc"
 import { PendingRequests } from "../../src/shared/pending"
 import { Throttle, sleep, wait_for } from "../../src/shared/timing"
 
@@ -159,6 +159,14 @@ describe("lens documents", () => {
     ["file:///etc/passwd", false],
   ])("lens request %s", (url, allowed) => {
     expect(lens_request_allowed(url)).toBe(allowed)
+  })
+})
+
+describe("sheet_for_lens", () => {
+  it("hands a lens the script's title and parts plainly, and once more under script", () => {
+    const script = { title: "Feed as flashcards", scenes: [{ heading: "Why?", narration: "Because.", points: [], item_ids: ["a"] }] }
+    expect(sheet_for_lens({ script })).toEqual({ title: script.title, scenes: script.scenes, script })
+    expect(sheet_for_lens({ script: null })).toEqual({ title: "", scenes: [], script: null })
   })
 })
 

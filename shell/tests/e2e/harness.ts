@@ -176,13 +176,21 @@ export class Harness {
     return new BrainClient(this.brain_socket, TOKEN).request<T>(body === undefined ? "GET" : "POST", route, body)
   }
 
-  // Runs script in every lens view and returns the results, in creation order.
+  // Runs script in every lens view and returns the results, in creation order. A lens that goes away while it is
+  // asked (the hidden window a new look is tested in, a lens being loaded again) has nothing to say and is left out.
   async in_lenses<T>(script: string): Promise<T[]> {
-    return this.app.evaluate(async ({ webContents }, code) => {
+    const answers = await this.app.evaluate(async ({ webContents }, code) => {
       const lenses = webContents.getAllWebContents().filter((contents) => contents.getURL().startsWith("data:text/html"))
       // As if you did it: clicks the script makes count as yours, the way a lens sees a real click.
-      return Promise.all(lenses.sort((first, second) => first.id - second.id).map((contents) => contents.executeJavaScript(code, true)))
+      const asked = lenses.sort((first, second) => first.id - second.id).map((contents) =>
+        contents.executeJavaScript(code, true).then(
+          (value) => ({ here: true, value }),
+          () => ({ here: false, value: null }),
+        ),
+      )
+      return Promise.all(asked)
     }, script)
+    return answers.filter((answer) => answer.here).map((answer) => answer.value as T)
   }
 
   // Clicks, with real mouse input through the main process, the element the expression finds in the first lens that

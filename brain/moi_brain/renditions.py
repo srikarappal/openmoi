@@ -31,7 +31,7 @@ from moi_brain.compile import BadInput
 from moi_brain.config import Paths
 from moi_brain.files import write_atomic
 from moi_brain.enrich import language
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, STEPS, Form, FormSpec, Script, Where, as_markdown, asked_language, known_forms, parse_form
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, STEPS, Form, FormSpec, Script, Where, as_markdown, asked_language, items_wanted, known_forms, parse_form
 from moi_brain.items import WEB_SCHEMES, ViewItem
 from moi_brain.llm import LlmError
 from moi_brain.tools import ToolError, ToolNeed
@@ -48,7 +48,8 @@ MAX_PICTURE_BYTES = 30_000_000
 PNG_START = b"\x89PNG\r\n\x1a\n"
 MAX_WORKING = 8
 MAX_LISTED = 30
-ItemsOf = Callable[[str, list[str]], tuple[str, list[ViewItem]]]
+# The view's name and its items: (view id, the items named or none for what it shows, how many at most).
+ItemsOf = Callable[[str, list[str], int], tuple[str, list[ViewItem]]]
 ScriptWriter = Callable[[str, FormSpec, list[ViewItem]], Script]
 
 
@@ -229,7 +230,7 @@ class Renditions:
         """One script for whatever form, written from what the view shows now. Items and words that are the same
         as the last time give back what was made then: no model call and nothing left to do."""
         rendition = work.rendition
-        title, entries = self.items_of(rendition.view_id, work.item_ids)
+        title, entries = self.items_of(rendition.view_id, work.item_ids, items_wanted(work.spec))
         if not entries:
             raise BadInput(f"{title} has nothing to make {rendition.label} from yet.")
         rendition.title, rendition.made_from = title, fingerprint(work.spec, entries)

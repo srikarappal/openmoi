@@ -573,10 +573,10 @@ export class ViewController {
 
   // A scheduled read for an edition: the brain's feeds, then every page source from the top and deeper than a look.
   // It needs no open lens; it ends once the brain has fetched its feeds, so the edition can be marked read.
-  async read_for_edition(view_id: string, edition = ""): Promise<void> {
+  async read_for_edition(view_id: string, edition = "", label = `Reading for the next ${this.title(view_id)} edition`): Promise<void> {
     if (edition) this.reading_edition.set(view_id, edition)
     try {
-      await this.hooks.track(`Reading for the next ${this.title(view_id)} edition`, async () => {
+      await this.hooks.track(label, async () => {
         const { page_sources } = await this.brain.refresh(view_id, true)
         const wanted = this.wanted_first(page_sources, EDITION_RECORDS)
         // Not forced: a source read minutes ago, or resting after a sign in check, is not read again for the edition.

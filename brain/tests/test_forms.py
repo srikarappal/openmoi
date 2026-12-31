@@ -6,7 +6,7 @@ import re
 import pytest
 
 from moi_brain.compile import parse_form_section
-from moi_brain.forms import DECLARED, FORMS, MAX_SCENES, STEPS, FormSpec, OpenForm, Scene, Script, as_markdown, open_form, parse_form, scene_count, script_messages
+from moi_brain.forms import DECLARED, FORMS, MAX_LONG_SCENES, MAX_SCENES, STEPS, FormSpec, OpenForm, Scene, Script, as_markdown, open_form, parse_form, scene_count, script_messages
 from moi_brain.tools import tool_for
 
 
@@ -128,8 +128,9 @@ def test_a_script_is_clipped_to_what_fits_instead_of_refused():
     assert "\n" not in scene.narration
     assert len(scene.points) == 4
     assert len(scene.items) == 8
-    script = Script(title="T", scenes=[{"narration": "x"}] * 40)
-    assert len(script.scenes) == MAX_SCENES
+    # A script holds as many scenes as an hour in chapters has; each chapter's own share is clipped where it is written.
+    assert len(Script(title="T", scenes=[{"narration": "x"}] * 40).scenes) == 40
+    assert len(Script(title="T", scenes=[{"narration": "x"}] * 400).scenes) == MAX_LONG_SCENES
     with pytest.raises(ValueError):
         Script(title="T", scenes=[])
 

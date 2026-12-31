@@ -133,8 +133,15 @@ def judged_rule(text: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
     return None
 
 
+HOLD = re.compile(r"^hold (?:the |all |every)?(\w+)(?: for)? (a day|\d+ hours?|\d+ days?)")
+
+
 def view_rule(line: str) -> dict[str, Any] | None:
     text = line.lower()
+    if (match := HOLD.search(text)) is not None:
+        amount = match.group(2)
+        hours = 24 if amount == "a day" else int(amount.split()[0]) * (24 if "day" in amount else 1)
+        return {"when": None if match.group(1) in ("news", "thing", "everything") else condition("topic", "eq", match.group(1)), "do": "hold", "hours": hours}
     if "say what happened" in text or text.startswith("rewrite"):
         return {"when": None, "do": "rewrite", "target": "title", "ask": "State the fact this headline withholds, in at most 14 words."}
     if "summarize" in text:

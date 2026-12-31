@@ -11,6 +11,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Callable
+from itertools import batched
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -53,13 +54,14 @@ from moi_brain.extractor_gen import generate_spec
 from moi_brain.exports import SOURCE_IDS, read_export
 from moi_brain.extractors import ExtractorSpec, ExtractorStore, page_domain, path_pattern_for
 from moi_brain.files import read_json, read_text, write_atomic
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_ONE_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, Sheet, asked_language, lens_script_ask, open_form, parse_form, script_messages, sheet_messages
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_LONG_ITEM_TEXT, MAX_ONE_ITEM_TEXT, MAX_SCENES, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Ready, Scene, Script, Sheet, chapter_count, latest_ready, asked_language, lens_script_ask, open_form, parse_form, script_messages, sheet_messages
 from moi_brain.google import GoogleAccount, GoogleError
 from moi_brain.health import HealthBook, OracleReply, RunReport, Verdict, oracle_prompt
 from moi_brain.feeds import YOUTUBE_BASE, FeedError, FeedFetcher, read_takeout
 from moi_brain.journal import matching_lines, roll_up
 from moi_brain.renditions import Rendition, Renditions
 from moi_brain.items import (
+    Detail,
     HANDLE,
     JUDGED_PREFIX,
     Event,
@@ -112,7 +114,7 @@ from moi_brain.travel import PLACE_NAME, Travel, places, with_place
 from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
 from moi_brain.sharing import MAX_IMPORT, clean_import, people_names, session_reads, share_text, view_name
-from moi_brain.stories import CLUSTER_WINDOW, Updater, assign_clusters, make_vectors, story_key, story_text
+from moi_brain.stories import CLUSTER_WINDOW, UPDATE_KEY, Updater, assign_clusters, make_vectors, story_key, story_text
 from moi_brain.vectors import HASHED, cosine, packed, unpacked
 from moi_brain.watch import change_item, changed_lines, watch_lines
 
@@ -129,6 +131,10 @@ VIEW_WINDOW = timedelta(days=7)
 SEEN_KEEP = timedelta(hours=12)
 # A following list is read again after this long; who you follow changes slowly.
 FOLLOWS_EVERY = timedelta(days=7)
+# A form that is to be ready at a time starts being made this long before, and one whose time passed while openMoi
+# was not running is still made when you are back within this long.
+FORM_LEAD = timedelta(minutes=10)
+FORM_MISSED = timedelta(hours=20)
 # A view that keeps getting items has the script of its open form written again this often at most.
 SHEET_REST = timedelta(minutes=30)
 PLACES_FILE = "places.md"
@@ -160,6 +166,24 @@ TEXT_WEIGHT = 0.6
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def form_due(ready: Ready, now: datetime, made_for: object) -> datetime | None:
+    """The ready time a form is to be made for now: the one just ahead (making starts FORM_LEAD before it) or the
+    last one that passed while openMoi was not running, unless that was made already or is too long ago to matter."""
+    due = latest_ready(ready, now.astimezone() + FORM_LEAD)
+    try:
+        made = made_for is not None and datetime.fromisoformat(str(made_for)) == due
+    except ValueError:
+        made = False
+    return None if made or now.astimezone() - due > FORM_MISSED else due
+
+
+def held_words(hours: float) -> str:
+    """How long a story was kept back, as people say it: a day, 6 hours, 3 days."""
+    if hours % 24 == 0:
+        return "a day" if hours == 24 else f"{int(hours // 24)} days"
+    return "an hour" if hours == 1 else f"{hours:g} hours"
 
 
 def whole_text(item: Item) -> str:
@@ -353,6 +377,10 @@ class ViewSchedule(BaseModel):
     next_edition: datetime | None
     read_for: datetime | None
     visit_minutes: int | None
+    # A form the view makes ahead by itself ("A podcast, ready Friday at 8"): its words, and the ready time whose
+    # making is due now.
+    form: str = ""
+    form_due: datetime | None = None
 
 
 class PassiveRecords(BaseModel):
@@ -483,7 +511,7 @@ class Brain:
         self.youtube_base = youtube_base
         self.memory = Memory(paths)
         self.google = GoogleAccount(paths.google_tokens, self.http)
-        self.compiler = Compiler(paths, self.gateway, self.memory, self.subscriptions)
+        self.compiler = Compiler(paths, self.gateway, self.memory, self.subscriptions, self.clock)
         self.changes = Changes()
         self.writer = Writer(self.store, self.gateway, self.changes.publish)
         # The language you asked a view to be shown in (/as Spanish) since openMoi started; empty for its own words.
@@ -702,22 +730,23 @@ class Brain:
             message = f"{app.title()} access is {status.replace('_', ' ')}. Turn it on in System Settings, Privacy and Security, then refresh."
         return AppAccess(status={capability: status}, message=message)
 
-    def script_items(self, view_id: str, item_ids: list[str]) -> tuple[str, list[ViewItem]]:
+    def script_items(self, view_id: str, item_ids: list[str], at_most: int = MAX_SCRIPT_ITEMS) -> tuple[str, list[ViewItem]]:
         """What a form of a view is made from: the view's name and what it shows now, as your rules left it, or
         only the items named."""
         compiled = self.compiler.compiled(check_view_id(view_id))
-        page = self.view_page(view_id, [], MAX_SCRIPT_ITEMS * 4 if item_ids else MAX_SCRIPT_ITEMS)
-        entries = [entry for entry in page.items if not item_ids or entry.item.item_id in item_ids][:MAX_SCRIPT_ITEMS]
+        page = self.view_page(view_id, [], at_most * 4 if item_ids else at_most)
+        entries = [entry for entry in page.items if not item_ids or entry.item.item_id in item_ids][:at_most]
         if item_ids and not entries:
             # A page you turned into your own (Mine) is in no view's sources: its items are taken as named.
-            stored = self.store.get_items(item_ids[:MAX_SCRIPT_ITEMS])
-            entries = [ViewItem(item=stored[item_id]) for item_id in item_ids[:MAX_SCRIPT_ITEMS] if item_id in stored]
+            stored = self.store.get_items(item_ids[:at_most])
+            entries = [ViewItem(item=stored[item_id]) for item_id in item_ids[:at_most] if item_id in stored]
         # A site with no file of its own is called by its address, as everywhere else.
         return (compiled.title.removeprefix(SITE_PREFIX) if compiled.title == view_id else compiled.title), entries
 
-    def script_given(self, entries: list[ViewItem]) -> list[dict[str, Any]]:
+    def script_given(self, entries: list[ViewItem], each: int = MAX_ITEM_TEXT) -> list[dict[str, Any]]:
         """What a script writer is given of each item, under a number and never with an address. One item alone
-        (an article, a lecture) comes whole; several come with their summaries or the start of their words."""
+        (an article, a lecture) comes whole; several come with their summaries or the start of their words, more
+        of them (each) for a long form."""
         alone = len(entries) == 1
         return [
             {
@@ -725,16 +754,31 @@ class Brain:
                 "from": source_name(entry.item.source_id),
                 "author": entry.item.author_name or entry.item.author_handle or "",
                 "title": (entry.item.title or "")[:200],
-                "text": whole_text(entry.item)[:MAX_ONE_ITEM_TEXT] if alone else (entry.item.extra.get("summary") or entry.item.text or "")[:MAX_ITEM_TEXT],
+                "text": whole_text(entry.item)[:MAX_ONE_ITEM_TEXT] if alone else (whole_text(entry.item) if each > MAX_ITEM_TEXT else entry.item.extra.get("summary") or entry.item.text or "")[:each],
             }
             for number, entry in enumerate(entries, start=1)
         ]
 
     def write_script(self, title: str, spec: FormSpec, entries: list[ViewItem]) -> Script:
-        """The script every form is made from: one model call. The model is given numbers for the items and never
-        their addresses; what it says about them comes back as numbers too."""
-        draft = self.gateway.complete_json("fast", "script", script_messages(title, spec, self.script_given(entries)), True, Script)
-        return numbered_script(draft if not FORMS[spec.form].one_scene else draft.model_copy(update={"scenes": draft.scenes[:1]}), title, entries)
+        """The script every form is made from. The model is given numbers for the items and never their addresses;
+        what it says about them comes back as numbers too. Up to five minutes is one model call. A longer form is
+        written a chapter at a time, each from items of its own, so an hour is as dense as a minute and no call
+        has to hold it all."""
+        form = FORMS[spec.form]
+        chapters = chapter_count(form, spec.seconds)
+        if chapters == 1:
+            draft = self.gateway.complete_json("fast", "script", script_messages(title, spec, self.script_given(entries)), True, Script)
+            return numbered_script(draft.model_copy(update={"scenes": draft.scenes[: 1 if form.one_scene else MAX_SCENES]}), title, entries)
+        scenes: list[Scene] = []
+        named = ""
+        size = -(-len(entries) // chapters)
+        for number, part in enumerate(batched(entries, size), start=1):
+            place = "the opening: greet once and say what is coming" if number == 1 else "the last part: close it" if number * size >= len(entries) else "a middle part: carry straight on, with no greeting and no goodbye"
+            chapter = spec.model_copy(update={"seconds": spec.seconds // chapters, "words": f"{spec.words} (part {number} of {chapters}, {place})"})
+            draft = self.gateway.complete_json("fast", "script", script_messages(title, chapter, self.script_given(list(part), MAX_LONG_ITEM_TEXT)), True, Script)
+            named = named or draft.title
+            scenes += numbered_script(draft.model_copy(update={"scenes": draft.scenes[:MAX_SCENES]}), title, list(part)).scenes
+        return Script(title=named or title, scenes=scenes)
 
     def form_sheet(self, view_id: str, kind: str, form: str, item_ids: list[str]) -> Sheet:
         """What the lens of an open form asked to have written from the items it draws: a script, written once for
@@ -1864,6 +1908,35 @@ class Brain:
             return asked_language(self.languages[view_id])
         return self.compiler.form_language(view_id)
 
+    def released(self, items: list[Item], rules: list[Rule], now: datetime, circles: Circles) -> tuple[list[Item], dict[str, tuple[str, list[Detail]]]]:
+        """What hold rules let through. A story is kept back until its first report is as old as the rule says;
+        then it comes once, as its newest report, saying it was held and what changed since the first one. The
+        second value is that for each such card: the reason and, once the update pass has compared the two
+        reports, the detail."""
+        holds = [rule for rule in rules if rule.do == "hold"]
+        if not holds:
+            return items, {}
+        stories: dict[str, list[tuple[Item, float]]] = {}
+        free: list[Item] = []
+        for item in items:
+            hours = max((rule.hours or 0.0 for rule in holds if applies(rule, item, now, circles)), default=0.0)
+            if hours:
+                stories.setdefault(story_key(item), []).append((item, hours))
+            else:
+                free.append(item)
+        said: dict[str, tuple[str, list[Detail]]] = {}
+        for reports in stories.values():
+            in_order = sorted(reports, key=lambda report: report[0].published_at or report[0].fetched_at)
+            (first, hours), newest = in_order[0], in_order[-1][0]
+            if now - (first.published_at or first.fetched_at) < timedelta(hours=hours):
+                continue
+            changed = newest.extra.get(UPDATE_KEY) if newest.item_id != first.item_id else ""
+            if changed is None:
+                self.updater.enqueue([(first.item_id, newest.item_id)])
+            free.append(newest)
+            said[newest.item_id] = (f"held {held_words(hours)}", [Detail(label="since the first report", value=changed)] if changed else [])
+        return free, said
+
     def view_writings(self, view_id: str, compiled: CompiledView) -> list[tuple[Rule | None, Writing]]:
         """What a view has written for its items, each with the rule that says for which: its language for every
         item, then the words of each rewrite rule."""
@@ -1994,7 +2067,10 @@ class Brain:
         if items and all(item.source_id == "app:calendar" for item in items):
             items, order = sorted(items, key=lambda item: item.published_at or item.fetched_at), "page"
         seen = {item.item_id for item, seen_at in entries if seen_at}
+        items, held = self.released(items, compiled.rules, now, circles)
         ranked, has_more = rank(items, compiled.rules, now, set(exclude_ids) | long_seen, limit, order, circles, seen, self.ranker, compiled.explore, people, match.kind == "same_story")
+        if held:
+            ranked = [entry.model_copy(update={"reasons": [*entry.reasons, held[entry.item.item_id][0]], "details": [*entry.details, *held[entry.item.item_id][1]]}) if entry.item.item_id in held else entry for entry in ranked]
         if match.kind == "enrich" and match.target:
             related = self.enrich_page(ranked, match.target)
         if related or mentions:
@@ -2039,7 +2115,8 @@ class Brain:
             version=compiled.file_hash,
             layout_hash=compiled.layout_hash,
             lens_stale=self.lenses.is_stale(lens_key(view_id, "feed"), compiled.layout, compiled.layout_hash),
-            form=compiled.form.words if compiled.form else "",
+            # A form that is to be ready at a time is made by the schedule, not whenever the view is open.
+            form=compiled.form.words if compiled.form and not compiled.form.ready else "",
             open_form=opened.words if opened else "",
             open_form_hash=opened.made_for if opened else "",
             open_form_stale=bool(opened) and self.form_stale(view_id, "feed", opened),
@@ -2056,9 +2133,11 @@ class Brain:
         now = self.clock()
         lead = LOCAL_LEAD if self.model_settings().fast.local else LEAD
         found = []
+        made = read_json(self.paths.forms_made, {})
         for compiled in self.compiler.all_compiled(use_model=False):
             time = compiled.time
-            if not (time.editions or time.visit_minutes):
+            ahead = compiled.form if compiled.form and compiled.form.ready else None
+            if not (time.editions or time.visit_minutes or ahead):
                 continue
             edition = self.editions.current(compiled.view_id, time, now) if time.editions else None
             found.append(
@@ -2069,9 +2148,16 @@ class Brain:
                     next_edition=edition.next_at if edition else None,
                     read_for=self.editions.due(compiled.view_id, time, now, lead) if time.editions else None,
                     visit_minutes=time.visit_minutes,
+                    form=ahead.words if ahead else "",
+                    form_due=form_due(ahead.ready, now, made.get(compiled.view_id)) if ahead and ahead.ready else None,
                 )
             )
         return found
+
+    def form_made(self, view_id: str, ready: datetime) -> None:
+        """The form a view makes ahead was made for this ready time, or could not be: it is not tried again for it."""
+        made = read_json(self.paths.forms_made, {})
+        write_atomic(self.paths.forms_made, json.dumps({**(made if isinstance(made, dict) else {}), check_view_id(view_id): ready.isoformat()}))
 
     def open_early(self, view_id: str) -> None:
         """Show what arrived since the edition on show came out, now; it counts in the mirror as an early opening."""

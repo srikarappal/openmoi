@@ -18,12 +18,14 @@ function make_scheduler(answers: Array<ViewSchedule[] | Error>, read: (view_id: 
       return answer ?? []
     }),
     schedule_done: vi.fn(async () => ({ status: "done" })),
+    form_made: vi.fn(async () => ({ status: "done" })),
     watches_due: vi.fn(async (): Promise<PageSource[]> => []),
     content_wanted: vi.fn(async (): Promise<ContentWanted[]> => []),
     update_packs: vi.fn(async () => ({ status: "no pack channel" })),
   }
   const hooks = {
     read: vi.fn(read),
+    make_ahead: vi.fn(async (_view_id: string, _words: string) => {}),
     watch: vi.fn(async (_source: PageSource) => {}),
     refresh_active_feeds: vi.fn(async () => {}),
     summarize: vi.fn(async (_wanted: ContentWanted) => {}),
@@ -264,5 +266,50 @@ describe("Scheduler packs", () => {
     vi.setSystemTime(Date.now() + 2 * 1_000)
     await scheduler.tick()
     await vi.waitFor(() => expect(hooks.failed).toHaveBeenCalledWith("The pack channel could not be checked: brain gone"))
+  })
+})
+
+describe("a form made ahead of its time", () => {
+  const FRIDAY_8 = "2027-01-01T08:00:00Z"
+  const PODCAST = "A ten minute podcast, ready Friday at 8"
+
+  it("is made once when its ready time is due, and that time is marked whether it worked or not", async () => {
+    const due = schedule({ view_id: "papers", next_edition: null, form: PODCAST, form_due: FRIDAY_8 })
+    const { scheduler, brain, hooks } = make_scheduler([[due], [{ ...due, form_due: null }]])
+    let release: () => void = () => {}
+    hooks.make_ahead.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    await scheduler.tick()
+    // Still being made when the next look comes: it is not started a second time.
+    hooks.make_ahead.mockClear()
+    brain.schedule.mockResolvedValueOnce([due])
+    await scheduler.tick()
+    expect(hooks.make_ahead).not.toHaveBeenCalled()
+    release()
+    await scheduler.idle()
+    await scheduler.tick()
+    await scheduler.idle()
+    expect(hooks.make_ahead).not.toHaveBeenCalled()
+    expect(brain.form_made).toHaveBeenCalledWith("papers", FRIDAY_8)
+    expect(hooks.read).not.toHaveBeenCalled()
+    expect(hooks.failed).not.toHaveBeenCalled()
+  })
+
+  it("says so when it cannot be made, marks the time and does not try again every minute", async () => {
+    const { scheduler, brain, hooks } = make_scheduler([[schedule({ view_id: "papers", next_edition: null, form: PODCAST, form_due: FRIDAY_8 })], [schedule({ view_id: "papers", next_edition: null, form: PODCAST, form_due: null })]])
+    hooks.make_ahead.mockRejectedValueOnce(new Error("nothing to make it from"))
+    await scheduler.tick()
+    await scheduler.idle()
+    await scheduler.tick()
+    await scheduler.idle()
+    expect(hooks.failed).toHaveBeenCalledExactlyOnceWith("papers could not be made into A ten minute podcast, ready Friday at 8 ahead of time: nothing to make it from")
+    expect(brain.form_made).toHaveBeenCalledExactlyOnceWith("papers", FRIDAY_8)
+    expect(hooks.make_ahead).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves a view alone whose form has no time due", async () => {
+    const { scheduler, hooks } = make_scheduler([[schedule({ form: PODCAST, form_due: null }), schedule({ view_id: "plain" })]])
+    await scheduler.tick()
+    await scheduler.idle()
+    expect(hooks.make_ahead).not.toHaveBeenCalled()
   })
 })

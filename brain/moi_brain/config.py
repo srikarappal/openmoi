@@ -232,6 +232,11 @@ class Paths:
         return self.logs / "llm_calls.jsonl"
 
     @property
+    def forms_made(self) -> Path:
+        """For each view that makes a form ahead: the ready time it was last made for."""
+        return self.state / "forms_made.json"
+
+    @property
     def sheets(self) -> Path:
         """What was written for the lenses of open forms, one file a view and form."""
         return self.state / "sheets"

@@ -10,6 +10,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
@@ -33,11 +34,16 @@ from moi_brain.items import (
 from moi_brain.lenses import SITE_PREFIX
 from moi_brain.llm import Gateway, LlmError
 from moi_brain.md import bullets, parse_sections, section_text
+from moi_brain.timed import timed
 from moi_brain.memory import Memory
 
 VIEW_ID = re.compile(r"^[\w.-]+$")
 # Bump when compiled views change meaning, so caches from an older openMoi are compiled again.
 COMPILER_VERSION = "18"
+# A bullet line of a view file: its mark, then its words.
+BULLET = re.compile(r"^(\s*[*-]\s+)(.+?)\s*$")
+# A line of words that is no heading and no comment.
+PLAIN_LINE = re.compile(r"^(\s*)((?!#|<!--)\S.*?)\s*$")
 URL = re.compile(r"https?://[^\s,<>\"]+[^\s,<>\".;:)]")
 HANDLE = re.compile(r"@[\w.-]*\w")
 # A page whose posts come newest first (a Following tab, a chronological list) can be read until it reaches what was read before.
@@ -55,7 +61,10 @@ STORES = {"amazon": "https://www.amazon.com/s?k={query}"}
 MAX_NESTING = 4
 MAX_PARTS = 12
 GROUP_FIELDS = ("source_id", "author_handle", "topic", "media_kind", "lang")
-RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show", "sort"]
+RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show", "sort", "hold"]
+# How long a hold rule keeps an item back when it does not say.
+HOLD_HOURS = 24.0
+MAX_HOLD_HOURS = 24.0 * 14
 JudgmentAnswer = Literal["yes_no", "number", "text", "date", "travel_minutes"]
 # Fields a show or sort rule may name besides the declared ones and the judged ones.
 PLAIN_NUMBERS = ("age_hours", "reading_minutes")
@@ -106,8 +115,8 @@ lead and target are names from the given sources, only for mentions and enrich; 
 RULES_PROMPT = """You turn rules written in plain words into JSON for openMoi, a personal feed reader.
 Reply with one JSON object: {"rules": [<rule>, ...], "judgments": [<judgment>, ...], "summary": "<one short sentence>"}.
 
-A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>, "target": "title", "text" or null, "ask": <what to write, or null>, "field": <field or null>, "label": <a word or two, or null>, "unit": <a short unit or null>, "ascending": true or false}.
-An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show" or "sort".
+A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>, "target": "title", "text" or null, "ask": <what to write, or null>, "field": <field or null>, "label": <a word or two, or null>, "unit": <a short unit or null>, "ascending": true or false, "hours": <number or null>}.
+An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show", "sort" or "hold".
 A when is a condition, or {"all": [<when>, ...]} (every part holds), {"any": [<when>, ...]} (at least one holds) or
 {"not": <when>}. Use a plain condition whenever one is enough; nest only when the words need it ("hide politics unless it
 is from Ars or from someone I know" is unless {"any": [source Ars, author_in known]}).
@@ -157,6 +166,8 @@ meaning every item: the writer leaves alone what is fine already, so a kind of h
 two ("commute", "due", "battery") and unit what a number counts ("min", "h"), or null. "Add the commute to my desk" is a
 travel_minutes judgment and a show rule for it. "sort" orders the whole view by a field, smallest first when ascending
 is true: "cheapest first", "shortest commute first", "what is due soonest first". For both "when" may be null.
+"hold" keeps a story back until it is some hours old, so it comes once, with what was learned since: hours says how
+long ("hold the news a day" is hours 24, "nothing younger than six hours" is hours 6). when may be null.
 "unless" or "except" becomes the unless condition.
 Test source_id only when the rule names a whole source ("no X", "at most 20 from YouTube"). A kind of item ("likes and
 trending notifications", "job posts", "ads") is a judgment, never a whole source. For example "Hide likes and trending
@@ -302,6 +313,10 @@ class Rule(BaseModel):
     label: str | None = None
     unit: str | None = None
     ascending: bool = True
+    # A hold rule: how old a story has to be before it shows.
+    hours: float | None = None
+    # A rule that ends by itself ("tonight", "until Friday"): the moment it stops holding.
+    until: datetime | None = None
 
     @field_validator("when", "unless")
     @classmethod
@@ -723,6 +738,8 @@ def usable_rules(rules: list[Rule], judgments: list[Judgment] | None = None) -> 
             continue
         if rule.do == "show":
             rule = rule.model_copy(update={"label": " ".join((rule.label or "").split())[:MAX_LABEL], "unit": " ".join((rule.unit or "").split())[:MAX_UNIT]})
+        if rule.do == "hold":
+            rule = rule.model_copy(update={"hours": min(rule.hours, MAX_HOLD_HOURS) if rule.hours and rule.hours > 0 else HOLD_HOURS})
         usable.append(weighted(rule) if rule.do in ("boost", "demote") else rule)
     used = set().union(*(judged_names(rule) for rule in usable))
     return usable, [declared[name] for name in sorted(used)]
@@ -763,13 +780,19 @@ def cached_view(cache: Path) -> CompiledView | None:
         return None
 
 
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 class Compiler:
     """Caches compiled views by the hash of every file they read; a failed rules compile retries after a minute.
 
     Each view has its own lock, so a slow model compiling one view never holds up the others."""
 
-    def __init__(self, paths: Paths, gateway: Gateway, memory: Memory, subscriptions: Callable[[], list[str]] | None = None):
+    def __init__(self, paths: Paths, gateway: Gateway, memory: Memory, subscriptions: Callable[[], list[str]] | None = None, clock: Callable[[], datetime] | None = None):
         self.paths = paths
+        # What time it is, for rules that end by themselves.
+        self.clock = clock or utc_now
         self.gateway = gateway
         self.memory = memory
         # Channel ids "YouTube: subscriptions" stands for: your Google account's, else a Takeout file's.
@@ -826,7 +849,7 @@ class Compiler:
 
         A cache file that is damaged (a crash mid write, an older format) counts as missing and is rebuilt.
         Without wait, a view busy compiling elsewhere comes back as last compiled, or with its rules still to come."""
-        view_text = self.view_text(view_id)
+        view_text = self.pinned_text(view_id, self.view_text(view_id))
         file_hash = self.input_hash(view_text)
         cache = self.paths.compiled / f"{view_id}.json"
         if not use_model:
@@ -903,17 +926,51 @@ class Compiler:
         return checked_match(draft, names)
 
     def compile_rules(self, rules_text: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
+        """The rules of a view. Lines that end by themselves ("(until 2027-01-01 06:00)") are compiled apart, each
+        end on its own, so the end lands on exactly their rules; a line whose end has passed is not compiled at
+        all. Your likes and dislikes go with the lines that have no end."""
+        now = self.clock().astimezone()
+        lines = [timed(line, now) for line in bullets(rules_text)]
+        rules, judgments, summary = self.compile_lines([words for words, end, _ in lines if end is None], bullets(self.memory.dislikes()), self.memory.likes(), sources)
+        for end in sorted({end for _, end, _ in lines if end is not None and end > now}):
+            ending, asked_then, said = self.compile_lines([words for words, line_end, _ in lines if line_end == end], [], "", sources)
+            rules += [rule.model_copy(update={"until": end}) for rule in ending]
+            judgments += asked_then
+            summary = " ".join(part for part in (summary, f"{said} (until {end:%b} {end.day}, {end:%H:%M})" if said else "") if part)
+        asked = {judgment.name: judgment for judgment in judgments}
+        return rules, [asked[name] for name in sorted(asked)], summary
+
+    def compile_lines(self, view_lines: list[str], disliked: list[str], likes: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
         """Lines that ask for less of a kind of item compile here, without a model; the rest go to it together."""
-        view_lines, disliked = bullets(rules_text), bullets(self.memory.dislikes())
         less = {line: found for line in [*view_lines, *disliked] if (found := less_rule(line))}
         rules, judgments, summary = self.compile_other_rules(
-            as_bullets([line for line in view_lines if line not in less]), as_bullets([line for line in disliked if line not in less]), sources
+            as_bullets([line for line in view_lines if line not in less]), as_bullets([line for line in disliked if line not in less]), likes, sources
         )
         asked = {judgment.name: judgment for judgment in [*judgments, *(judgment for _, judgment in less.values())]}
         return [*rules, *(rule for rule, _ in less.values())], [asked[name] for name in sorted(asked)], " ".join(part for part in (summary, *less) if part)
 
-    def compile_other_rules(self, rules_text: str, dislikes: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
-        likes = self.memory.likes()
+    def pinned_text(self, view_id: str, view_text: str) -> str:
+        """The view's file with every rule line that names its end in passing ("tonight") carrying the end written
+        out instead. The file is saved when a line changed: the end is in plain sight and reading the file again
+        never moves it."""
+        now = self.clock().astimezone()
+        lines = view_text.split("\n")
+        in_rules = changed = False
+        # Rules are bullet lines, or plain lines when the section has no bullet at all.
+        bulleted = any(BULLET.match(line) for line in section_text(parse_sections(view_text)[1], "rules").splitlines())
+        for number, line in enumerate(lines):
+            if line.startswith("## "):
+                in_rules = line[3:].strip().lower() == "rules"
+                continue
+            found = BULLET.match(line) if bulleted else PLAIN_LINE.match(line)
+            if in_rules and found is not None and (pinned := timed(found.group(2), now)[2]) != found.group(2):
+                lines[number], changed = f"{found.group(1)}{pinned}", True
+        if not changed:
+            return view_text
+        write_atomic(self.paths.views / f"{view_id}.md", "\n".join(lines))
+        return "\n".join(lines)
+
+    def compile_other_rules(self, rules_text: str, dislikes: str, likes: str, sources: list[SourceRef]) -> tuple[list[Rule], list[Judgment], str]:
         if not (bullets(likes) or bullets(dislikes)):
             lines = bullets(rules_text)
             if not lines:

@@ -116,6 +116,16 @@ describe("making a view into another form", () => {
   })
 })
 
+describe("a form made ahead of its time", () => {
+  it("is made and offered with a button, never put in front of you", async () => {
+    const { maker, hooks, brain } = make_setup([FILM])
+    await maker.ahead("morning", "a two minute video, ready at 8")
+    expect(brain.start_rendition).toHaveBeenCalledExactlyOnceWith("morning", "a two minute video, ready at 8", [])
+    expect(hooks.play).not.toHaveBeenCalled()
+    expect(hooks.notify).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("The video of Morning is ready"), { label: "Play", command: { type: "play_rendition", rendition_id: "r1" } }, "rendition:morning")
+  })
+})
+
 describe("a form of some items only", () => {
   it("hands the brain the items named: one item from its card, or the items of a page you turned into your own", async () => {
     const { maker, brain } = make_setup([FILM])

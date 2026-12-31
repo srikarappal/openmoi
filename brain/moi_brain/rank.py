@@ -174,8 +174,16 @@ def condition_holds(condition: Condition, item: Item, now: datetime, circles: Ci
     return False
 
 
+def live(rules: list[Rule], now: datetime) -> list[Rule]:
+    """The rules that still hold: one that ends by itself ("tonight", "until Friday") is gone once its end passed."""
+    return [rule for rule in rules if rule.until is None or now < rule.until]
+
+
 def applies(rule: Rule, item: Item, now: datetime, circles: Circles = NO_CIRCLES) -> bool:
-    """A rule without a when (a summarize or note rule for every item) applies to all items its unless spares."""
+    """A rule without a when (a summarize or note rule for every item) applies to all items its unless spares. A
+    rule whose end has passed applies to nothing."""
+    if rule.until is not None and now >= rule.until:
+        return False
     return (rule.when is None or matches(rule.when, item, now, circles)) and not matches(rule.unless, item, now, circles)
 
 
@@ -320,6 +328,7 @@ def rank(
     A same_person recipe passes each item's person, which groups the page unless a group_by rule does; a same_story
     recipe asks for each card's copies from other sources, shown with it.
     """
+    rules = live(rules, now)
     scored: list[Scored] = []
     for position, item in enumerate(items):
         if any(rule.do == "hide" and applies(rule, item, now, circles) for rule in rules):

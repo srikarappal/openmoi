@@ -286,6 +286,10 @@ export class Shell implements ViewHost {
       brain,
       {
         read: (view_id, edition) => this.views.read_for_edition(view_id, edition),
+        make_ahead: async (view_id, words) => {
+          await this.views.read_for_edition(view_id, "", `Reading ${this.views.title(view_id)} to have it ready`)
+          await this.renditions.ahead(view_id, words)
+        },
         refresh_active_feeds: () => this.refresh_active_feeds(),
         // Not forced: a page that keeps failing is tried at most every 10 minutes, not every minute.
         watch: (source) => this.views.check_watch(source, false),

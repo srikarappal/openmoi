@@ -67,6 +67,12 @@ export class RenditionMaker {
     return this.once(view_id, () => this.run(view_id, words, true, item_ids))
   }
 
+  // A form that is to be ready at a time ("ready Friday at 8"): made now, ahead of it, and offered with a button
+  // when done. Never put in front of you.
+  ahead(view_id: string, words: string): Promise<void> {
+    return this.once(view_id, () => this.run(view_id, words, false))
+  }
+
   // The view's own Form section: made when the view has no fresh one, then offered. Never put in front of you.
   async ensure(view_id: string, words: string): Promise<void> {
     const key = `${view_id}\0${words}`

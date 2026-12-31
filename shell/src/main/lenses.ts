@@ -1,6 +1,6 @@
 // Lens views: each shows one view (or one Mine page) through sandboxed generated HTML.
 import { ipcMain, WebContentsView } from "electron"
-import { lens_data_url, parse_lens_message, with_media } from "../shared/lens_doc"
+import { lens_data_url, parse_lens_message, sheet_for_lens, with_media } from "../shared/lens_doc"
 import type { HostToLens, Item, LensToHost, Sheet, ViewItem } from "../shared/types"
 import type { ViewHost } from "./host"
 import { forget_media, media_url } from "./media"
@@ -104,7 +104,7 @@ export class LensContext {
 
   // What openMoi wrote for the lens of a form that asked for a script; it changes no item.
   send_sheet(sheet: Sheet): void {
-    this.view.webContents.send("moi:lens_sheet", sheet)
+    this.view.webContents.send("moi:lens_sheet", sheet_for_lens(sheet))
   }
 
   // Runs page fetches one at a time so concurrent refreshes and scrolls never append the same items twice.

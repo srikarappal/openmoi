@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs"
 import { BrowserWindow, ipcMain, type IpcMainEvent } from "electron"
 import { asks_for_script, lens_scenarios, synthetic_sheet, type LensScenario } from "../shared/fixtures"
-import { lens_data_url, with_media } from "../shared/lens_doc"
+import { lens_data_url, sheet_for_lens, with_media } from "../shared/lens_doc"
 import { sleep, with_timeout } from "../shared/timing"
 import type { LensKind } from "../shared/types"
 import { forget_media, media_url } from "./media"
@@ -117,9 +117,16 @@ export class SmokeTester {
       // the element of any item.
       if (asks_for_script(html)) {
         const shown = scenarios.at(-1)?.items ?? []
-        contents.send("moi:lens_sheet", synthetic_sheet(shown))
+        const sheet = synthetic_sheet(shown)
+        contents.send("moi:lens_sheet", sheet_for_lens(sheet))
         await sleep(RENDER_SETTLE_MS)
         if (errors.length) return failed(`script error with the script the form asked for: ${errors[0]}`)
+        // Asking for a script and then drawing none of it is a form that shows only the items' own words.
+        const words = await with_timeout<string>(contents.executeJavaScript("document.body.textContent"), INSPECT_TIMEOUT_MS, "reading the form's script")
+        const first = sheet.script?.scenes[0]
+        if (first && !words.includes(first.heading) && !words.includes(first.narration)) {
+          return failed("the form asked for a script and drew none of it: moi.on_sheet((sheet) => ...) gets sheet.scenes, each with a heading and a narration to show")
+        }
         const kept = new Set(await with_timeout<string[]>(contents.executeJavaScript(RENDERED_IDS), INSPECT_TIMEOUT_MS, "drawing the form's script"))
         const lost = shown.filter((view_item) => !kept.has(view_item.item.item_id)).length
         if (lost) return failed(`${lost} of ${shown.length} items lost their data-item-id element once the form's script came`)

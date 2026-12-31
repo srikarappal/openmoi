@@ -14,6 +14,7 @@ model at all.
 import hashlib
 import json
 import re
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -21,6 +22,14 @@ from pydantic import BaseModel, Field, field_validator
 Where = Literal["brain", "shell"]
 MIN_SECONDS = 15
 MAX_SECONDS = 600
+# Something to listen to may run an hour. It is written a chapter at a time, each from items of its own.
+MAX_LONG_SECONDS = 3600
+CHAPTER_SECONDS = 300
+ITEMS_A_CHAPTER = 8
+MAX_LONG_ITEMS = 96
+MAX_LONG_SCENES = 12 * (MAX_LONG_SECONDS // CHAPTER_SECONDS)
+# An item of a long form is given with more of its words: an hour needs something to say.
+MAX_LONG_ITEM_TEXT = 3000
 # Spoken words a minute, for how much script a length needs.
 WORDS_A_MINUTE = 150
 SCENE_SECONDS = 20
@@ -43,9 +52,20 @@ LANGUAGES = {
     "thai": "th", "indonesian": "id", "swahili": "sw",
 }  # fmt: skip
 LANGUAGE = re.compile(rf",?\s*(?:\b(?:in|into|to|as)\s+)?\b({'|'.join(LANGUAGES)})\b", re.IGNORECASE)
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+EVERY_DAY = {"day": list(range(7)), "morning": list(range(7)), "evening": list(range(7)), "night": list(range(7)), "weekday": [0, 1, 2, 3, 4], "weekend": [5, 6]}
+# When a form is to be ready by itself: "ready Friday at 8", "ready every morning at 7", "ready at 6:30pm".
+READY = re.compile(
+    rf",?\s*\bready(?: by)?(?: (?:every|each|on))?(?: ({'|'.join([*EVERY_DAY, *WEEKDAYS])})s?)?(?: (?:at|by))? (\d{{1,2}})(?::(\d{{2}}))?\s*(am|pm)?(?=\W|$)",
+    re.IGNORECASE,
+)
+# "for Friday's drive": that day, in the morning.
+FOR_DAY = re.compile(rf"\bfor ({'|'.join(WEEKDAYS)})(?:'s)?\b", re.IGNORECASE)
+FOR_DAY_AT = "07:00"
 # What may stand before a form's name without making it another form: "a newspaper" and "newspaper" are one.
 ARTICLE = re.compile(r"^(?:(?:back to|as)(?:\s+|$))?(?:(?:an?|the|my)(?:\s+|$))?")
-LENGTH = re.compile(rf"\b(\d+(?:\.\d+)?|{'|'.join(NUMBER_WORDS)})(?:\s+|-)?(?:an?\s+)?(seconds?|secs?|minutes?|mins?)\b", re.IGNORECASE)
+LENGTH = re.compile(rf"\b(\d+(?:\.\d+)?|{'|'.join(NUMBER_WORDS)})(?:\s+|-)?(?:an?\s+)?(seconds?|secs?|minutes?|mins?|hours?)\b", re.IGNORECASE)
+UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600}
 
 
 class Step(BaseModel):
@@ -86,8 +106,9 @@ class Form(BaseModel):
     # The file that comes out.
     media_type: str = ""
     extension: str = ""
-    # How long it runs when you do not say; one scene only for a single picture.
+    # How long it runs when you do not say, and at most; one scene only for a single picture.
     seconds: int = 0
+    max_seconds: int = MAX_SECONDS
     one_scene: bool = False
 
 
@@ -102,6 +123,7 @@ DECLARED = (
         media_type="audio/mp4",
         extension="m4a",
         seconds=120,
+        max_seconds=MAX_LONG_SECONDS,
     ),
     Form(name="poster", label="a poster", words=("poster", "picture", "image", "one page"), steps=("script", "scenes", "keep"), media_type="image/png", extension="png", seconds=20, one_scene=True),
     Form(name="digest", label="a digest", words=("digest", "summary", "summarize", "brief", "recap"), steps=("script", "write"), media_type="text/markdown", extension="md", seconds=90),
@@ -110,22 +132,58 @@ DECLARED = (
 FORMS: dict[str, Form] = {form.name: form for form in DECLARED}
 
 
+class Ready(BaseModel):
+    """When a view's form is to be ready by itself: a time on your clock, on these days of the week (0 is Monday;
+    none named means every day)."""
+
+    days: list[int] = Field(default_factory=list)
+    at: str
+
+
 class FormSpec(BaseModel):
     """A form as someone asked for it: which one, how long and their own words, which steer the script."""
 
     form: str
     seconds: int = 0
     words: str = ""
+    # Made ahead by itself for this time, when the words say so ("ready Friday at 8").
+    ready: Ready | None = None
 
 
-def asked_seconds(text: str) -> int | None:
-    """A length written in the words ("two minutes", "90 seconds"), in seconds."""
+def asked_ready(words: str) -> Ready | None:
+    """When some words say a form is to be ready ("ready Friday at 8", "for Friday's drive"); None when they do
+    not, or name an hour that is none."""
+    if (found := READY.search(words)) is not None:
+        hour, minute, half = int(found.group(2)), int(found.group(3) or 0), (found.group(4) or "").lower()
+        hour = hour % 12 + (12 if half == "pm" else 0) if half else hour
+        if hour > 23 or minute > 59:
+            return None
+        named = (found.group(1) or "day").lower()
+        return Ready(days=[] if EVERY_DAY.get(named) == list(range(7)) else EVERY_DAY.get(named) or [WEEKDAYS.index(named)], at=f"{hour:02d}:{minute:02d}")
+    if (found := FOR_DAY.search(words)) is not None:
+        return Ready(days=[WEEKDAYS.index(found.group(1).lower())], at=FOR_DAY_AT)
+    return None
+
+
+def latest_ready(ready: Ready, now: datetime) -> datetime:
+    """The last time the form was to be ready, at or before now, on your clock."""
+    hour, minute = (int(part) for part in ready.at.split(":"))
+    for back in range(8):
+        moment = (now - timedelta(days=back)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if moment <= now and (not ready.days or moment.weekday() in ready.days):
+            return moment
+    return now
+
+
+def asked_seconds(text: str, at_most: int = MAX_SECONDS) -> int | None:
+    """A length written in the words ("two minutes", "90 seconds", "a 38 minute podcast"), in seconds, within what
+    the form may run."""
     found = LENGTH.search(text)
     if not found:
         return None
     amount = NUMBER_WORDS.get(found.group(1).lower()) or float(found.group(1))
-    seconds = amount * (60 if found.group(2).lower().startswith("m") else 1)
-    return int(min(max(seconds, MIN_SECONDS), MAX_SECONDS))
+    seconds = amount * UNIT_SECONDS[found.group(2)[0].lower()]
+    return int(min(max(seconds, MIN_SECONDS), at_most))
 
 
 class OpenForm(BaseModel):
@@ -150,7 +208,7 @@ def parse_form(text: str) -> FormSpec | None:
         # A form that is made is named by a word anywhere in the ask. Cards are named alone: "flash cards" and "a
         # bulleted list" are forms of their own.
         if (any(re.search(rf"\b{re.escape(word)}\b", lowered) for word in form.words) if form.steps else plain_ask(lowered) in form.words):
-            return FormSpec(form=form.name, seconds=asked_seconds(lowered) or form.seconds, words=words)
+            return FormSpec(form=form.name, seconds=asked_seconds(lowered, form.max_seconds) or form.seconds, words=words, ready=asked_ready(words) if form.steps else None)
     return None
 
 
@@ -217,7 +275,7 @@ class Script(BaseModel):
     """What every form is made from: a title and scenes, written once from a view's items."""
 
     title: str = Field(default="", max_length=120)
-    scenes: list[Scene] = Field(min_length=1, max_length=MAX_SCENES)
+    scenes: list[Scene] = Field(min_length=1, max_length=MAX_LONG_SCENES)
 
     @field_validator("title", mode="before")
     @classmethod
@@ -227,7 +285,7 @@ class Script(BaseModel):
     @field_validator("scenes", mode="before")
     @classmethod
     def no_more_than_fit(cls, value: object) -> object:
-        return value[:MAX_SCENES] if isinstance(value, list) else value
+        return value[:MAX_LONG_SCENES] if isinstance(value, list) else value
 
 
 SCRIPT_PROMPT = """You write the script that openMoi makes a digest, an audio briefing, a video or a poster from, out of the items in one of a person's views.
@@ -277,6 +335,17 @@ def sheet_messages(title: str, words: str, wanted: ScriptAsk, items: list[dict[s
     and the items."""
     payload = {"view": title, "asked_for": words, "needs": wanted.ask, "parts": wanted.scenes, "items": items}
     return [{"role": "system", "content": SHEET_PROMPT}, {"role": "user", "content": json.dumps(payload)}]
+
+
+def chapter_count(form: Form, seconds: int) -> int:
+    """How many chapters a form of this length is written in: one for anything up to five minutes."""
+    return 1 if form.one_scene else max(1, -(-seconds // CHAPTER_SECONDS))
+
+
+def items_wanted(spec: FormSpec) -> int:
+    """How many of a view's items a form is made from: more for a long one, a few for each of its chapters."""
+    chapters = chapter_count(FORMS[spec.form], spec.seconds)
+    return MAX_SCRIPT_ITEMS if chapters == 1 else min(MAX_LONG_ITEMS, max(MAX_SCRIPT_ITEMS, chapters * ITEMS_A_CHAPTER))
 
 
 def scene_count(form: Form, seconds: int) -> int:

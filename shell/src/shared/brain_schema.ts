@@ -329,4 +329,6 @@ export interface ViewSchedule {
   next_edition: string | null
   read_for: string | null
   visit_minutes: number | null
+  form: string
+  form_due: string | null
 }

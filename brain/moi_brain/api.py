@@ -244,6 +244,12 @@ class ScheduleDoneRequest(BaseModel):
     edition: datetime
 
 
+class FormMadeRequest(BaseModel):
+    view_id: str
+    # The ready time the form was made for.
+    ready: datetime
+
+
 # Which brain process answers: a new one after a restart has a new boot.
 BOOT = uuid.uuid4().hex
 
@@ -687,6 +693,12 @@ def schedule(brain: BrainDep) -> list[ViewSchedule]:
 @router.post("/schedule/done")
 def schedule_done(body: ScheduleDoneRequest, brain: BrainDep) -> dict[str, str]:
     brain.schedule_done(body.view_id, body.edition)
+    return {"status": "done"}
+
+
+@router.post("/schedule/form_made")
+def form_made(body: FormMadeRequest, brain: BrainDep) -> dict[str, str]:
+    brain.form_made(body.view_id, body.ready)
     return {"status": "done"}
 
 

@@ -266,6 +266,10 @@ export interface ViewSchedule {
   next_edition: string | null
   read_for: string | null
   visit_minutes: number | null
+  // A form the view makes ahead by itself ("A podcast, ready Friday at 8"): its words, and the ready time whose
+  // making is due now.
+  form?: string
+  form_due?: string | null
 }
 
 // What a source showed you lately and what passed your rules, from the brain's mirror.

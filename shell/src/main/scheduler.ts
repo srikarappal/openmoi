@@ -15,6 +15,8 @@ const SUMMARIES = "\0summaries"
 export interface SchedulerHooks {
   // Reads for the edition of a view that comes out (or came out) at the given time.
   read(view_id: string, edition: string): Promise<void>
+  // A view's form is to be ready soon ("A podcast, ready Friday at 8"): its sources are read and the form is made.
+  make_ahead?(view_id: string, words: string): Promise<void>
   refresh_active_feeds?(): Promise<void>
   // A watched page is due for another look.
   watch(source: PageSource): Promise<void>
@@ -104,6 +106,7 @@ export class Scheduler {
   private async run_due(): Promise<void> {
     for (const schedule of this.schedules) {
       if (schedule.read_for && !this.running.has(schedule.view_id)) this.read(schedule.view_id, schedule.read_for)
+      if (schedule.form && schedule.form_due) this.make_form(schedule.view_id, schedule.form, schedule.form_due)
       // An edition whose own read is still due (the Mac slept through it) is announced once that read is done.
       if (schedule.edition && schedule.read_for === schedule.edition) continue
       const previous = this.editions.get(schedule.view_id)
@@ -114,6 +117,20 @@ export class Scheduler {
     await this.look_at_watches()
     this.summarize_wanted()
     this.check_packs()
+  }
+
+  // A form made ahead of its time. Made or not, that ready time is marked, so a form that cannot be made (no
+  // voice, nothing to make it from) is not tried again every minute; the next ready time tries anew.
+  private make_form(view_id: string, words: string, due: string): void {
+    const key = `${view_id}\0form`
+    if (!this.hooks.make_ahead || this.running.has(key)) return
+    const run = this.hooks
+      .make_ahead(view_id, words)
+      .catch((error) => this.hooks.failed(`${view_id} could not be made into ${words} ahead of time: ${error instanceof Error ? error.message : String(error)}`))
+      .then(() => this.brain.form_made(view_id, due))
+      .then(ignore, ignore)
+      .finally(() => this.running.delete(key))
+    this.running.set(key, run)
   }
 
   private check_active_feeds(): void {
