@@ -430,6 +430,16 @@ describe("ChatController your data", () => {
   })
 })
 
+describe("ChatController places", () => {
+  it("keeps a place of yours and says how rules may name it", async () => {
+    const set_place = vi.fn(async () => ({ desk: "525 Market St, San Francisco" }))
+    const { chat } = make_chat({ set_place } as unknown as Partial<BrainClient>)
+    await chat.send("/place Desk 525 Market St, San Francisco")
+    expect(set_place).toHaveBeenCalledExactlyOnceWith("desk", "525 Market St, San Francisco")
+    expect(last_reply(chat)).toBe('desk is 525 Market St, San Francisco. Rules may name it now: "add the commute to my desk", "shortest commute first". Travel times come from Apple Maps on this Mac.')
+  })
+})
+
 describe("ChatController apps", () => {
   it("says what openMoi may read on this Mac and asks macOS for one app when you say so", async () => {
     const apps = vi.fn(async (): Promise<{ status: Record<string, string>; message: string }> => ({ status: { calendar: "not_asked", mail: "allowed" }, message: "" }))

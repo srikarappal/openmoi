@@ -90,6 +90,11 @@ export interface CollectionInfo {
   views: Array<string>
 }
 
+export interface Detail {
+  label: string
+  value: string
+}
+
 export interface Drawing {
   lens: string
   width: number
@@ -284,6 +289,7 @@ export interface ViewItem {
   group: string | null
   summary_only: boolean
   rewritten: Record<string, string>
+  details: Array<Detail>
   collections: Array<string>
 }
 

@@ -232,6 +232,11 @@ class Paths:
         return self.logs / "llm_calls.jsonl"
 
     @property
+    def travel_times(self) -> Path:
+        """Minutes between pairs of places, as Apple Maps gave them."""
+        return self.state / "travel_times.json"
+
+    @property
     def tagging_state(self) -> Path:
         return self.state / "tagged_topics.json"
 

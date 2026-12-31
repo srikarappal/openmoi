@@ -6,10 +6,13 @@
 // The app ladder, as built: A system frameworks (EventKit for Calendar), B Apple Events through JXA for scriptable
 // apps (Mail, Notes), and plain folders you opt into for Files. It never clicks or types into another app and never
 // writes to one. A permission is asked only by `request`, one capability at a time; `status` never asks.
+// `travel` asks Apple Maps how long it takes between two places named in words: nothing of yours but those two
+// places leaves this Mac, and it never asks where you are.
 
 import CoreServices
 import EventKit
 import Foundation
+import MapKit
 
 let MAX_BODY = 4000
 let MAX_ITEMS = 200
@@ -22,6 +25,9 @@ let SCRIPT_SECONDS = 20.0
 let MAIL_SECONDS = 40.0
 let MAX_MAIL_BUDGET_MS = 20_000
 let MAX_KNOWN = 20_000
+// Apple Maps gets this long to find a place and this long to find the way.
+let PLACE_SECONDS = 12.0
+let ROUTE_SECONDS = 15.0
 
 struct HelperError: Error {
     let kind: String
@@ -274,6 +280,54 @@ func folder_files(_ args: [String: Any]) throws -> [[String: Any]] {
     return found.sorted { $0.0 > $1.0 }.prefix(limit_of(args, 100)).map { $0.1 }
 }
 
+// MapKit answers on the main run loop: it is turned here until the answer is in or the time is up.
+func wait_for(_ done: () -> Bool, seconds: Double) {
+    let deadline = Date().addingTimeInterval(seconds)
+    while !done() && Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+}
+
+func map_place(_ words: String) throws -> MKMapItem {
+    let request = MKLocalSearch.Request()
+    request.naturalLanguageQuery = words
+    var found: MKMapItem?
+    var done = false
+    MKLocalSearch(request: request).start { response, _ in
+        found = response?.mapItems.first
+        done = true
+    }
+    wait_for({ done }, seconds: PLACE_SECONDS)
+    guard done else { throw HelperError(kind: "unavailable", message: "Apple Maps did not answer") }
+    guard let place = found else { throw HelperError(kind: "not_found", message: "Apple Maps knows no place called \(words)") }
+    return place
+}
+
+// Minutes from one place to another, as Apple Maps estimates them now: {"minutes", "km", "from", "to"}.
+func travel(_ args: [String: Any]) throws -> [String: Any] {
+    guard let from = args["from"] as? String, let to = args["to"] as? String, !from.isEmpty, !to.isEmpty else {
+        throw HelperError(kind: "bad_input", message: "travel needs from and to, each a place in words")
+    }
+    let kinds: [String: MKDirectionsTransportType] = ["driving": .automobile, "transit": .transit, "walking": .walking]
+    guard let kind = kinds[args["by"] as? String ?? "driving"] else {
+        throw HelperError(kind: "bad_input", message: "by must be driving, transit or walking")
+    }
+    let request = MKDirections.Request()
+    request.source = try map_place(from)
+    request.destination = try map_place(to)
+    request.transportType = kind
+    var seconds: Double?
+    var meters = 0.0
+    var done = false
+    MKDirections(request: request).calculateETA { response, _ in
+        seconds = response?.expectedTravelTime
+        meters = response?.distance ?? 0
+        done = true
+    }
+    wait_for({ done }, seconds: ROUTE_SECONDS)
+    guard done else { throw HelperError(kind: "unavailable", message: "Apple Maps did not answer") }
+    guard let found = seconds else { throw HelperError(kind: "not_found", message: "Apple Maps knows no way from \(from) to \(to)") }
+    return ["minutes": Int((found / 60).rounded()), "km": (meters / 100).rounded() / 10, "from": request.source?.name ?? from, "to": request.destination?.name ?? to]
+}
+
 func status() -> [String: String] {
     return [
         "calendar": calendar_status(),
@@ -295,7 +349,7 @@ func request(_ args: [String: Any]) throws -> [String: String] {
 func main() -> Never {
     let arguments = CommandLine.arguments
     guard arguments.count == 2 else {
-        answer(["ok": false, "kind": "bad_input", "error": "usage: moi_mac_helper status|request|calendar|mail|notes|files, with JSON arguments on stdin"])
+        answer(["ok": false, "kind": "bad_input", "error": "usage: moi_mac_helper status|request|calendar|mail|notes|files|travel, with JSON arguments on stdin"])
     }
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let parsed = input.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
@@ -311,6 +365,7 @@ func main() -> Never {
         case "mail": data = try mail_messages(args)
         case "notes": data = try notes_list(args)
         case "files": data = try folder_files(args)
+        case "travel": data = try travel(args)
         default: throw HelperError(kind: "bad_input", message: "unknown command \(arguments[1])")
         }
         answer(["ok": true, "data": data])

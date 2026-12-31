@@ -86,7 +86,7 @@ def test_conditions_take_fixed_fields_or_a_judged_name():
 
 def test_judgments_need_a_simple_name_and_a_real_question():
     assert Judgment(name="pets", question="Pets ok?").answer == "yes_no"
-    assert Judgment(name=" Pets-Allowed ", question="  Pets ok?  ").model_dump() == {"name": "pets_allowed", "question": "Pets ok?", "answer": "yes_no"}
+    assert Judgment(name=" Pets-Allowed ", question="  Pets ok?  ").model_dump() == {"name": "pets_allowed", "question": "Pets ok?", "answer": "yes_no", "to": "", "by": "driving"}
     assert len(Judgment(name="pets", question="Why? " * 100).question) == 200
     for name, question in (("2pets", "Pets ok?"), ("pets", "?"), ("a" * 41, "Pets ok?"), (7, "Pets ok?"), ("pets", None)):
         with pytest.raises(ValidationError):
@@ -182,7 +182,8 @@ def test_the_tag_prompt_asks_questions_only_when_rules_need_them():
     item = make_item("1", "Birthday party at noon")
     assert "questions" not in json.loads(tag_prompt([item], ["politics"])[1]["content"])
     asked = json.loads(tag_prompt([item], ["politics"], [EVENT, PRICE])[1]["content"])["questions"]
-    assert asked == [EVENT.model_dump(), PRICE.model_dump()]
+    # The model is given each question by name with the kind of answer wanted, and nothing about where it leads.
+    assert asked == [{"name": judgment.name, "question": judgment.question, "answer": judgment.answer} for judgment in (EVENT, PRICE)]
 
 
 def test_tagging_answers_every_question_and_keeps_what_the_item_already_holds(tagger):

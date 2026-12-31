@@ -384,6 +384,11 @@ export class BrainClient {
     return this.request("POST", "/form/ask", { view_id, kind, words })
   }
 
+  // A place of yours that rules may name ("desk"); the answer is every place you have, by name.
+  set_place(name: string, address: string): Promise<Record<string, string>> {
+    return this.request("POST", "/memory/place", { name, address })
+  }
+
   // The language a view is shown in from now until openMoi stops ("Spanish"); empty for its own words again.
   async set_language(view_id: string, language: string): Promise<string> {
     return (await this.request<{ language: string }>("POST", "/form/language", { view_id, language })).language

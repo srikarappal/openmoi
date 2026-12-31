@@ -55,7 +55,12 @@ STORES = {"amazon": "https://www.amazon.com/s?k={query}"}
 MAX_NESTING = 4
 MAX_PARTS = 12
 GROUP_FIELDS = ("source_id", "author_handle", "topic", "media_kind", "lang")
-RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite"]
+RuleAction = Literal["hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show", "sort"]
+JudgmentAnswer = Literal["yes_no", "number", "text", "date", "travel_minutes"]
+# Fields a show or sort rule may name besides the declared ones and the judged ones.
+PLAIN_NUMBERS = ("age_hours", "reading_minutes")
+MAX_LABEL = 30
+MAX_UNIT = 10
 REWRITE_TARGETS = ("title", "text")
 MAX_REWRITE_ASK = 300
 # Rules that only make sense for some items: without a when they are dropped.
@@ -101,8 +106,8 @@ lead and target are names from the given sources, only for mentions and enrich; 
 RULES_PROMPT = """You turn rules written in plain words into JSON for openMoi, a personal feed reader.
 Reply with one JSON object: {"rules": [<rule>, ...], "judgments": [<judgment>, ...], "summary": "<one short sentence>"}.
 
-A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>, "target": "title", "text" or null, "ask": <what to write, or null>}.
-An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note" or "rewrite".
+A rule is {"when": <when>, "unless": <when or null>, "do": <action>, "weight": <number>, "count_per_day": <integer or null>, "group_field": <field or null>, "target": "title", "text" or null, "ask": <what to write, or null>, "field": <field or null>, "label": <a word or two, or null>, "unit": <a short unit or null>, "ascending": true or false}.
+An action is "hide", "boost", "demote", "limit", "pin", "group_by", "summarize", "summarize_only", "note", "rewrite", "show" or "sort".
 A when is a condition, or {"all": [<when>, ...]} (every part holds), {"any": [<when>, ...]} (at least one holds) or
 {"not": <when>}. Use a plain condition whenever one is enough; nest only when the words need it ("hide politics unless it
 is from Ars or from someone I know" is unless {"any": [source Ars, author_in known]}).
@@ -122,8 +127,15 @@ Fields:
 <declared fields>
 * judged:<name>: the answer to a question a model answers for every item, for what no field above can say: an event, a job
   change, a price or rent, pets allowed, written to make people angry. Declare each one you use in "judgments" as
-  {"name": "<lowercase_name>", "question": "<a question about one item>", "answer": "yes_no" or "number"}.
+  {"name": "<lowercase_name>", "question": "<a question about one item>", "answer": "yes_no", "number", "text", "date" or "travel_minutes"}.
   A yes_no answer is "yes", "no" or "unknown": test it with eq. A number answer (a price, rent, a count) is tested with gt or lt.
+  A text answer is a few words read from the item ("What battery life did the test measure?"): show it, or test it with contains.
+  A date answer is one day (when a bill is due, a deadline, the day of an event): tested with gt or lt against a number of
+  days from today, so "due within a week" keeps judged:due lt 8 and a day gone by is below 0.
+  A travel_minutes answer is how long it takes from where the item is to a place of the person's: also give "to", the place
+  in their own words ("my desk", "home", "the school"), and "by": "driving", "transit" or "walking" (driving unless they
+  say); the question asks where the item is ("Where is this flat? Reply with its address, or its neighbourhood and
+  city."). It is a number of minutes, tested with gt or lt.
   To keep only items with a property ("only events"), hide the ones judged "no". When one rule keeps several kinds
   ("only events and birthdays"), declare one judgment whose question covers them all ("Is this about an event or a
   birthday?"), so a single hide rule keeps every one of them.
@@ -141,6 +153,10 @@ target says which part and ask says exactly what to write, as an instruction to 
 headline withholds, in at most 14 words", "Say this in plain words a ten year old follows"). "Headlines that say what
 happened", "no clickbait, just tell me" and "rewrite ... as ..." are rewrite rules of the title. when may be null,
 meaning every item: the writer leaves alone what is fine already, so a kind of headline to fix needs no judgment.
+"show" puts a field's value on each card under a short label: field is a declared field or judged:<name>, label a word or
+two ("commute", "due", "battery") and unit what a number counts ("min", "h"), or null. "Add the commute to my desk" is a
+travel_minutes judgment and a show rule for it. "sort" orders the whole view by a field, smallest first when ascending
+is true: "cheapest first", "shortest commute first", "what is due soonest first". For both "when" may be null.
 "unless" or "except" becomes the unless condition.
 Test source_id only when the rule names a whole source ("no X", "at most 20 from YouTube"). A kind of item ("likes and
 trending notifications", "job posts", "ads") is a judgment, never a whole source. For example "Hide likes and trending
@@ -165,7 +181,10 @@ class Judgment(BaseModel):
 
     name: str = Field(pattern=JUDGMENT_NAME.pattern)
     question: str = Field(min_length=3, max_length=MAX_QUESTION)
-    answer: Literal["yes_no", "number"] = "yes_no"
+    answer: JudgmentAnswer = "yes_no"
+    # A travel_minutes answer: the place of yours the minutes lead to, in the rule's own words, and how you go.
+    to: str = Field(default="", max_length=120)
+    by: Literal["driving", "transit", "walking"] = "driving"
 
     @field_validator("name", mode="before")
     @classmethod
@@ -277,6 +296,12 @@ class Rule(BaseModel):
     # A rewrite rule: the part of the item new words take the place of, and what to write, as said to the writer.
     target: str | None = None
     ask: str | None = None
+    # A show or sort rule: the field shown on each card, or the one the view is ordered by; how a card names it,
+    # what its number counts and, for a sort, whether the smallest comes first.
+    field: str | None = None
+    label: str | None = None
+    unit: str | None = None
+    ascending: bool = True
 
     @field_validator("when", "unless")
     @classmethod
@@ -665,7 +690,14 @@ def checked_match(draft: MatchSpec, names: list[str]) -> tuple[MatchSpec, list[s
 
 
 def judged_names(rule: Rule) -> set[str]:
-    return {condition.field.removeprefix(JUDGED_PREFIX) for condition in rule.conditions() if condition.field.startswith(JUDGED_PREFIX)}
+    """The judgments a rule needs answered: the ones it tests and the one it shows or sorts by."""
+    fields = [condition.field for condition in rule.conditions()] + ([rule.field] if rule.field else [])
+    return {field.removeprefix(JUDGED_PREFIX) for field in fields if field.startswith(JUDGED_PREFIX)}
+
+
+def numbered_field(field: str | None) -> bool:
+    """A field a show or sort rule may name: a declared number, a plain one or a judged answer."""
+    return bool(field) and (field in FIELDS or field in PLAIN_NUMBERS or field.startswith(JUDGED_PREFIX))
 
 
 def weighted(rule: Rule) -> Rule:
@@ -687,6 +719,10 @@ def usable_rules(rules: list[Rule], judgments: list[Judgment] | None = None) -> 
             continue
         if rule.do == "rewrite" and (rule.target not in REWRITE_TARGETS or not 3 <= len((rule.ask or "").strip()) <= MAX_REWRITE_ASK):
             continue
+        if rule.do in ("show", "sort") and not numbered_field(rule.field):
+            continue
+        if rule.do == "show":
+            rule = rule.model_copy(update={"label": " ".join((rule.label or "").split())[:MAX_LABEL], "unit": " ".join((rule.unit or "").split())[:MAX_UNIT]})
         usable.append(weighted(rule) if rule.do in ("boost", "demote") else rule)
     used = set().union(*(judged_names(rule) for rule in usable))
     return usable, [declared[name] for name in sorted(used)]

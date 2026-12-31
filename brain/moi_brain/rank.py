@@ -1,13 +1,14 @@
 """Rules plus recency: the whole ranking of the MVP."""
 
+import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from operator import itemgetter
 from typing import Literal
 
 from moi_brain.compile import LESS_PREFIX, AllOf, AnyOf, Condition, NotOf, Rule, When
 from moi_brain.fields import FIELDS, number_of
-from moi_brain.items import JUDGED_PREFIX, Item, ViewItem, site_host, source_matches
+from moi_brain.items import JUDGED_PREFIX, Detail, Item, ViewItem, site_host, source_matches
 from moi_brain.mashups import MAX_RELATED, as_related, site_of
 from moi_brain.ranker import Ranker, features, recency
 from moi_brain.stories import UPDATE_KEY, story_key
@@ -17,6 +18,8 @@ PAGE_SIZE = 30
 PIN_SCORE = 1000.0
 EXPLORE_EVERY = 10
 EXTRA_FIELDS = ("lang", "reading_minutes", "ragebait")
+# A day as a date judgment keeps it.
+ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 RECENT_HOURS = 6.0
 FIELD_LABELS = {"source_id": "source", "author_handle": "author", "author_in": "author", "media_kind": "media", "age_hours": "age", "reading_minutes": "reading time"}
 Order = Literal["recency", "page"]
@@ -82,13 +85,61 @@ def compare_number(value: float, op: str, target: str) -> bool:
     return abs(value - number) < 0.5
 
 
-def judged_number(item: Item, field: str, op: str, target: str) -> bool:
-    """A number judgment compared with the rule's number; an unknown answer never matches either way."""
+def judged_value(item: Item, field: str, now: datetime) -> float | None:
+    """A judged answer as a number: itself, or for a day the days from today until it (a day gone by is below 0);
+    none for words and for an unknown answer."""
+    raw = item.extra.get(field, "")
     try:
-        value = float(item.extra.get(field, ""))
+        return float((date.fromisoformat(raw) - now.astimezone().date()).days) if ISO_DAY.fullmatch(raw) else float(raw)
     except ValueError:
-        return False
-    return compare_number(value, op, target)
+        return None
+
+
+def judged_number(item: Item, field: str, op: str, target: str, now: datetime) -> bool:
+    """A number or day judgment compared with the rule's number; an unknown answer never matches either way."""
+    value = judged_value(item, field, now)
+    return value is not None and compare_number(value, op, target)
+
+
+def field_number(item: Item, field: str, now: datetime) -> float | None:
+    """The number a show or sort rule's field has for an item; none when the item does not state it."""
+    if declared := FIELDS.get(field):
+        return number_of(declared, item.extra)
+    return age_hours(item, now) if field == "age_hours" else judged_value(item, field, now)
+
+
+def day_words(day: str, now: datetime) -> str:
+    """A day as a card says it: Jan 15, and how far off it is."""
+    found = date.fromisoformat(day)
+    away = (found - now.astimezone().date()).days
+    how_far = "today" if away == 0 else "tomorrow" if away == 1 else f"in {away} days" if away > 0 else "yesterday" if away == -1 else f"{-away} days ago"
+    return f"{found.strftime('%b')} {found.day}, {how_far}"
+
+
+def shown_value(item: Item, rule: Rule, now: datetime) -> str:
+    """What a show rule's field says on a card: a day in words, a number with what it counts, or the words
+    themselves; nothing when the item does not state it."""
+    raw = item.extra.get(rule.field or "", "")
+    if ISO_DAY.fullmatch(raw):
+        return day_words(raw, now)
+    number = field_number(item, rule.field or "", now)
+    if number is not None:
+        return f"{int(number) if number.is_integer() else round(number, 1)} {rule.unit or ''}".strip()
+    return "" if raw in ("", "unknown") else raw
+
+
+def details_of(item: Item, rules: list[Rule], now: datetime, circles: Circles) -> list[Detail]:
+    """What show rules put on a card, in their order; a field the item does not state is left out."""
+    shown = [(rule, shown_value(item, rule, now)) for rule in rules if rule.do == "show" and rule.field and applies(rule, item, now, circles)]
+    return [Detail(label=rule.label or "", value=value) for rule, value in shown if value]
+
+
+def sorted_by(entries: list[Scored], rule: Rule, now: datetime) -> list[Scored]:
+    """The view in the order a sort rule asks: by the field's number, smallest first when ascending. Items that do
+    not state it keep their order, after the rest."""
+    numbered = [(field_number(entry[1], rule.field or "", now), entry) for entry in entries]
+    stated = sorted([pair for pair in numbered if pair[0] is not None], key=itemgetter(0), reverse=not rule.ascending)
+    return [entry for _, entry in stated] + [entry for number, entry in numbered if number is None]
 
 
 def matches(when: When | None, item: Item, now: datetime, circles: Circles = NO_CIRCLES) -> bool:
@@ -112,7 +163,7 @@ def condition_holds(condition: Condition, item: Item, now: datetime, circles: Ci
     if condition.field == "age_hours":
         return bool(wanted) and compare_number(age_hours(item, now), condition.op, wanted[0])
     if (condition.field.startswith(JUDGED_PREFIX) or condition.field in EXTRA_FIELDS) and condition.op in ("gt", "lt"):
-        return bool(wanted) and judged_number(item, condition.field, condition.op, wanted[0])
+        return bool(wanted) and judged_number(item, condition.field, condition.op, wanted[0], now)
     if condition.field == "source_id":
         return any(source_matches(item.source_id, value) for value in wanted)
     values = item_values(condition.field, item)
@@ -294,6 +345,9 @@ def rank(
     explored: set[str] = set()
     if trained and explore:
         remaining, explored = with_explore(remaining, learned.top_topics())
+    sorter = next((rule for rule in rules if rule.do == "sort" and rule.field), None)
+    if sorter is not None:
+        remaining = sorted_by(remaining, sorter, now)
     groups = {entry[1].item_id: group_of(entry[1], rules, now, circles) or (people or {}).get(entry[1].item_id) for entry in remaining}
     if any(groups.values()):
         remaining = grouped(remaining, groups)
@@ -304,7 +358,7 @@ def rank(
             plain.append("explore: outside your usual topics")
         summary_only = any(rule.do == "summarize_only" and applies(rule, item, now, circles) for rule in rules)
         related = [as_related(copy, f"same story on {site_of(copy) or copy.source_id}") for copy in copies.get(item.item_id, [])[:MAX_RELATED]]
-        page.append(ViewItem(item=item, reasons=story_reasons(item, also, plain), related=related, group=groups[item.item_id], summary_only=summary_only))
+        page.append(ViewItem(item=item, reasons=story_reasons(item, also, plain), related=related, group=groups[item.item_id], summary_only=summary_only, details=details_of(item, rules, now, circles)))
     return page, len(remaining) > limit
 
 

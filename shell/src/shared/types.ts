@@ -151,6 +151,8 @@ export interface ViewItem {
   summary_only?: boolean
   // The site's own words for each part of the item (title, text) shown rewritten or in another language.
   rewritten?: Record<string, string>
+  // What your show rules put on the card, in their order ("commute", "34 min").
+  details?: Array<{ label: string; value: string }>
   // The collections you keep this item in, such as read_later.
   collections?: string[]
 }

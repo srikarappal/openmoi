@@ -141,6 +141,22 @@ describe("default lens groups and summary only cards", () => {
     expect(document.querySelectorAll(".group")).toHaveLength(0)
   })
 
+  it("puts what your own rules worked out for an item on its card, before the rest", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render(
+      [
+        { ...view_item("a", { title: "Loft", extra: { price_text: "$2,800" } }), details: [{ label: "commute", value: "34 min" }, { label: "due", value: "Jan 15, in 3 days" }] },
+        { ...view_item("b", { title: "Studio" }), details: [{ label: "", value: "14 hours" }] },
+        view_item("c", { title: "Plain" }),
+      ],
+      null,
+    )
+    const document = dom.window.document
+    expect(document.querySelector("[data-item-id='a'] .details")?.textContent).toBe("$2,800 · commute 34 min · due Jan 15, in 3 days")
+    expect(document.querySelector("[data-item-id='b'] .details")?.textContent).toBe("14 hours")
+    expect(document.querySelector("[data-item-id='c'] .details")).toBeNull()
+  })
+
   it("says when words were rewritten and keeps the site's own one click away, without opening the item", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     moi.render([{ ...view_item("a", { title: "La tasa sube", text: "El banco la sube." }), rewritten: { title: "Rates rise", text: "The bank raises them." } }, view_item("b", { title: "Plain" })], null)

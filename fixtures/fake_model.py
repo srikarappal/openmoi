@@ -90,13 +90,29 @@ def kind(payload: dict[str, Any], base_url: str) -> str:
     return json.dumps({"kind": f"{' '.join(words[:2])} stories"})
 
 
+PLACE_IN_WORDS = re.compile(r"\b(?:in|at) ((?:\d+ )?[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*)")
+DAY_IN_WORDS = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+HOURS_IN_WORDS = re.compile(r"\b\d+ hours\b")
+
+
+def read_answer(question: dict[str, Any], said: str) -> str:
+    """What the fake model reads out of an item for a text or date question: the day written in it, the place after
+    "in" or "at" for a question that asks where, a number of hours for any other; unknown when the item has none."""
+    if question["answer"] == "date":
+        found = DAY_IN_WORDS.search(said)
+    else:
+        found = PLACE_IN_WORDS.search(said) if question["question"].lower().startswith("where") else HOURS_IN_WORDS.search(said)
+    return "unknown" if found is None else found.group(found.lastindex or 0)
+
+
 def tag(payload: dict[str, Any], base_url: str) -> str:
     request = request_of(payload)
     tags = []
     for item in request["items"]:
-        words = f"{item['title']} {item['text']}".lower()
+        said = f"{item['title']} {item['text']}"
+        words = said.lower()
         topics = [topic for topic in request["topics"] if any(word in words for word in SYNONYMS.get(topic, (topic,)))]
-        answers = {question["name"]: judge(question["name"], words) for question in request.get("questions", [])}
+        answers = {question["name"]: read_answer(question, said) if question["answer"] in ("text", "date") else judge(question["name"], words) for question in request.get("questions", [])}
         tags.append({"item_id": item["item_id"], "topics": topics, "answers": answers})
     return json.dumps({"tags": tags})
 
@@ -160,11 +176,41 @@ def memory_rule(line: str, do: str) -> dict[str, Any]:
     return {"when": condition("topic", "eq", topic), "do": do, "weight": 3 if do == "boost" else 0}
 
 
+COMMUTE_TO = re.compile(r"commute(?: by \w+)? to ([^.,]+?)(?: by \w+)?(?:[.,]| first|$)")
+DUE_WITHIN = re.compile(r"due (?:in more than|later than) (\d+) days")
+
+
+def computed_rules(text: str) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
+    """Rules about something worked out for each item, with the judgment that works it out: the commute to a place
+    of yours, the day something is due, a battery life read from a review. A line may show it, sort by it or both."""
+    if (match := COMMUTE_TO.search(text)) is not None:
+        by = "transit" if "transit" in text else "walking" if "walk" in text else "driving"
+        judgment = {"name": "commute_minutes", "question": "Where is this? Reply with its address, or its neighbourhood and city.", "answer": "travel_minutes", "to": match.group(1), "by": by}
+        field, shown = "judged:commute_minutes", {"label": "commute", "unit": "min"}
+    elif "due" in text:
+        judgment, field, shown = {"name": "due", "question": "When is this due?", "answer": "date"}, "judged:due", {"label": "due"}
+    elif "battery" in text:
+        judgment, field, shown = {"name": "battery", "question": "What battery life did the test measure?", "answer": "text"}, "judged:battery", {"label": "battery"}
+    else:
+        return None
+    rules = []
+    if (late := DUE_WITHIN.search(text)) is not None:
+        rules.append({"when": condition(field, "gt", int(late.group(1))), "do": "hide"})
+    if any(word in text for word in ("show", "add")):
+        rules.append({"when": None, "do": "show", "field": field, **shown})
+    if "first" in text:
+        rules.append({"when": None, "do": "sort", "field": field, "ascending": "longest" not in text})
+    return rules, judgment
+
+
 def compile_rules(payload: dict[str, Any], base_url: str) -> str:
     request = request_of(payload)
     rules, judgments = [], []
     for line in request["view_rules"]:
-        if (found := judged_rule(line.lower())) is not None:
+        if (computed := computed_rules(line.lower())) is not None:
+            rules += computed[0]
+            judgments.append(computed[1])
+        elif (found := judged_rule(line.lower())) is not None:
             rules.append(found[0])
             judgments.append(found[1])
         elif (rule := view_rule(line)) is not None:

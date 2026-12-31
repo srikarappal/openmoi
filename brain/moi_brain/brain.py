@@ -107,6 +107,7 @@ from moi_brain.relay import RelayHub
 from moi_brain.storage import PACE_WINDOW, KeepChoice, Kept, StorageReport, folder_bytes, pace, settles_at
 from moi_brain.store import Store, rewritten
 from moi_brain.tag import Tagger, is_judged, rule_topics, watch_judgments, watch_list
+from moi_brain.travel import PLACE_NAME, Travel, places, with_place
 from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
 from moi_brain.sharing import MAX_IMPORT, clean_import, people_names, session_reads, share_text, view_name
@@ -127,6 +128,8 @@ VIEW_WINDOW = timedelta(days=7)
 SEEN_KEEP = timedelta(hours=12)
 # A following list is read again after this long; who you follow changes slowly.
 FOLLOWS_EVERY = timedelta(days=7)
+PLACES_FILE = "places.md"
+NO_SUCH_PLACE = 'openMoi does not know where "{to}" is. Say it once: /place desk 525 Market St, San Francisco.'
 NOBODY_KNOWN = "Rules about people you know have no one to go on yet: add a Following source, or people to memory/people.md."
 MIRROR_EVERY = timedelta(days=7)
 SUBSCRIPTIONS_EVERY = timedelta(days=1)
@@ -463,12 +466,13 @@ class Brain:
         self.writer = Writer(self.store, self.gateway, self.changes.publish)
         # The language you asked a view to be shown in (/as Spanish) since openMoi started; empty for its own words.
         self.languages: dict[str, str] = {}
-        self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish)
+        self.mac = MacHelper(mac_helper)
+        self.travel = Travel(self.mac, self.places_text, paths.travel_times)
+        self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish, self.travel)
         self.updater = Updater(self.store, self.gateway, self.changes.publish)
         self.mention_finder = MentionFinder(self.store, self.gateway, self.clock, self.changes.publish)
         # Names a held search found nothing for, by (target, item, name): what the target held then.
         self.held_misses: dict[tuple[str, str, str], tuple[str, int]] = {}
-        self.mac = MacHelper(mac_helper)
         self.editor = Editor(paths, self.gateway)
         self.extractors = ExtractorStore(paths.builtin_extractors, paths.extractors, paths.packs / "extractors")
         self.policies = merged_policy(load_policy(paths.site_policy), installed_pack(paths.packs))
@@ -1770,6 +1774,19 @@ class Brain:
             raise BadInput("Say which form: /as a newspaper, /as a table, /as flashcards.")
         return asked
 
+    def places_text(self) -> str:
+        return read_text(self.paths.memory / PLACES_FILE)
+
+    def set_place(self, name: str, address: str) -> dict[str, str]:
+        """A place of yours that rules may name ("desk"), kept as a line of memory/places.md. Travel times that
+        lead to it are worked out again for what your views show."""
+        name, address = " ".join(name.lower().split()), " ".join(address.split())
+        if not PLACE_NAME.fullmatch(name) or len(address) < 3:
+            raise BadInput("Say a name and where it is: /place desk 525 Market St, San Francisco.")
+        write_atomic(self.paths.memory / PLACES_FILE, with_place(self.places_text(), name, address))
+        self.changes.publish()
+        return places(self.places_text())
+
     def set_language(self, view_id: str, language: str) -> str:
         """The language a view is shown in from now until openMoi stops, as you asked (/as Spanish); no language
         means its own words again, whatever its file says. Returns the language as said back."""
@@ -1938,6 +1955,10 @@ class Brain:
             problems.append(self.tagger.status)
         if not self.writer.healthy:
             problems.append(self.writer.status)
+        travels = [judgment for judgment in compiled.judgments if judgment.answer == "travel_minutes"]
+        problems += [NO_SUCH_PLACE.format(to=judgment.to) for judgment in travels if not self.travel.target(judgment.to)]
+        if travels and self.travel.problem:
+            problems.append(f"Travel times are not worked out: {self.travel.problem}. Building the helper again adds them: sh helper/build.sh.")
         if circles.empty and any(condition.field == "author_in" for rule in compiled.rules for condition in rule.conditions()):
             problems.append(NOBODY_KNOWN)
         problems += self.policy_warnings(compiled) + self.judgment_conflicts(compiled)

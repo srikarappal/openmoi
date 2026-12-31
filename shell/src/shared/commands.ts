@@ -33,6 +33,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
   { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/place", usage: "/place <name> <address>", summary: "a place of yours that rules may name: /place desk 525 Market St, San Francisco, then \"add the commute to my desk\"" },
   { name: "/as", usage: "/as <a newspaper | a table | flashcards | any form | a digest | audio | a video | a poster | cards>", summary: "this view in another form: drawn another way, or made into something to read, hear or watch" },
   { name: "/google", usage: "/google [connect]", summary: "sign in to Google in your browser so YouTube subscriptions come from your account" },
   { name: "/help", usage: "/help", summary: "list the commands" },
@@ -63,6 +64,7 @@ export type ChatCommand =
   | { kind: "backup" }
   | { kind: "delete_everything"; confirmed: boolean }
   | { kind: "allow"; capability: AppCapability | null }
+  | { kind: "place"; name: string; address: string }
   | { kind: "as"; words: string }
   | { kind: "google"; connect: boolean }
   | { kind: "help" }
@@ -161,6 +163,8 @@ export function parse_chat(input: string): ChatCommand {
     const capability = words[0].toLowerCase()
     return words.length === 1 && is_capability(capability) ? { kind: "allow", capability } : usage_error(command)
   }
+  // A place has a one word name; the rest of the line is where it is.
+  if (command === "/place") return words.length >= 2 ? { kind: "place", name: words[0].toLowerCase(), address: words.slice(1).join(" ").slice(0, 200) } : usage_error(command)
   if (command === "/as") return words.length ? { kind: "as", words: words.join(" ").slice(0, 300) } : usage_error(command)
   if (command === "/google") return words.length === 0 || (words.length === 1 && words[0] === "connect") ? { kind: "google", connect: words[0] === "connect" } : usage_error(command)
   if (command === "/help") return { kind: "help" }

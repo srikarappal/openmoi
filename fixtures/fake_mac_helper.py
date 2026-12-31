@@ -84,6 +84,13 @@ def main() -> None:
         if status.get(command, "not_asked") != "allowed":
             answer({"ok": False, "kind": "permission", "error": f"{command.title()} access is {status.get(command, 'not_asked')}"})
         answer({"ok": True, "data": DATA_COMMANDS[command](world.get(command, []), args)})
+    if command == "travel":
+        # Minutes that follow from the two places alone, so a test knows them; a place called Nowhere is not on the map.
+        start, end = str(args.get("from", "")), str(args.get("to", ""))
+        if "nowhere" in f"{start} {end}".lower():
+            answer({"ok": False, "kind": "not_found", "error": f"Apple Maps knows no way from {start} to {end}"})
+        pace = {"driving": 1, "transit": 2, "walking": 10}.get(args.get("by", "driving"), 1)
+        answer({"ok": True, "data": {"minutes": (len(start) + len(end)) * pace, "km": len(start), "from": start, "to": end}})
     if command == "files":
         folders = args.get("folders") or []
         if not folders:

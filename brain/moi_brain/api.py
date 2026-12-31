@@ -111,6 +111,12 @@ class FormAskRequest(BaseModel):
     words: str = Field(min_length=1, max_length=300)
 
 
+class PlaceRequest(BaseModel):
+    # What you call it ("desk") and where it is.
+    name: str = Field(min_length=1, max_length=40)
+    address: str = Field(min_length=3, max_length=200)
+
+
 class LanguageRequest(BaseModel):
     view_id: str
     # A language by name ("Spanish"); empty for the view's own words.
@@ -708,6 +714,11 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.post("/memory/place")
+def set_place(body: PlaceRequest, brain: BrainDep) -> dict[str, str]:
+    return brain.set_place(body.name, body.address)
 
 
 @router.post("/form/language")

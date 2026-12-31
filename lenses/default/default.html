@@ -344,7 +344,9 @@
     if (own) body.append(own)
     if (item.image_url && person) body.append(picture(item))
     body.append(...summary_parts(item, view_item.summary_only))
-    const details = [...chosen_details(item), item.extra.rating_text, item.extra.when, item.extra.location, item.extra.site].filter(Boolean)
+    // What your own rules put on the card ("commute 34 min", "due Jan 15, in 3 days") comes first.
+    const yours = (view_item.details || []).map((detail) => [detail.label, detail.value].filter(Boolean).join(" "))
+    const details = [...yours, ...chosen_details(item), item.extra.rating_text, item.extra.when, item.extra.location, item.extra.site].filter(Boolean)
     if (item.extra.price_text || details.length) {
       const line = element("div", "details")
       if (item.extra.price_text) line.append(element("span", "price", item.extra.price_text))

@@ -179,6 +179,11 @@ export class ChatController {
       case "as":
         this.hooks.make_as(view_id, command.words)
         return
+      case "place": {
+        const places = await this.brain.set_place(command.name, command.address)
+        this.say(`${command.name} is ${places[command.name] ?? command.address}. Rules may name it now: "add the commute to my ${command.name}", "shortest commute first". Travel times come from Apple Maps on this Mac.`)
+        return
+      }
       case "backup": {
         const { path } = await this.hooks.track("Saving everything", () => this.brain.export_everything())
         this.hooks.show_file(path)

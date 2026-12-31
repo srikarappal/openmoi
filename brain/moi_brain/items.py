@@ -76,6 +76,13 @@ class Mention(BaseModel):
     can_look_up: bool = False
 
 
+class Detail(BaseModel):
+    """One thing a show rule puts on a card: what it is called and what it says ("commute", "34 min")."""
+
+    label: str = ""
+    value: str
+
+
 class ViewItem(BaseModel):
     item: Item
     reasons: list[str] = Field(default_factory=list)
@@ -87,6 +94,8 @@ class ViewItem(BaseModel):
     summary_only: bool = False
     # The site's own words for each part of the item (title, text) shown rewritten or in another language.
     rewritten: dict[str, str] = Field(default_factory=dict)
+    # What your show rules put on the card, in their order.
+    details: list[Detail] = Field(default_factory=list)
     # The collections you keep this item in, such as read_later.
     collections: list[str] = Field(default_factory=list)
 
