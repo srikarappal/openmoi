@@ -94,6 +94,10 @@
   .grid .foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
   .foot [hidden] { display: none; }
   .acts, .row { display: flex; align-items: center; gap: 0 2px; min-width: 0; }
+  .make { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .make summary { cursor: pointer; list-style: none; padding: 4px 6px; }
+  .make summary::-webkit-details-marker { display: none; }
+  .make button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 6px; cursor: pointer; text-decoration: underline; }
   .acts { flex-wrap: wrap; }
   .acts:has(.reply_box:not([hidden])) { flex: 1 1 100%; }
   .row { flex: 1; }
@@ -236,6 +240,24 @@
     return button
   }
 
+  // One item in another form, to read, hear or watch: the maker /as uses, with only this item.
+  function make_menu(item) {
+    const menu = element("details", "make")
+    menu.append(element("summary", "", "As…"))
+    for (const [label, words] of [["A digest", "a digest"], ["Audio", "audio"], ["A video", "a video"], ["A poster", "a poster"]]) {
+      const choice = element("button", "", label)
+      choice.type = "button"
+      choice.addEventListener("click", () => {
+        menu.open = false
+        moi.make(item.item_id, words)
+      })
+      menu.append(choice)
+    }
+    // Choosing a form is not opening the item.
+    menu.addEventListener("click", (event) => event.stopPropagation())
+    return menu
+  }
+
   function name_tool(button, label) {
     button.querySelector(".label").textContent = label
     button.title = label
@@ -368,6 +390,7 @@
     // Keeping a card is named for what the card is: a video to watch, a thing with a price to have, the rest to read.
     row.append(save_button(item, video ? "watch_later" : product ? "wishlist" : "read_later", view_item.collections || []))
     if (item.extra.blocks) row.append(read_here_button(node, item))
+    if (moi.make) row.append(make_menu(item))
     if (video) {
       const play = tool("play", "play", "Play here")
       play.addEventListener("click", (event) => {
@@ -550,8 +573,14 @@
         image.src = block.src
         image.referrerPolicy = "no-referrer"
         nodes.push(image)
+      } else if (block.text && block.type === "li") {
+        // A list item belongs in a list: the ones that follow each other share one.
+        const last = nodes[nodes.length - 1]
+        const list = last && last.tagName === "UL" ? last : element("ul", "")
+        if (list !== last) nodes.push(list)
+        list.append(element("li", "", block.text))
       } else if (block.text) {
-        const tags = { h: "h2", quote: "blockquote", li: "li" }
+        const tags = { h: "h2", quote: "blockquote" }
         nodes.push(element(tags[block.type] || "p", "", block.text))
       }
     }

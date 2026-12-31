@@ -176,6 +176,7 @@ describe("parse_lens_message", () => {
     [{ type: "act", item_id: "a", action: "like" }, { type: "act", item_id: "a", action: "like", text: "" }],
     [{ type: "act", item_id: "a", action: "reply", text: "hi" }, { type: "act", item_id: "a", action: "reply", text: "hi" }],
     [{ type: "lookup", item_id: "a", entity: "Instant Pot Duo", x: 1 }, { type: "lookup", item_id: "a", entity: "Instant Pot Duo" }],
+    [{ type: "make", item_id: "a", words: " a two minute video ", x: 1 }, { type: "make", item_id: "a", words: "a two minute video" }],
   ])("accepts %j", (raw, expected) => {
     expect(parse_lens_message(raw)).toEqual(expected)
   })
@@ -200,6 +201,11 @@ describe("parse_lens_message", () => {
     { type: "act", item_id: "a", action: "Place Order" },
     { type: "act", item_id: "a", action: "like", text: "x".repeat(6000) },
     { type: "act", item_id: "a" },
+    { type: "make", item_id: "a" },
+    { type: "make", item_id: "a", words: "x" },
+    { type: "make", item_id: "a", words: "a digest; rm -rf <b>" },
+    { type: "make", item_id: "a", words: "w".repeat(121) },
+    { type: "make", words: "a digest" },
     { type: "lookup", item_id: "a" },
     { type: "lookup", item_id: "a", entity: "   " },
     { type: "lookup", item_id: "a", entity: "x".repeat(101) },

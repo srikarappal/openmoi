@@ -1,8 +1,14 @@
 """Integration for M3: generated lenses, generated extractors and Mine pages ranked by site views."""
 
 import json
+from datetime import UTC, datetime, timedelta
 
-from conftest import wait_until_refreshed
+from conftest import TOKEN, wait_until_refreshed
+from fastapi.testclient import TestClient
+from helpers import FixedClock
+
+from moi_brain.api import create_app
+from moi_brain.brain import Brain
 
 SHOP_RECORDS = [
     {"native_id": "B0001", "url": "/dp/B0001", "title": "Dimmable LED desk lamp with USB port", "extra.price_text": "$24.99"},
@@ -236,3 +242,76 @@ def test_a_form_is_kept_per_page_kind_of_a_site(client):
     assert client.get("/lens/site_shop.example", params={"kind": "listing", "form": "one honest table"}).text == made["html"]
     assert "Form:" not in client.get("/lens/site_shop.example", params={"kind": "article", "form": "one honest table"}).text
     assert "Form:" not in client.get("/lens/site_shop.example", params={"kind": "listing"}).text
+
+
+def sheet_calls(services) -> list[dict]:
+    return [json.loads(call["payload"]["messages"][1]["content"]) for call in services.model_calls("script") if "needs" in json.loads(call["payload"]["messages"][1]["content"])]
+
+
+def keep_form(client, view_id: str, form: str, kind: str = "feed") -> str:
+    made = client.post("/lens/generate", json={"view_id": view_id, "kind": kind, "form": form}).json()
+    client.post("/lens/accept", json={"view_id": view_id, "kind": kind, "html": made["html"], "form": form})
+    return made["html"]
+
+
+def test_a_form_that_asks_for_a_script_gets_one_written_once_for_the_items_it_draws(client, services):
+    client.post("/refresh", json={"view_id": "feed"})
+    wait_until_refreshed(client)
+    # Nothing kept for the form yet, or a form that draws from the items alone: nothing is written.
+    assert client.post("/form/sheet", json={"view_id": "feed", "form": "flashcards"}).json() == {"script": None}
+    keep_form(client, "feed", "a newspaper")
+    assert client.post("/form/sheet", json={"view_id": "feed", "form": "a newspaper"}).json() == {"script": None}
+    assert sheet_calls(services) == []
+    assert 'id="moi-script"' in keep_form(client, "feed", "flashcards")
+    sheet = client.post("/form/sheet", json={"view_id": "feed", "form": "flashcards"}).json()["script"]
+    assert sheet["title"] == "Feed as flashcards" and len(sheet["scenes"]) == 4
+    assert sheet["scenes"][0]["heading"].startswith("What about ") and sheet["scenes"][0]["narration"].startswith("From ")
+    # Each part points at the item it is from, by id, and no number is left over.
+    page_ids = [entry["item"]["item_id"] for entry in client.post("/view/feed", json={}).json()["items"]]
+    assert all(len(scene["item_ids"]) == 1 and scene["item_ids"][0] in page_ids and scene["items"] == [] for scene in sheet["scenes"])
+    [asked] = sheet_calls(services)
+    assert (asked["needs"], asked["parts"], asked["asked_for"], asked["view"]) == ("A question each item answers, and its answer.", 4, "flashcards", "Feed")
+    assert "http" not in json.dumps(asked["items"]) and {"n", "from", "author", "title", "text"} == set(asked["items"][0])
+    # The same items again: what was written is given back.
+    assert client.post("/form/sheet", json={"view_id": "feed", "form": "Flashcards"}).json()["script"] == sheet
+    assert len(sheet_calls(services)) == 1
+    assert client.post("/form/sheet", json={"view_id": "feed", "form": "a two minute video"}).status_code == 400
+
+
+def test_one_item_alone_is_given_whole_and_gives_many_parts(client, services, brain):
+    lecture = "Light is a wave. It is also a particle. Nobody finds this easy. It is still true."
+    [item] = client.post("/ingest", json={"source_id": "site:school.example", "records": [{"native_id": "l1", "url": "https://school.example/l1", "title": "Lecture one"}]}).json()["items"]
+    brain.store.update_extra(item["item_id"], {"blocks": json.dumps([{"type": "p", "text": sentence} for sentence in lecture.split(". ")])})
+    keep_form(client, "site_school.example", "flashcards", "article")
+    body = {"view_id": "site_school.example", "kind": "article", "form": "flashcards", "item_ids": [item["item_id"]]}
+    sheet = client.post("/form/sheet", json=body).json()["script"]
+    # A page turned into your own is in no view's sources: its item is taken as named, and read whole.
+    assert [scene["heading"] for scene in sheet["scenes"]] == [f"Part {number} of Lecture one?" for number in range(1, 5)]
+    assert sheet["scenes"][1]["narration"] == "It is also a particle" and sheet["scenes"][3]["item_ids"] == [item["item_id"]]
+    assert "Nobody finds this easy" in sheet_calls(services)[-1]["items"][0]["text"]
+    assert client.post("/form/sheet", json=body).json()["script"] == sheet
+    assert len(sheet_calls(services)) == 1
+    # A made form of the same page finds its item too.
+    state = client.post("/rendition", json={"view_id": "site_school.example", "words": "a digest", "item_ids": [item["item_id"]]}).json()
+    assert state["status"] == "working" and state["step"] == "script"
+    assert client.post(f"/rendition/{state['rendition_id']}/step", json={}).json()["script"]["scenes"]
+
+
+def test_a_view_that_keeps_getting_items_has_its_script_written_again_only_after_a_rest(paths, settings, services):
+    clock = FixedClock(datetime.now(UTC))
+    brain = Brain(paths, settings, youtube_base=services.base_url, clock=clock)
+    client = TestClient(create_app(brain, TOKEN), headers={"x-moi-token": TOKEN})
+    try:
+        client.post("/refresh", json={"view_id": "feed"})
+        wait_until_refreshed(client)
+        keep_form(client, "feed", "flashcards")
+        first = client.post("/form/sheet", json={"view_id": "feed", "form": "flashcards"}).json()["script"]
+        client.post("/ingest", json={"source_id": "rss:tech", "records": [{"native_id": "new1", "url": "https://example.com/new1", "title": "Something new"}]})
+        wait_until_refreshed(client)
+        assert client.post("/form/sheet", json={"view_id": "feed", "form": "flashcards"}).json()["script"] == first
+        assert len(sheet_calls(services)) == 1
+        clock.moment += timedelta(minutes=31)
+        client.post("/form/sheet", json={"view_id": "feed", "form": "flashcards"})
+        assert len(sheet_calls(services)) == 2
+    finally:
+        brain.http.close()

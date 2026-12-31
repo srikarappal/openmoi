@@ -141,6 +141,28 @@ describe("default lens groups and summary only cards", () => {
     expect(document.querySelectorAll(".group")).toHaveLength(0)
   })
 
+  it("draws an article's list items inside lists, the ones that follow each other in one", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    const blocks = [{ type: "p", text: "Before" }, { type: "li", text: "One" }, { type: "li", text: "Two" }, { type: "p", text: "Between" }, { type: "li", text: "Three" }]
+    moi.render([view_item("a", { kind: "article", source_id: "site:news.example.com", title: "Long read", extra: { blocks: JSON.stringify(blocks) } })], null)
+    const document = dom.window.document
+    const lists = Array.from(document.querySelectorAll("article.reader ul"), (list) => Array.from(list.children, (node) => `${node.tagName}:${node.textContent}`))
+    expect(lists).toEqual([["LI:One", "LI:Two"], ["LI:Three"]])
+    // No list item stands outside a list.
+    expect(Array.from(document.querySelectorAll("li")).every((node) => node.parentElement?.tagName === "UL")).toBe(true)
+  })
+
+  it("offers one item in another form from its card, without opening it", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([view_item("a", { title: "Long read" })], null)
+    const menu = dom.window.document.querySelector("[data-item-id='a'] details.make") as HTMLDetailsElement
+    expect(menu.querySelector("summary")?.textContent).toBe("As…")
+    expect(Array.from(menu.querySelectorAll("button"), (button) => button.textContent)).toEqual(["A digest", "Audio", "A video", "A poster"])
+    ;(menu.querySelectorAll("button")[2] as HTMLElement).click()
+    expect(moi.sent.filter((message) => message.type !== "ready")).toEqual([{ type: "make", item_id: "a", words: "a video" }])
+    expect(menu.open).toBe(false)
+  })
+
   it("puts what your own rules worked out for an item on its card, before the rest", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     moi.render(

@@ -25,6 +25,7 @@ TOKEN_NAME = re.compile(r"(--[\w-]+)\s*:")
 MAX_EDITS = 40
 HELPER_API = """moi.on_render((items, cursor, note, title) => {})   replace everything with these items. Optional note and view title are plain text.
 moi.on_append((items, cursor) => {})   add these items below, skipping item ids already shown
+moi.on_sheet((sheet) => {})            only for a form that asked for a script: what openMoi wrote for it, after a render
 moi.ready()                            call once after registering both listeners; the host then sends the first render
 moi.open(item_id)                      open the original
 moi.more(cursor)                       ask for the next page when cursor is not null and the end of the list is visible,
@@ -37,6 +38,8 @@ moi.save(item_id, list) / moi.unsave(item_id, list)  keep the item in a list of 
                                        click only). Name the list and its button for what the item is: "wishlist" and
                                        Save for a thing with a price (extra.price_text), "watch_later" and Watch later
                                        for a video, "read_later" and Read later for the rest
+moi.make(item_id, words)               make this one item into a form openMoi makes: words is "a digest", "audio", "a video"
+                                       or "a poster" (on a click only, from a small menu on the item)
 moi.lookup(item_id, entity)            look up a name the item mentions (from mentions, when can_look_up) in the view's
                                        store: one search page; call it from the click on a button with data-action
                                        "look_up" and data-entity set to the name, inside the item's data-item-id element
@@ -103,7 +106,8 @@ Reply with one JSON object: {"matches": true or false, "problem": "<what does no
 FORM_ASK = """Draw this view as: {words}.
 Design the whole page as that form, with the structure and the furniture people know it by. A newspaper has a nameplate with the view's title, a lead story and columns of shorter ones. A table has a header row and one row an item, with a column for each field worth comparing. Flashcards show one side and turn over on a click. A timeline runs along the items' dates. Large type shows a few words a screen. A comic is panels with captions and speech.
 Show every item you are given, in the order given, each in an element carrying its data-item-id; the first ones may be larger. Make up no content: every word and picture comes from the fields of the items.
-A click that only turns a card over, sorts a column or opens a panel must not open the item: there, only its title or a control named for it calls moi.open."""
+A click that only turns a card over, sorts a column or opens a panel must not open the item: there, only its title or a control named for it calls moi.open.
+When the form needs words the items do not have (a flashcard's question and answer, the sides of a debate, the day in one sentence), ask for a script: put <script type="application/json" id="moi-script">{{"ask": "<what each part holds, in one sentence>", "scenes": <how many parts, 1 to 12>}}</script> in the page and register moi.on_sheet((sheet) => {{}}). openMoi writes the script from the items and hands it over after a render as sheet.script = {{"title": "...", "scenes": [{{"heading": "...", "narration": "...", "points": ["..."], "item_ids": ["..."]}}]}}: draw the form from it then, a click on a part's heading opening the first of its items. Until it comes, and when it never comes, draw the items' own words, so the page is never empty; every item keeps an element with its data-item-id either way."""
 
 
 def form_layout(words: str) -> str:

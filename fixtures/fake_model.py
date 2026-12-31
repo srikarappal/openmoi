@@ -422,9 +422,29 @@ def form_lens(payload: dict[str, Any], base_url: str) -> str:
     if "BROKEN" in words or ("FIXABLE" in words and not request["last_error"]):
         return BROKEN_LENS
     banner = f'<div id="look" data-kind="{request["kind"]}" data-form="{html.escape(words)}">Form: {html.escape(words)}</div>'
-    return "Here is your lens:\n```html\n" + request["example_lens"].replace("<body>", f"<body>{banner}", 1) + "\n```"
+    lens = request["example_lens"].replace("<body>", f"<body>{banner}", 1)
+    # A form that needs words of its own asks for a script and draws it above the items when it comes.
+    if any(word in words.lower() for word in ("flashcards", "debate", "sentence")):
+        lens = lens.replace("</body>", f"{SHEET_PARTS}</body>", 1)
+    return "Here is your lens:\n```html\n" + lens + "\n```"
 
 
+SHEET_PARTS = """<script type="application/json" id="moi-script">{"ask": "A question each item answers, and its answer.", "scenes": 4}</script>
+<script>
+moi.on_sheet((sheet) => {
+  for (const old of document.querySelectorAll(".sheet")) old.remove()
+  const page = document.createElement("section")
+  page.className = "sheet"
+  page.dataset.title = sheet.script.title
+  for (const scene of sheet.script.scenes) {
+    const part = document.createElement("p")
+    part.className = "sheet_part"
+    part.textContent = scene.heading + " " + scene.narration
+    page.append(part)
+  }
+  document.getElementById("look").after(page)
+})
+</script>"""
 LOOK_BANNER = re.compile(r'<div id="look"[^>]*>[^<]*</div>')
 
 
@@ -559,11 +579,23 @@ def script(payload: dict[str, Any], base_url: str) -> str:
     """A script with the number of scenes asked for: one item a scene, its title as the heading, where it is from
     and its title as the words spoken."""
     request = request_of(payload)
+    if "needs" in request:
+        return json.dumps({"title": f"{request['view']} as {request['asked_for']}", "scenes": sheet_parts(request)})
     scenes = [
         {"heading": item["title"][:60] or item["text"][:60], "narration": f"From {item['from']}: {item['title'] or item['text'][:80]}.", "points": [item["author"]] if item["author"] else [], "items": [item["n"]]}
         for item in request["items"][: request["scenes"]]
     ]
     return json.dumps({"title": f"{request['view']} in brief", "scenes": scenes})
+
+
+def sheet_parts(request: dict[str, Any]) -> list[dict[str, Any]]:
+    """What an open form asked to have written: a part an item, its title asked as a question and its words the
+    answer. One item alone gives a part for each of its sentences, as a lecture gives many flashcards."""
+    items = request["items"]
+    if len(items) == 1:
+        sentences = [sentence.strip() for sentence in re.split(r"(?<=[.!?])\s+|\n+", items[0]["text"]) if sentence.strip()]
+        return [{"heading": f"Part {number} of {items[0]['title']}?", "narration": sentence, "points": [], "items": [1]} for number, sentence in enumerate(sentences[: request["parts"]], 1)]
+    return [{"heading": f"What about {item['title'] or item['text'][:40]}?", "narration": f"From {item['from']}: {item['text'][:80] or item['title']}.", "points": [], "items": [item["n"]]} for item in items[: request["parts"]]]
 
 
 HANDLERS = {"script": script, "echo": echo, "kind": kind, "tag": tag, "compile_rules": compile_rules, "edit": edit, "lens": lens, "form_lens": form_lens, "write": write, "lens_patch": lens_patch, "judge_lens": judge_lens, "ask": ask, "agent_plan": agent_plan, "agent_read": agent_read, "agent_compose": agent_compose, "compile_match": compile_match, "mentions": mentions, "extractor": extractor, "update": update, "summarize": summarize, "oracle": oracle}

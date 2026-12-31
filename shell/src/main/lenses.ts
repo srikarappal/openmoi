@@ -1,7 +1,7 @@
 // Lens views: each shows one view (or one Mine page) through sandboxed generated HTML.
 import { ipcMain, WebContentsView } from "electron"
 import { lens_data_url, parse_lens_message, with_media } from "../shared/lens_doc"
-import type { HostToLens, Item, LensToHost, ViewItem } from "../shared/types"
+import type { HostToLens, Item, LensToHost, Sheet, ViewItem } from "../shared/types"
 import type { ViewHost } from "./host"
 import { forget_media, media_url } from "./media"
 import { forget_lens, lens_preferences } from "./sessions"
@@ -9,7 +9,7 @@ import { forget_lens, lens_preferences } from "./sessions"
 // A lens may open an item or ask for less like it at most this often: a click, not a script looping over items.
 // Less like this is paced per item (2 s) and per lens (one every 500 ms), so two different items in a row both count
 // but a lens firing it for every item does not.
-const ACTION_INTERVAL_MS: Partial<Record<LensToHost["type"], number>> = { open: 800, play: 800, less_like_this: 2_000, save: 300, unsave: 300, highlight: 500, act: 800, lookup: 800 }
+const ACTION_INTERVAL_MS: Partial<Record<LensToHost["type"], number>> = { open: 800, play: 800, less_like_this: 2_000, save: 300, unsave: 300, highlight: 500, act: 800, lookup: 800, make: 2_000 }
 const LESS_LIKE_THIS_PER_LENS_MS = 500
 // Actions, saves and less like this are paced per item; across items only this short gap per lens, so clicking two
 // cards in a row counts but a lens firing one for every item does not.
@@ -65,7 +65,7 @@ function is_its_control(found: Control | null, message: Bound): boolean {
   if (!found || found.item_id !== message.item_id) return false
   return message.type === "act" ? found.action === message.action : found.action === "look_up" && found.entity === message.entity
 }
-const NEEDS_GESTURE = new Set<LensToHost["type"]>(["open", "play", "less_like_this", "save", "unsave", "highlight", "act", "lookup"])
+const NEEDS_GESTURE = new Set<LensToHost["type"]>(["open", "play", "less_like_this", "save", "unsave", "highlight", "act", "lookup", "make"])
 
 export class LensContext {
   readonly rendered = new Map<string, Item>()
@@ -100,6 +100,11 @@ export class LensContext {
       if (view_item.collections) this.collections.set(view_item.item.item_id, view_item.collections)
     }
     this.view.webContents.send("moi:lens", { ...message, items: with_media(items, (url) => media_url(contents_id, url)) })
+  }
+
+  // What openMoi wrote for the lens of a form that asked for a script; it changes no item.
+  send_sheet(sheet: Sheet): void {
+    this.view.webContents.send("moi:lens_sheet", sheet)
   }
 
   // Runs page fetches one at a time so concurrent refreshes and scrolls never append the same items twice.

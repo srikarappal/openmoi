@@ -57,6 +57,11 @@ export interface Script {
   scenes: ScriptScene[]
 }
 
+// What openMoi wrote for the lens of an open form that asked for it; no script when the lens draws from the items alone.
+export interface Sheet {
+  script: Script | null
+}
+
 // What a scene's page is told besides its heading and items: where it is in the script and the lines to show.
 export interface SceneInfo {
   index: number
@@ -355,6 +360,8 @@ export type LensToHost =
   | { type: "highlight"; item_id: string; quote: string; note: string }
   | { type: "act"; item_id: string; action: string; text: string }
   | { type: "lookup"; item_id: string; entity: string }
+  // One item made into a form (a digest, audio, a video, a poster), as the words say.
+  | { type: "make"; item_id: string; words: string }
 
 export type PageOp = "info" | "challenge" | "extract" | "scroll" | "skeleton" | "readability" | "text" | "transcript" | "structured"
 

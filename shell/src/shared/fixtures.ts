@@ -1,6 +1,6 @@
 // Synthetic items that exercise a lens: every kind, missing fields, long text, right to left scripts. Used by the lens
 // test gate and unit tests; nothing here is yours, so a hosted model may see a screenshot of it.
-import type { Item, ItemKind, LensKind, ViewItem } from "./types"
+import type { Item, ItemKind, LensKind, Sheet, ViewItem } from "./types"
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
 const FEED_KINDS: ItemKind[] = ["post", "article", "video", "post", "link"]
@@ -91,6 +91,22 @@ function rtl_article(): ViewItem {
     { type: "li", text: "عنصر في قائمة" },
   ]
   return synthetic_item("article_rtl", { kind: "article", source_id: "site:news.example.com", title: "مقال تجريبي", author_name: "مريم", extra: { blocks: JSON.stringify(blocks) } })
+}
+
+// A lens says it needs a script written before it can draw its form.
+export function asks_for_script(html: string): boolean {
+  return /<script[^>]*\bid=["']moi-script["']/i.test(html)
+}
+
+// A made up script over some items, for a lens that asked for one: a few parts, each from one item.
+export function synthetic_sheet(items: ViewItem[]): Sheet {
+  const scenes = items.slice(0, 3).map((entry, index) => ({
+    heading: `What does part ${index + 1} say?`,
+    narration: `It says what ${entry.item.title || "the item"} says, in a full sentence or two.`,
+    points: ["A short line", "Another short line"],
+    item_ids: [entry.item.item_id],
+  }))
+  return { script: { title: "A made up script", scenes } }
 }
 
 // What the test gate renders, in order: nothing, one item, 50 timed, the hard cases, then 500.

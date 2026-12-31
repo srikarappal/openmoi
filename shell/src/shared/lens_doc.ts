@@ -102,6 +102,10 @@ export function parse_lens_message(raw: unknown): LensToHost | null {
     case "lookup":
       if (!is_id(message.item_id) || typeof message.entity !== "string" || !message.entity.trim() || message.entity.length > MAX_ENTITY_LENGTH) return null
       return { type: "lookup", item_id: message.item_id, entity: message.entity }
+    case "make":
+      // The words name a form in plain letters ("a digest", "a two minute video"); nothing else goes to the maker.
+      if (!is_id(message.item_id) || typeof message.words !== "string" || !/^[\p{L}\p{N} ,.'-]{2,120}$/u.test(message.words)) return null
+      return { type: "make", item_id: message.item_id, words: message.words.trim() }
     case "highlight":
       if (!is_id(message.item_id) || !is_text(message.quote) || !is_text(message.note) || !(message.quote || message.note)) return null
       return { type: "highlight", item_id: message.item_id, quote: message.quote, note: message.note }

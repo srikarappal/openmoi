@@ -1,22 +1,33 @@
 import { describe, expect, it, vi } from "vitest"
 import { OpenForms } from "../../src/main/open_forms"
-import type { FormAsk } from "../../src/shared/types"
+import type { FormAsk, LensKind, Sheet } from "../../src/shared/types"
+import { Tracked } from "./tracked"
 
 function ask_of(kind: FormAsk["kind"], words: string, stale = false, language = ""): FormAsk {
   return { kind, words, language, made_for: kind === "open" ? "ask1" : "", stale }
 }
 
 function make_forms(answers: FormAsk[], own = "", own_language = "") {
-  const brain = { form_ask: vi.fn(async () => answers.shift() as FormAsk), set_language: vi.fn(async (_view_id: string, language: string) => language) }
+  const brain = {
+    form_ask: vi.fn(async () => answers.shift() as FormAsk),
+    set_language: vi.fn(async (_view_id: string, language: string) => language),
+    form_sheet: vi.fn(async (): Promise<Sheet> => ({ script: null })),
+  }
+  const { labels, track } = new Tracked()
   const hooks = {
     say: vi.fn(),
     title: (view_id: string) => (view_id === "feed" ? "Feed" : view_id),
     own: vi.fn(() => own),
     language: vi.fn(() => own_language),
+    kind: vi.fn((view_id: string): LensKind => (view_id.startsWith("site_") ? "listing" : "feed")),
+    item_ids: vi.fn((view_id: string) => (view_id.startsWith("site_") ? ["p1", "p2"] : [])),
     make: vi.fn(),
     write: vi.fn(async () => {}),
     reload: vi.fn(async () => {}),
     redraw: vi.fn(async () => {}),
+    send_sheet: vi.fn(),
+    track,
+    labels,
   }
   return { forms: new OpenForms(brain, hooks), brain, hooks }
 }
@@ -30,7 +41,7 @@ describe("OpenForms", () => {
     const { forms, brain, hooks } = make_forms([ask_of("made", "a two minute video")])
     await forms.ask("feed", "a two minute video")
     expect(brain.form_ask).toHaveBeenCalledWith("feed", "feed", "a two minute video")
-    expect(hooks.make).toHaveBeenCalledWith("feed", "a two minute video")
+    expect(hooks.make).toHaveBeenCalledWith("feed", "a two minute video", [])
     expect(hooks.reload).not.toHaveBeenCalled()
     expect(forms.of("feed")).toBeUndefined()
   })
@@ -43,7 +54,7 @@ describe("OpenForms", () => {
     expect(forms.of("feed")).toBeUndefined()
     await forms.written("feed", "a newspaper")
     expect(forms.of("feed")).toBe("a newspaper")
-    expect(hooks.reload).toHaveBeenCalledWith("feed")
+    expect(hooks.reload).toHaveBeenCalledWith("feed", "feed")
     expect(said(hooks)).toEqual(["Feed is drawn as a newspaper now. /as cards goes back."])
   })
 
@@ -74,7 +85,7 @@ describe("OpenForms", () => {
     const { forms, hooks } = make_forms([ask_of("cards", "cards")], "A newspaper")
     await forms.ask("feed", "cards")
     expect(forms.of("feed")).toBe("cards")
-    expect(hooks.reload).toHaveBeenCalledWith("feed")
+    expect(hooks.reload).toHaveBeenCalledWith("feed", "feed")
     expect(said(hooks)).toEqual(["Feed is back to its cards."])
   })
 
@@ -125,8 +136,45 @@ describe("OpenForms", () => {
   it("leaves the language to the script when the form is one openMoi makes", async () => {
     const { forms, brain, hooks } = make_forms([ask_of("made", "a two minute audio in Portuguese", false, "Portuguese")])
     await forms.ask("feed", "a two minute audio in Portuguese")
-    expect(hooks.make).toHaveBeenCalledWith("feed", "a two minute audio in Portuguese")
+    expect(hooks.make).toHaveBeenCalledWith("feed", "a two minute audio in Portuguese", [])
     expect(brain.set_language).not.toHaveBeenCalled()
+  })
+
+  it("on a page you turned into your own, asks by that page's kind and makes a form of its items only", async () => {
+    const { forms, brain, hooks } = make_forms([ask_of("made", "a digest"), ask_of("open", "one honest table", true), ask_of("open", "one honest table")])
+    await forms.ask("site_shop.example", "a digest")
+    expect(brain.form_ask).toHaveBeenLastCalledWith("site_shop.example", "listing", "a digest")
+    expect(hooks.make).toHaveBeenCalledWith("site_shop.example", "a digest", ["p1", "p2"])
+    await forms.ask("site_shop.example", "one honest table")
+    expect(hooks.write).toHaveBeenCalledWith("site_shop.example", "listing", "ask1", "one honest table")
+    await forms.ask("site_shop.example", "one honest table")
+    expect(hooks.reload).toHaveBeenCalledWith("site_shop.example", "listing")
+  })
+
+  it("hands a form's lens what was written for it after a drawing, and nothing to cards or a form that asked for nothing", async () => {
+    const { forms, brain, hooks } = make_forms([ask_of("open", "flashcards"), ask_of("cards", "cards")])
+    await forms.sheet("feed")
+    expect(brain.form_sheet).not.toHaveBeenCalled()
+    await forms.ask("feed", "flashcards")
+    const sheet: Sheet = { script: { title: "Feed as flashcards", scenes: [{ heading: "Why?", narration: "Because.", points: [], item_ids: ["a"] }] } }
+    brain.form_sheet.mockResolvedValueOnce(sheet)
+    await forms.sheet("feed")
+    expect(brain.form_sheet).toHaveBeenCalledWith("feed", "feed", "flashcards", [])
+    expect(hooks.send_sheet).toHaveBeenCalledExactlyOnceWith("feed", sheet)
+    // The first ask may take a model and says so; the next ones give back what is kept, quietly.
+    expect(hooks.labels).toEqual(["Writing flashcards for Feed"])
+    await forms.sheet("feed")
+    expect(hooks.labels).toHaveLength(1)
+    expect(hooks.send_sheet).toHaveBeenCalledTimes(1)
+    await forms.ask("feed", "cards")
+    await forms.sheet("feed")
+    expect(brain.form_sheet).toHaveBeenCalledTimes(2)
+  })
+
+  it("hands the lens of a view's own form its script too, of a mined page's items when that is what is shown", async () => {
+    const { forms, brain } = make_forms([], "Flashcards")
+    await forms.sheet("site_school.example")
+    expect(brain.form_sheet).toHaveBeenCalledWith("site_school.example", "listing", "Flashcards", ["p1", "p2"])
   })
 
   it("keeps what each view is drawn as apart", async () => {

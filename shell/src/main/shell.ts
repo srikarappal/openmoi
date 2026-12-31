@@ -242,9 +242,15 @@ export class Shell implements ViewHost {
       own: (view_id) => this.views.own_form(view_id),
       language: (view_id) => this.views.language(view_id),
       redraw: (view_id) => this.views.redraw(view_id),
-      make: (view_id, words) => void this.renditions.make(view_id, words),
+      kind: (view_id) => this.mine.kind_of(view_id) ?? "feed",
+      item_ids: (view_id) => this.mine.item_ids(view_id),
+      make: (view_id, words, item_ids) => void this.renditions.make(view_id, words, item_ids),
       write: (view_id, kind, made_for, words) => this.lens_gen.ensure(view_id, kind, made_for, words),
-      reload: (view_id) => this.views.reload_lens(view_id),
+      reload: (view_id, kind) => this.reload_lens(view_id, kind),
+      send_sheet: (view_id, sheet) => {
+        for (const context of [this.views.context(view_id), ...this.mine.contexts(view_id)]) context?.send_sheet(sheet)
+      },
+      track: (label, work) => this.activity.track(label, work),
     })
     this.views = new ViewController(brain, this.lenses, this.readers, {
       ready_for_sources: () => this.scheduler.ready_for_sources(),
@@ -259,11 +265,16 @@ export class Shell implements ViewHost {
       lens_stale: (view_id, layout_hash) => this.lens_gen.ensure(view_id, "feed", layout_hash),
       open_form: (view_id, words, made_for) => void this.forms.standing(view_id, words, made_for),
       drawn_as: (view_id) => this.forms.of(view_id),
+      painted: (view_id) => this.form_sheet(view_id),
+      make_of: (view_id, item, words) => this.make_of(view_id, item, words),
       form: (view_id, words) => void this.renditions.ensure(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be made into ${words}: ${explain(error)}`)),
       alert: (alert) => this.alert(alert),
       track: (label, work) => this.activity.track(label, work),
     })
     this.mine = new MineController(brain, this.lenses, {
+      drawn_as: (view_id) => this.forms.of(view_id),
+      painted: (view_id) => this.form_sheet(view_id),
+      make_of: (view_id, item, words) => this.make_of(view_id, item, words),
       notify: (text) => this.notify(text),
       open_original: (key, url) => this.open_mine_original(key, url),
       lens_stale: (view_id, kind, layout_hash) => this.lens_gen.ensure(view_id, kind, layout_hash),
@@ -698,6 +709,16 @@ export class Shell implements ViewHost {
   private less_like_this(view_id: string, item: Item): void {
     const label = item.title || item.text?.slice(0, 80) || item.url
     this.chat.send(`Less like this: ${label}`, item.item_id, view_id).catch((error) => this.notify(String(error)))
+  }
+
+  // A view or a page of yours was drawn: a form's lens is handed what was written for it, if it asked for anything.
+  private form_sheet(view_id: string): void {
+    void this.forms.sheet(view_id).catch((error) => this.notify(`${this.views.title(view_id)} is drawn without the words written for its form: ${explain(error)}`))
+  }
+
+  // One item made into a form from its card: the same maker as /as, with only that item.
+  private make_of(view_id: string, item: Item, words: string): void {
+    void this.renditions.make(view_id, words, [item.item_id])
   }
 
   private async reload_lens(view_id: string, kind: LensKind): Promise<void> {

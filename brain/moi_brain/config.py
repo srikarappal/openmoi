@@ -232,6 +232,11 @@ class Paths:
         return self.logs / "llm_calls.jsonl"
 
     @property
+    def sheets(self) -> Path:
+        """What was written for the lenses of open forms, one file a view and form."""
+        return self.state / "sheets"
+
+    @property
     def travel_times(self) -> Path:
         """Minutes between pairs of places, as Apple Maps gave them."""
         return self.state / "travel_times.json"

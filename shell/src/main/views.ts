@@ -51,6 +51,10 @@ export interface ViewHooks {
   open_form?(view_id: string, words: string, made_for: string): void
   // What you asked the view to be drawn as (/as), when you did: its lens is loaded as that.
   drawn_as?(view_id: string): string | undefined
+  // The view was drawn from the top: a form's lens may be owed what was written for it.
+  painted?(view_id: string): void
+  // One item is to be made into a form (a digest, audio, a video, a poster), as the words say.
+  make_of?(view_id: string, item: Item, words: string): void
   // A watched page changed in a way a view keeps.
   alert(alert: WatchAlert): void
   track: Track
@@ -236,6 +240,7 @@ export class ViewController {
     if (page.lens_stale) this.hooks.lens_stale(context.view_id, page.layout_hash)
     this.offer_form(context, page)
     this.watch_writing(context, page)
+    this.hooks.painted?.(context.view_id)
   }
 
   // A view whose Form section names a form comes that way too, once it has something to be made from. Any other
@@ -250,6 +255,11 @@ export class ViewController {
   // The open form the view's own file names, as last read; empty when it names none.
   own_form(view_id: string): string {
     return this.own_forms.get(view_id) ?? ""
+  }
+
+  // The lens an open view is drawn in, for what is sent to it besides items.
+  context(view_id: string): LensContext | undefined {
+    return this.lenses.get(view_lens_key(view_id))
   }
 
   // The language the view was last shown in, when not its own.
@@ -823,6 +833,8 @@ export class ViewController {
     } else if (message.type === "play" && item) {
       if (!this.hooks.play(item)) this.hooks.open_original(item.url)
       await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
+    } else if (message.type === "make" && item) {
+      this.hooks.make_of?.(context.view_id, item, message.words)
     } else if (item && (await this.item_event(item, message))) {
       return
     } else if (message.type === "less_like_this" && item) {

@@ -116,6 +116,14 @@ describe("making a view into another form", () => {
   })
 })
 
+describe("a form of some items only", () => {
+  it("hands the brain the items named: one item from its card, or the items of a page you turned into your own", async () => {
+    const { maker, brain } = make_setup([FILM])
+    await maker.make("site_shop.example", "a digest", ["p1", "p2"])
+    expect(brain.start_rendition).toHaveBeenCalledExactlyOnceWith("site_shop.example", "a digest", ["p1", "p2"])
+  })
+})
+
 describe("a view whose Form section names a form", () => {
   it("offers a fresh one once, with a button and never puts it in front of you", async () => {
     const { maker, brain, hooks } = make_setup(STEPS, [FILM])
@@ -135,12 +143,12 @@ describe("a view whose Form section names a form", () => {
     const stale = make_setup(STEPS, [FILM])
     stale.later(31 * 60_000)
     await stale.maker.ensure("morning", "a two minute video")
-    expect(stale.brain.start_rendition).toHaveBeenCalledWith("morning", "a two minute video")
+    expect(stale.brain.start_rendition).toHaveBeenCalledWith("morning", "a two minute video", [])
     expect(stale.hooks.play).not.toHaveBeenCalled()
     expect(stale.hooks.notify).toHaveBeenCalledWith(ready_text(FILM), expect.objectContaining({ label: "Play" }), "rendition:morning")
     const other = make_setup(STEPS, [FILM])
     await other.maker.ensure("morning", "audio")
-    expect(other.brain.start_rendition).toHaveBeenCalledWith("morning", "audio")
+    expect(other.brain.start_rendition).toHaveBeenCalledWith("morning", "audio", [])
   })
 })
 

@@ -4,7 +4,7 @@
 // item render for the visual judge.
 import { readFileSync } from "node:fs"
 import { BrowserWindow, ipcMain, type IpcMainEvent } from "electron"
-import { lens_scenarios, type LensScenario } from "../shared/fixtures"
+import { asks_for_script, lens_scenarios, synthetic_sheet, type LensScenario } from "../shared/fixtures"
 import { lens_data_url, with_media } from "../shared/lens_doc"
 import { sleep, with_timeout } from "../shared/timing"
 import type { LensKind } from "../shared/types"
@@ -107,10 +107,22 @@ export class SmokeTester {
       await sleep(RENDER_SETTLE_MS)
       if (errors.length) return failed(`script error: ${errors[0]}`)
       let passed: LensCheck = { problem: null, screenshot: null, render_ms: null }
-      for (const scenario of lens_scenarios(kind)) {
+      const scenarios = lens_scenarios(kind)
+      for (const scenario of scenarios) {
         const result = await this.scenario(window, scenario, errors)
         if (result.problem) return result
         if (scenario.timed) passed = result
+      }
+      // A form that asked for a script gets a made up one: it has to take it without an error and without losing
+      // the element of any item.
+      if (asks_for_script(html)) {
+        const shown = scenarios.at(-1)?.items ?? []
+        contents.send("moi:lens_sheet", synthetic_sheet(shown))
+        await sleep(RENDER_SETTLE_MS)
+        if (errors.length) return failed(`script error with the script the form asked for: ${errors[0]}`)
+        const kept = new Set(await with_timeout<string[]>(contents.executeJavaScript(RENDERED_IDS), INSPECT_TIMEOUT_MS, "drawing the form's script"))
+        const lost = shown.filter((view_item) => !kept.has(view_item.item.item_id)).length
+        if (lost) return failed(`${lost} of ${shown.length} items lost their data-item-id element once the form's script came`)
       }
       const [stray] = blocked_lens_requests(contents.id)
       return stray ? failed(`the lens tried to load ${stray.slice(0, 120)}, which is not an item's image`) : passed

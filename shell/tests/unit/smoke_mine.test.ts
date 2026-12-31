@@ -193,7 +193,7 @@ describe("MineController", () => {
     const { mine, brain, lenses, target } = make_mine({ readability: { url: "https://news.example.com/a", title: "A", extra: {} } })
     expect(await mine.enable(target)).toBe(true)
     expect(brain.ingest).toHaveBeenCalledWith("site:news.example.com", [expect.objectContaining({ title: "A" })], target.url, "site_news.example.com", "article")
-    expect(brain.lens).toHaveBeenCalledWith("site_news.example.com", "article")
+    expect(brain.lens).toHaveBeenCalledWith("site_news.example.com", "article", undefined)
     expect(lenses.open).toHaveBeenCalledWith("tab:1", "site_news.example.com", "<p>lens</p>")
     expect(mine.view_for("tab:1")).toBe("site_news.example.com")
     expect(brain.find_extractor).not.toHaveBeenCalled()

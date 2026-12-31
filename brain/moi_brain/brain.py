@@ -1,5 +1,6 @@
 """The Brain composes storage, sources, compilation, ranking and lenses behind one object."""
 
+import hashlib
 import json
 import queue
 import re
@@ -52,7 +53,7 @@ from moi_brain.extractor_gen import generate_spec
 from moi_brain.exports import SOURCE_IDS, read_export
 from moi_brain.extractors import ExtractorSpec, ExtractorStore, page_domain, path_pattern_for
 from moi_brain.files import read_json, read_text, write_atomic
-from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, asked_language, open_form, parse_form, script_messages
+from moi_brain.forms import FORMS, MAX_ITEM_TEXT, MAX_ONE_ITEM_TEXT, MAX_SCRIPT_ITEMS, FormSpec, OpenForm, Script, Sheet, asked_language, lens_script_ask, open_form, parse_form, script_messages, sheet_messages
 from moi_brain.google import GoogleAccount, GoogleError
 from moi_brain.health import HealthBook, OracleReply, RunReport, Verdict, oracle_prompt
 from moi_brain.feeds import YOUTUBE_BASE, FeedError, FeedFetcher, read_takeout
@@ -128,6 +129,8 @@ VIEW_WINDOW = timedelta(days=7)
 SEEN_KEEP = timedelta(hours=12)
 # A following list is read again after this long; who you follow changes slowly.
 FOLLOWS_EVERY = timedelta(days=7)
+# A view that keeps getting items has the script of its open form written again this often at most.
+SHEET_REST = timedelta(minutes=30)
 PLACES_FILE = "places.md"
 NO_SUCH_PLACE = 'openMoi does not know where "{to}" is. Say it once: /place desk 525 Market St, San Francisco.'
 NOBODY_KNOWN = "Rules about people you know have no one to go on yet: add a Following source, or people to memory/people.md."
@@ -157,6 +160,25 @@ TEXT_WEIGHT = 0.6
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def whole_text(item: Item) -> str:
+    """Everything an item says: the article read in full when it was (its reader blocks), its summary, its own words."""
+    try:
+        blocks = json.loads(item.extra.get("blocks", "[]"))
+        read = "\n".join(str(block.get("text", "")) for block in blocks if isinstance(block, dict) and block.get("text"))
+    except ValueError:
+        read = ""
+    return read or "\n".join(part for part in (item.extra.get("summary"), item.text) if part)
+
+
+def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Script:
+    """A script as kept: the numbers the model was given for the items become the items themselves."""
+    scenes = [
+        scene.model_copy(update={"items": [], "item_ids": [entries[number - 1].item.item_id for number in scene.items if 1 <= number <= len(entries)]})
+        for scene in draft.scenes
+    ]
+    return Script(title=draft.title or title, scenes=scenes)
 
 
 class FormAsk(BaseModel):
@@ -685,27 +707,66 @@ class Brain:
         only the items named."""
         compiled = self.compiler.compiled(check_view_id(view_id))
         page = self.view_page(view_id, [], MAX_SCRIPT_ITEMS * 4 if item_ids else MAX_SCRIPT_ITEMS)
-        return compiled.title, [entry for entry in page.items if not item_ids or entry.item.item_id in item_ids][:MAX_SCRIPT_ITEMS]
+        entries = [entry for entry in page.items if not item_ids or entry.item.item_id in item_ids][:MAX_SCRIPT_ITEMS]
+        if item_ids and not entries:
+            # A page you turned into your own (Mine) is in no view's sources: its items are taken as named.
+            stored = self.store.get_items(item_ids[:MAX_SCRIPT_ITEMS])
+            entries = [ViewItem(item=stored[item_id]) for item_id in item_ids[:MAX_SCRIPT_ITEMS] if item_id in stored]
+        # A site with no file of its own is called by its address, as everywhere else.
+        return (compiled.title.removeprefix(SITE_PREFIX) if compiled.title == view_id else compiled.title), entries
 
-    def write_script(self, title: str, spec: FormSpec, entries: list[ViewItem]) -> Script:
-        """The script every form is made from: one model call. The model is given numbers for the items and never
-        their addresses; what it says about them comes back as numbers too."""
-        given = [
+    def script_given(self, entries: list[ViewItem]) -> list[dict[str, Any]]:
+        """What a script writer is given of each item, under a number and never with an address. One item alone
+        (an article, a lecture) comes whole; several come with their summaries or the start of their words."""
+        alone = len(entries) == 1
+        return [
             {
                 "n": number,
                 "from": source_name(entry.item.source_id),
                 "author": entry.item.author_name or entry.item.author_handle or "",
                 "title": (entry.item.title or "")[:200],
-                "text": (entry.item.extra.get("summary") or entry.item.text or "")[:MAX_ITEM_TEXT],
+                "text": whole_text(entry.item)[:MAX_ONE_ITEM_TEXT] if alone else (entry.item.extra.get("summary") or entry.item.text or "")[:MAX_ITEM_TEXT],
             }
             for number, entry in enumerate(entries, start=1)
         ]
-        draft = self.gateway.complete_json("fast", "script", script_messages(title, spec, given), True, Script)
-        scenes = [
-            scene.model_copy(update={"items": [], "item_ids": [entries[number - 1].item.item_id for number in scene.items if 1 <= number <= len(entries)]})
-            for scene in (draft.scenes[:1] if FORMS[spec.form].one_scene else draft.scenes)
-        ]
-        return Script(title=draft.title or title, scenes=scenes)
+
+    def write_script(self, title: str, spec: FormSpec, entries: list[ViewItem]) -> Script:
+        """The script every form is made from: one model call. The model is given numbers for the items and never
+        their addresses; what it says about them comes back as numbers too."""
+        draft = self.gateway.complete_json("fast", "script", script_messages(title, spec, self.script_given(entries)), True, Script)
+        return numbered_script(draft if not FORMS[spec.form].one_scene else draft.model_copy(update={"scenes": draft.scenes[:1]}), title, entries)
+
+    def form_sheet(self, view_id: str, kind: str, form: str, item_ids: list[str]) -> Sheet:
+        """What the lens of an open form asked to have written from the items it draws: a script, written once for
+        these items and kept; nothing when the lens draws from the items alone. A view that keeps getting items
+        has its script written again no more often than SHEET_REST; items named one by one are their own set."""
+        asked = self.asked_form(form)
+        check_view_id(view_id)
+        wanted = None if self.form_stale(view_id, kind, asked) else lens_script_ask(self.lenses.html(form_lens_key(view_id, kind, asked.name)))
+        if wanted is None:
+            return Sheet()
+        title, entries = self.script_items(view_id, item_ids)
+        if not entries:
+            return Sheet()
+        language = self.view_language(view_id)
+        words = f"{asked.words} in {language[0]}" if language else asked.words
+        made_of = sorted([entry.item.item_id, entry.item.title or "", len(whole_text(entry.item))] for entry in entries)
+        # One form asked two ways ("Flashcards", "flashcards") is one ask; another language is another.
+        ask = f"{asked.made_for}|{language[0] if language else ''}"
+        made_from = hashlib.sha256(json.dumps([ask, wanted.model_dump(), made_of]).encode()).hexdigest()
+        kept_file = self.paths.sheets / f"{view_id}@{kind}@{asked.name}.json"
+        kept = read_json(kept_file, {})
+        now = self.clock()
+        try:
+            fresh = not item_ids and now - datetime.fromisoformat(kept["written_at"]) < SHEET_REST
+            if kept["made_from"] == made_from or (fresh and kept["ask"] == ask):
+                return Sheet(script=Script.model_validate(kept["script"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+        draft = self.gateway.complete_json("fast", "script", sheet_messages(title, words, wanted, self.script_given(entries)), True, Script)
+        script = numbered_script(draft.model_copy(update={"scenes": draft.scenes[: wanted.scenes]}), title, entries)
+        write_atomic(kept_file, json.dumps({"made_from": made_from, "ask": ask, "written_at": now.isoformat(), "script": script.model_dump()}))
+        return Sheet(script=script)
 
     def judgment_conflicts(self, compiled: CompiledView) -> list[str]:
         """A question this view names that another view already asks differently: one name, one set of answers."""

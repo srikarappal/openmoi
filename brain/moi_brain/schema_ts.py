@@ -27,6 +27,7 @@ from moi_brain.brain import (
     ViewSchedule,
 )
 from moi_brain.edits import Proposal
+from moi_brain.forms import Sheet
 from moi_brain.renditions import Rendition
 from moi_brain.storage import Kept, StorageReport
 
@@ -38,6 +39,7 @@ REPLIES: dict[str, type[BaseModel]] = {
     "AgentRun": AgentRun,
     "Proposal": Proposal,
     "FormAsk": FormAsk,
+    "Sheet": Sheet,
     "LookupStart": LookupStart,
     "PeopleReply": PeopleReply,
     "AppAccess": AppAccess,

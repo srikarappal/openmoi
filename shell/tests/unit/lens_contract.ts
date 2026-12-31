@@ -1,6 +1,6 @@
 // Runs any lens HTML in jsdom against a recording fake of the moi helper.
 import { JSDOM } from "jsdom"
-import type { ViewItem } from "../../src/shared/types"
+import type { Sheet, ViewItem } from "../../src/shared/types"
 
 type Listener = (items: ViewItem[], cursor: string | null) => void
 
@@ -9,6 +9,7 @@ export class FakeMoi {
   private render_listener: Listener | null = null
   private append_listener: Listener | null = null
   private update_listener: Listener | null = null
+  private sheet_listener: ((sheet: Sheet) => void) | null = null
 
   on_render(listener: Listener): void {
     this.render_listener = listener
@@ -18,6 +19,15 @@ export class FakeMoi {
   }
   on_update(listener: Listener): void {
     this.update_listener = listener
+  }
+  on_sheet(listener: (sheet: Sheet) => void): void {
+    this.sheet_listener = listener
+  }
+  sheet(sheet: Sheet): void {
+    this.sheet_listener?.(sheet)
+  }
+  make(item_id: string, words: string): void {
+    this.sent.push({ type: "make", item_id, words })
   }
   ready(): void {
     this.sent.push({ type: "ready" })

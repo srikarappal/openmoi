@@ -28,6 +28,12 @@ interface MinePage {
 }
 
 export interface MineHooks {
+  // What you asked the site's view to be drawn as (/as), when you did: its lens is loaded as that.
+  drawn_as?(view_id: string): string | undefined
+  // A page was drawn: a form's lens may be owed what was written for it.
+  painted?(view_id: string): void
+  // One item is to be made into a form (a digest, audio, a video, a poster), as the words say.
+  make_of?(view_id: string, item: Item, words: string): void
   notify(text: string): void
   open_original(key: string, url: string): void
   lens_stale(view_id: string, kind: PageKind, layout_hash: string): void
@@ -73,7 +79,7 @@ export class MineController {
     const page: MinePage = { target, view_id: `site_${domain}`, source_id: `site:${domain}`, ...found, view_items: [] }
     await this.rank(page)
     this.pages.set(target.key, page)
-    const html = await this.brain.lens(page.view_id, page.kind)
+    const html = await this.brain.lens(page.view_id, page.kind, this.hooks.drawn_as?.(page.view_id))
     const existing = this.lenses.get(target.key)
     if (existing) await this.lenses.load(existing, html)
     else await this.lenses.open(target.key, page.view_id, html)
@@ -120,7 +126,22 @@ export class MineController {
 
   on_ready(context: LensContext): void {
     const page = this.pages.get(context.key)
-    if (page) context.send({ type: "render", items: page.view_items, cursor: null })
+    if (!page) return
+    context.send({ type: "render", items: page.view_items, cursor: null })
+    this.hooks.painted?.(page.view_id)
+  }
+
+  // The open pages of a site: what kind the first is, the items they show and the lenses they are drawn in.
+  kind_of(view_id: string): PageKind | undefined {
+    return [...this.pages.values()].find((page) => page.view_id === view_id)?.kind
+  }
+
+  item_ids(view_id: string): string[] {
+    return [...this.pages.values()].filter((page) => page.view_id === view_id).flatMap((page) => page.view_items.map((entry) => entry.item.item_id))
+  }
+
+  contexts(view_id: string): LensContext[] {
+    return [...this.pages].filter(([, page]) => page.view_id === view_id).flatMap(([key]) => this.lenses.get(key) ?? [])
   }
 
   async on_event(context: LensContext, message: LensToHost): Promise<void> {
@@ -133,6 +154,8 @@ export class MineController {
     } else if (message.type === "play") {
       if (!this.hooks.play(item)) this.hooks.open_original(context.key, item.url)
       await this.brain.events([{ view_id: page.view_id, item_id: item.item_id, event_kind: "open" }])
+    } else if (message.type === "make") {
+      this.hooks.make_of?.(page.view_id, item, message.words)
     } else if (await this.hooks.item_event(item, message)) {
       return
     } else if (message.type === "less_like_this") {
@@ -152,7 +175,7 @@ export class MineController {
   async reload_lens(view_id: string): Promise<void> {
     for (const [key, page] of this.pages) {
       const context = this.lenses.get(key)
-      if (page.view_id === view_id && context) await this.lenses.load(context, await this.brain.lens(view_id, page.kind))
+      if (page.view_id === view_id && context) await this.lenses.load(context, await this.brain.lens(view_id, page.kind, this.hooks.drawn_as?.(view_id)))
     }
   }
 }

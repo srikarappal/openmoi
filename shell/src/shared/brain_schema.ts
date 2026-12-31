@@ -240,6 +240,10 @@ export interface SearchHit {
   score: number
 }
 
+export interface Sheet {
+  script: Script | null
+}
+
 export interface ShopStart {
   view_id: string
   query: string

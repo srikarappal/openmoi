@@ -29,7 +29,7 @@ from moi_brain.items import Event, Item, ViewItem
 from moi_brain.llm import LlmError, PrivacyBlocked
 from moi_brain.rank import PAGE_SIZE
 from moi_brain.onboarding import Connection, Filter, Onboarding, Preview, SaveView, Source, connect, reading_mode
-from moi_brain.forms import MAX_SCENES
+from moi_brain.forms import MAX_SCENES, Sheet
 from moi_brain.relay import CALL_TIMEOUT_SECONDS, RelayError
 from moi_brain.renditions import Rendition
 from moi_brain.storage import Kept, StorageReport
@@ -109,6 +109,14 @@ class FormAskRequest(BaseModel):
     view_id: str
     kind: LensKind = "feed"
     words: str = Field(min_length=1, max_length=300)
+
+
+class SheetRequest(BaseModel):
+    view_id: str
+    kind: LensKind = "feed"
+    form: str = Field(min_length=1, max_length=300)
+    # The items the form is of when it is not the whole view: a page you turned into your own, or one item.
+    item_ids: list[str] = Field(default_factory=list, max_length=200)
 
 
 class PlaceRequest(BaseModel):
@@ -714,6 +722,11 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.post("/form/sheet")
+def form_sheet(body: SheetRequest, brain: BrainDep) -> Sheet:
+    return brain.form_sheet(body.view_id, body.kind, body.form, body.item_ids)
 
 
 @router.post("/memory/place")

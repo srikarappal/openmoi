@@ -61,9 +61,10 @@ export class RenditionMaker {
     private readonly now = Date.now,
   ) {}
 
-  // You asked for it (/as): made now and put on the stage as soon as it is ready.
-  make(view_id: string, words: string): Promise<void> {
-    return this.once(view_id, () => this.run(view_id, words, true))
+  // You asked for it (/as): made now and put on the stage as soon as it is ready. item_ids: only these items, for
+  // a form of one item or of a page you turned into your own.
+  make(view_id: string, words: string, item_ids: string[] = []): Promise<void> {
+    return this.once(view_id, () => this.run(view_id, words, true, item_ids))
   }
 
   // The view's own Form section: made when the view has no fresh one, then offered. Never put in front of you.
@@ -90,8 +91,8 @@ export class RenditionMaker {
     return made
   }
 
-  private async run(view_id: string, words: string, asked_now: boolean): Promise<void> {
-    let state = await this.brain.start_rendition(view_id, words)
+  private async run(view_id: string, words: string, asked_now: boolean, item_ids: string[] = []): Promise<void> {
+    let state = await this.brain.start_rendition(view_id, words, item_ids)
     while (state.status === "working") state = await this.step(state)
     if (state.status === "failed") {
       this.failed(state, words)

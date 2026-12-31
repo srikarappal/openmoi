@@ -38,6 +38,7 @@ import type {
   RawRecord,
   RelayPoll,
   Rendition,
+  Sheet,
   RunReport,
   SearchHit,
   ShopStart,
@@ -382,6 +383,12 @@ export class BrainClient {
   // is still to be written.
   form_ask(view_id: string, kind: LensKind, words: string): Promise<FormAsk> {
     return this.request("POST", "/form/ask", { view_id, kind, words })
+  }
+
+  // What the lens of an open form asked to have written from the items it draws; item_ids when the form is of a
+  // page you turned into your own or of one item, not of the whole view.
+  form_sheet(view_id: string, kind: LensKind, form: string, item_ids: string[] = []): Promise<Sheet> {
+    return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
   }
 
   // A place of yours that rules may name ("desk"); the answer is every place you have, by name.
