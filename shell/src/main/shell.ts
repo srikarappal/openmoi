@@ -1,5 +1,6 @@
 // The window: chrome UI on top and on the right, one content area showing a lens or a web tab.
 import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
 import path from "node:path"
 import type { SetupRequest } from "../shared/onboarding"
 import { Onboarding } from "./onboarding"
@@ -52,10 +53,12 @@ import { SmokeTester } from "./smoke"
 import { configure_stage } from "./stage"
 import { ReaderPool } from "./readers"
 import { Scheduler } from "./scheduler"
+import { tidy, type FileSheet } from "../shared/file_sheet"
 import { site_rows, sites_sheet } from "../shared/sites"
 import { LENS_PARTITION, PLAYER_PARTITION, WEB_PARTITION } from "./sessions"
 import { TabManager, type Tab } from "./tabs"
 import { wait_for } from "../shared/timing"
+import { ViewFileWatcher } from "./view_files"
 import { ViewController, clock_time, source_tag, view_lens_key } from "./views"
 
 function ignore(): void {}
@@ -122,6 +125,13 @@ export class Shell implements ViewHost {
   readonly agents: AgentWatcher
   private omnibox: Omnibox | null = null
   private storage: StorageSheet | null = null
+  // A view's own file while it is open in the app, and each file's text as openMoi last saw it: a save that changes
+  // nothing (openMoi's own, an editor's touch) is then no news.
+  private file: FileSheet | null = null
+  private readonly file_texts = new Map<string, string>()
+  private readonly view_files = new ViewFileWatcher(path.join(process.env.MOI_HOME || path.join(homedir(), "openMoi"), "views"), (view_id) => {
+    this.file_saved(view_id).catch((error) => this.notify(`${view_id}.md was saved but could not be followed: ${explain(error)}`))
+  })
   private omnibox_ticket = 0
   readonly electron: ElectronDriver
   readonly relay: RelayLink
@@ -191,6 +201,7 @@ export class Shell implements ViewHost {
       shopping: (view_id, created) => this.on_shopping(view_id, created),
       app_allowed: () => this.run({ type: "refresh" }),
       site_sheet: (sites) => this.site_sheet(sites),
+      open_file: (view_id) => this.open_file(view_id),
       make_as: (view_id, words) => void this.forms.ask(view_id, words).catch((error) => this.notify(`${this.views.title(view_id)} could not be shown as ${words}: ${explain(error)}`)),
       everything_deleted: (boot) => this.start_over(boot),
       model_changed: () => {
@@ -356,6 +367,7 @@ export class Shell implements ViewHost {
     this.views.name_views(this.view_infos)
     this.background = app.getLoginItemSettings().openAtLogin
     this.relay.start()
+    this.view_files.start()
     await this.scheduler.prepare()
     this.scheduler.start()
     // Standing tasks you approved (watch) run again when due.
@@ -832,7 +844,47 @@ export class Shell implements ViewHost {
   private async on_view_created(view_id: string): Promise<void> {
     this.view_infos = await this.brain.views()
     this.views.name_views(this.view_infos)
+    // The views folder may be new with this view: it is followed from now.
+    this.view_files.start()
     await this.open_view(view_id)
+  }
+
+  // Opens a view's own file in the app; the answer is the view's title.
+  private async open_file(view_id: string): Promise<string> {
+    this.file = await this.brain.view_file(view_id)
+    this.file_texts.set(view_id, this.file.text)
+    this.push_state()
+    return this.file.title
+  }
+
+  // Saves the file as typed in the app, then shows the view by it: the same as a save from any editor.
+  private async save_file(view_id: string, text: string): Promise<void> {
+    const saved = await this.brain.save_view_file(view_id, tidy(text))
+    this.file_texts.set(view_id, saved.text)
+    if (this.file?.view_id === view_id) this.file = saved
+    await this.follow_file(view_id)
+  }
+
+  // A view's file was saved on disk, by any editor: if its text is new the view follows it at once.
+  private async file_saved(view_id: string): Promise<void> {
+    const saved = await this.brain.view_file(view_id).catch(() => null)
+    if (saved && this.file_texts.get(view_id) === saved.text) return
+    if (saved) this.file_texts.set(view_id, saved.text)
+    else this.file_texts.delete(view_id)
+    if (this.file?.view_id === view_id) this.file = saved
+    await this.follow_file(view_id)
+  }
+
+  // The names of the views are read again (a title may have changed, a view may be new or gone) and an open view
+  // is drawn by its file as it is now: cards a new rule takes are struck through before they go.
+  private async follow_file(view_id: string): Promise<void> {
+    const known = new Set(this.view_infos.map((view) => view.view_id))
+    this.view_infos = await this.brain.views()
+    this.views.name_views(this.view_infos)
+    // A view that is new is followed from now.
+    this.view_files.start()
+    if (known.has(view_id) && this.view_infos.some((view) => view.view_id === view_id)) await Promise.all([this.views.after_edit(view_id), this.mine.after_edit(view_id)])
+    this.push_state()
   }
 
   // An applied edit can create or rename views, change rules, change the layout or roll the lens back.
@@ -932,6 +984,19 @@ export class Shell implements ViewHost {
       case "close_storage":
         this.storage = null
         this.push_state()
+        return
+      case "open_file":
+        await this.open_file(this.chat_view_id)
+        return
+      case "close_file":
+        this.file = null
+        this.push_state()
+        return
+      case "save_file":
+        await this.save_file(command.view_id, command.text)
+        return
+      case "reveal_file":
+        if (this.file) desktop.showItemInFolder(this.file.path)
         return
       case "keep_for": {
         // Days delete at once, which on a store of years takes a while: the status line says so meanwhile.
@@ -1062,6 +1127,7 @@ export class Shell implements ViewHost {
       player: this.player.playing,
       omnibox: this.omnibox,
       storage: this.storage,
+      file: this.file,
       confirm: this.actions.pending,
     }
   }

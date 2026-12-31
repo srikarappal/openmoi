@@ -37,6 +37,7 @@ function make_chat(brain: Partial<BrainClient>) {
     shopping: vi.fn(async () => {}),
     app_allowed: vi.fn(async () => {}),
     make_as: vi.fn(),
+    open_file: vi.fn(async (view_id: string) => `the ${view_id} view`),
     site_sheet: vi.fn(async (sites: Array<{ name: string }>) => `sheet of ${sites.map((site) => site.name).join(", ")}`),
     everything_deleted: vi.fn(async () => {}),
     model_changed: vi.fn(),
@@ -443,6 +444,15 @@ describe("ChatController voice", () => {
     expect(install_voice).toHaveBeenCalledTimes(1)
     expect(labels).toContain("Fetching the human voice")
     expect(last_reply(chat)).toBe("The human voice is installed. Audio and video are read in it from now on.")
+  })
+
+  it("opens the view's own file with /file and says any editor works too", async () => {
+    const { chat, hooks } = make_chat({})
+    await chat.send("/file")
+    expect(hooks.open_file).toHaveBeenCalledWith("feed")
+    expect(last_reply(chat)).toBe("The file of the feed view is open above. Edit it and press Save; any editor works too, and openMoi follows the file as it is saved.")
+    await chat.send("/file now")
+    expect(last_reply(chat)).toBe("Usage: /file")
   })
 
   it("answers /sites with the sign in sheet for the sites the brain says your views read", async () => {

@@ -33,6 +33,7 @@ export const COMMANDS: CommandHelp[] = [
   { name: "/backup", usage: "/backup", summary: "save everything you have in openMoi as one file, without your keys" },
   { name: "/delete", usage: "/delete everything [confirm]", summary: "delete every view, memory, setting and read item openMoi keeps; exports stay" },
   { name: "/allow", usage: "/allow [calendar|mail|inbox|notes|files]", summary: "let openMoi read one app on this Mac (macOS asks you), or see what it may read" },
+  { name: "/file", usage: "/file", summary: "this view's own file, to read and edit here; any editor works too and openMoi follows the file as it is saved" },
   { name: "/sites", usage: "/sites", summary: "every site openMoi reads as you, what its last read came to and where to sign in" },
   { name: "/voice", usage: "/voice [install]", summary: "which voice reads audio and video aloud, and fetching a human one that runs on this Mac" },
   { name: "/place", usage: "/place <name> <address>", summary: "a place of yours that rules may name: /place desk 525 Market St, San Francisco, then \"add the commute to my desk\"" },
@@ -69,6 +70,7 @@ export type ChatCommand =
   | { kind: "place"; name: string; address: string }
   | { kind: "voice"; install: boolean }
   | { kind: "sites" }
+  | { kind: "file" }
   | { kind: "as"; words: string }
   | { kind: "google"; connect: boolean }
   | { kind: "help" }
@@ -167,6 +169,7 @@ export function parse_chat(input: string): ChatCommand {
     const capability = words[0].toLowerCase()
     return words.length === 1 && is_capability(capability) ? { kind: "allow", capability } : usage_error(command)
   }
+  if (command === "/file") return words.length === 0 ? { kind: "file" } : usage_error("/file")
   if (command === "/sites") return words.length === 0 ? { kind: "sites" } : usage_error("/sites")
   if (command === "/voice") return words.length === 0 || (words.length === 1 && words[0].toLowerCase() === "install") ? { kind: "voice", install: words.length === 1 } : usage_error(command)
   // A place has a one word name; the rest of the line is where it is.

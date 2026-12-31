@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, SiteInfo, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, SiteInfo, ViewFile, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
@@ -120,6 +120,11 @@ class SheetRequest(BaseModel):
     form: str = Field(min_length=1, max_length=300)
     # The items the form is of when it is not the whole view: a page you turned into your own, or one item.
     item_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class ViewFileRequest(BaseModel):
+    # The whole file as typed in the app.
+    text: str
 
 
 class PileRequest(BaseModel):
@@ -744,6 +749,16 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.get("/views/{view_id}/file")
+def view_file(view_id: str, brain: BrainDep) -> ViewFile:
+    return brain.view_file(view_id)
+
+
+@router.post("/views/{view_id}/file")
+def save_view_file(view_id: str, body: ViewFileRequest, brain: BrainDep) -> ViewFile:
+    return brain.save_view_file(view_id, body.text)
 
 
 @router.get("/sites")

@@ -26,6 +26,7 @@ const BASE: ShellState = {
   omnibox: null,
   confirm: null,
   storage: null,
+  file: null,
 }
 
 // The preload bridge as the UI sees it: commands are recorded, states are pushed by the test.
@@ -516,5 +517,64 @@ describe("the plan card", () => {
     expect(query(".plan_actions .stop")).toBeNull()
     await click(query(".result_pick a"))
     expect(last_sent()).toEqual({ type: "open_link", url: "https://a.example/1" })
+  })
+})
+
+describe("a view's own file in the app", () => {
+  const FEED = "# Feed\n\n## Rules\n* No politics.\n"
+  const sheet = { view_id: "feed", title: "Feed", path: "/home/views/feed.md", text: FEED, warnings: [] as string[] }
+
+  async function type_text(value: string): Promise<void> {
+    const area = query(".file_sheet textarea") as HTMLTextAreaElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
+    await act(async () => {
+      setter?.call(area, value)
+      area.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  }
+
+  const button = (label: string) => Array.from(document.querySelectorAll(".file_actions button")).find((node) => node.textContent === label) ?? null
+  const shown = () => (query(".file_sheet textarea") as HTMLTextAreaElement).value
+  const note = () => query(".file_note")?.textContent
+
+  it("shows the file as plain text, saves what you typed and says what reading it warned about", async () => {
+    await show({ file: sheet })
+    expect(shown()).toBe(FEED)
+    expect(note()).toContain("Any editor works too")
+    expect((button("Save") as HTMLButtonElement).disabled).toBe(true)
+    await type_text(`${FEED}* More science.\n`)
+    expect(note()).toBe("Edited, not saved yet.")
+    await click(button("Save"))
+    expect(last_sent()).toEqual({ type: "save_file", view_id: "feed", text: `${FEED}* More science.\n` })
+    // The shell answers with the file as saved: the draft and the file are the same again.
+    await show({ file: { ...sheet, text: `${FEED}* More science.\n`, warnings: ["Unknown source line: Myspace"] } })
+    expect(note()).toContain("Saved.")
+    expect(query(".file_warnings")?.textContent).toBe("Unknown source line: Myspace")
+    await click(button("Show in Finder"))
+    expect(last_sent()).toEqual({ type: "reveal_file" })
+    await click(query(".file_sheet .keep_heading button"))
+    expect(last_sent()).toEqual({ type: "close_file" })
+  })
+
+  it("follows a save from another editor while you have typed nothing, and never takes your words away once you have", async () => {
+    await show({ file: sheet })
+    await show({ file: { ...sheet, text: `${FEED}* Saved elsewhere.\n` } })
+    expect(shown()).toBe(`${FEED}* Saved elsewhere.\n`)
+    await type_text(`${FEED}* Mine.\n`)
+    await show({ file: { ...sheet, text: `${FEED}* Saved elsewhere again.\n` } })
+    expect(shown()).toBe(`${FEED}* Mine.\n`)
+    expect(note()).toContain("changed on disk")
+    // Load takes the file's text; before that, Save would keep yours.
+    await click(button("Load"))
+    expect(shown()).toBe(`${FEED}* Saved elsewhere again.\n`)
+    await type_text(`${FEED}* Mine again.\n`)
+    await click(button("Undo my edits"))
+    expect(shown()).toBe(`${FEED}* Saved elsewhere again.\n`)
+    // Another view's file opens with its own text, whatever was being typed.
+    await type_text("half typed")
+    await show({ file: { view_id: "tech", title: "Tech", path: "/home/views/tech.md", text: "# Tech\n", warnings: [] } })
+    expect(shown()).toBe("# Tech\n")
+    await show({ file: null })
+    expect(query(".file_sheet")).toBeNull()
   })
 })

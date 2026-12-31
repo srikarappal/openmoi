@@ -271,7 +271,8 @@ test("a page you add as a source keeps reading as you scroll, filtered by your r
       (text) => posts_in(text) >= posts_in(first) + 30,
       120_000,
     )
-    expect(scrolled).not.toContain("crypto")
+    // No post about crypto is shown; the line at the top may name the rule that hid them.
+    expect((scrolled.match(/Endless post \d+[^\n]*/g) ?? []).filter((post) => post.includes("crypto"))).toEqual([])
     expect(scrolled).not.toContain("You're caught up.")
     const readers = await harness.app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((contents) => contents.getURL().includes("endless.html")).length)
     expect(readers).toBe(1)

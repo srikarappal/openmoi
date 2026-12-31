@@ -19,6 +19,8 @@ export interface ChatHooks {
   app_allowed(): Promise<void>
   // The view in another form ("a two minute video"): made in the background, shown when it is ready.
   make_as(view_id: string, words: string): void
+  // Opens the view's own file for reading and editing; the reply names the view.
+  open_file(view_id: string): Promise<string>
   // The sign in sheet for these sites, in words; a site that needs you also gets a notice with its button.
   site_sheet(sites: SiteInfo[]): Promise<string>
   // Everything was deleted: forget openMoi's web sessions, and start again once a new brain (not the one that
@@ -180,6 +182,9 @@ export class ChatController {
       }
       case "as":
         this.hooks.make_as(view_id, command.words)
+        return
+      case "file":
+        this.say(`The file of ${await this.hooks.open_file(view_id)} is open above. Edit it and press Save; any editor works too, and openMoi follows the file as it is saved.`)
         return
       case "sites":
         this.say(await this.hooks.site_sheet(await this.brain.sites()))

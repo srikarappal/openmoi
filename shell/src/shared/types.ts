@@ -1,5 +1,6 @@
 // Shapes shared by the main process, preloads and the chrome UI. They mirror the brain's pydantic models.
 
+import type { FileSheet } from "./file_sheet"
 import type { SetupState } from "./onboarding"
 
 export type ItemKind = "post" | "article" | "video" | "product" | "link"
@@ -713,6 +714,9 @@ export interface TabInfo {
 
 export type ActiveTarget = { kind: "view"; view_id: string } | { kind: "tab"; tab_id: number } | { kind: "chrome"; page_id: number }
 
+// A view's own file as the brain reads it from disk.
+export type ViewFile = FileSheet
+
 // A site a view reads as you, in openMoi's own session: what it is called and the page it is read at.
 export interface SiteInfo {
   source_id: string
@@ -786,6 +790,8 @@ export interface ShellState {
   confirm: ActionDecision | null
   // The Keep setting, while it is open.
   storage: StorageSheet | null
+  // A view's own file, while it is open for reading and editing.
+  file: FileSheet | null
 }
 
 export type ShellCommand =
@@ -799,6 +805,10 @@ export type ShellCommand =
   | { type: "close_player" }
   | { type: "open_storage" }
   | { type: "close_storage" }
+  | { type: "open_file" }
+  | { type: "close_file" }
+  | { type: "save_file"; view_id: string; text: string }
+  | { type: "reveal_file" }
   | { type: "keep_for"; days: KeepDays | null }
   | { type: "omnibox"; text: string }
   | { type: "confirm_action"; request_id: string }

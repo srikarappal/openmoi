@@ -44,6 +44,7 @@ import type {
   ShopStart,
   ViewInfo,
   SiteInfo,
+  ViewFile,
   ViewPage,
   ViewSchedule,
   WatchReport,
@@ -395,6 +396,15 @@ export class BrainClient {
   // page you turned into your own or of one item, not of the whole view.
   form_sheet(view_id: string, kind: LensKind, form: string, item_ids: string[] = []): Promise<Sheet> {
     return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
+  }
+
+  // A view's own file as it is on disk, and saving it whole as typed in the app.
+  view_file(view_id: string): Promise<ViewFile> {
+    return this.request("GET", `/views/${encodeURIComponent(view_id)}/file`)
+  }
+
+  save_view_file(view_id: string, text: string): Promise<ViewFile> {
+    return this.request("POST", `/views/${encodeURIComponent(view_id)}/file`, { text })
   }
 
   // Every site some view reads as you, once each.

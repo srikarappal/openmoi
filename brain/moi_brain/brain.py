@@ -153,6 +153,8 @@ CONTENT_RETRY = timedelta(hours=24)
 OFFLINE_KEY = "offline_at"
 OFFLINE_FAILED = "offline_failed_at"
 MAX_EXPORT = 1000
+MAX_VIEW_FILE_CHARS = 200_000
+STILL_COMPILING = ": still compiling"
 MAX_HIGHLIGHT = 1000
 WHITESPACE = re.compile(r"\s+")
 MomentKind = Literal["visit", "extended", "early"]
@@ -227,6 +229,16 @@ def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Scrip
         for scene in draft.scenes
     ]
     return Script(title=draft.title or title, scenes=scenes)
+
+
+class ViewFile(BaseModel):
+    """A view's own file as it is on disk, with what reading it warned about."""
+
+    view_id: str
+    title: str
+    path: str
+    text: str
+    warnings: list[str] = Field(default_factory=list)
 
 
 class SiteInfo(BaseModel):
@@ -2558,6 +2570,28 @@ class Brain:
         if removed:
             self.store.compact()
         return Kept(removed=removed, report=self.storage())
+
+    def view_file(self, view_id: str) -> ViewFile:
+        """The file of a view as it is now, for showing and editing it in the app. Its warnings come from reading the
+        file alone: no model is asked, so this never waits."""
+        text = self.compiler.view_text(view_id)
+        if not text:
+            raise BadInput(f"There is no view file for {view_id}.")
+        title, _ = parse_sections(text)
+        # A view not compiled yet says its rules are still to come: that is no fault of the file.
+        warnings = [warning for warning in self.compiler.compiled(view_id, use_model=False).warnings if not warning.endswith(STILL_COMPILING)]
+        return ViewFile(view_id=view_id, title=title or view_id, path=str(self.paths.views / f"{view_id}.md"), text=text, warnings=warnings)
+
+    def save_view_file(self, view_id: str, text: str) -> ViewFile:
+        """Writes a view's file as typed in the app: the same as saving it from any editor."""
+        if not text.strip():
+            raise BadInput("An empty file would leave the view with nothing to show. Keep at least its title line.")
+        if len(text) > MAX_VIEW_FILE_CHARS:
+            raise BadInput("That is too long for a view's file.")
+        if not self.compiler.view_text(view_id):
+            raise BadInput(f"There is no view file for {view_id}.")
+        write_atomic(self.paths.views / f"{view_id}.md", f"{text.rstrip()}\n")
+        return self.view_file(view_id)
 
     def overview(self, view_id: str) -> Overview:
         _, sections = parse_sections(self.compiler.view_text(view_id))

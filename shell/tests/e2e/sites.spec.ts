@@ -20,9 +20,13 @@ async function x_session(harness: Harness, signed_in: boolean): Promise<void> {
   }, [world.base_url, signed_in] as const)
 }
 
+// Asks for the sheet and waits for it: the reply is a placeholder until the answer is there.
 async function sheet(harness: Harness): Promise<string> {
+  const sheets = harness.chrome.locator(".message.moi", { hasText: "The sites openMoi reads as you:" })
+  const before = await sheets.count()
   await harness.chat("/sites")
-  return harness.chrome.locator(".message.moi").last().innerText()
+  await expect(sheets).toHaveCount(before + 1, { timeout: 30_000 })
+  return sheets.last().innerText()
 }
 
 test("/sites says which site needs you, and that it reads once you have signed in here", async () => {

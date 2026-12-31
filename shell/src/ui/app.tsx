@@ -4,6 +4,7 @@ import type { SetupReply, SetupRequest } from "../shared/onboarding"
 import { Brand, Setup } from "./setup"
 import { createRoot } from "react-dom/client"
 import { linked_parts, matching_commands } from "../shared/commands"
+import { draft_note, draft_state, type FileSheet } from "../shared/file_sheet"
 import { KEEP_STOPS, keep_action, keep_effects, keep_label, keep_now, keep_size, size_words } from "../shared/storage"
 import type { ActionDecision, Activity, AgentRun, ChatEntry, GateChoice, OmniHit, ShellCommand, ShellState, StopScreen, StorageSheet } from "../shared/types"
 
@@ -556,6 +557,49 @@ function stop_of(sheet: StorageSheet): number {
 
 // How long openMoi keeps what it read. Moving the slider only shows what a choice would hold and cost you; the
 // button under it is what changes anything.
+// A view's own file, read and edited here. The draft follows the file on disk while you have not typed; once you
+// have, a save from elsewhere is said and never takes your words away.
+function FileEditor({ sheet }: { sheet: FileSheet }) {
+  const [draft, set_draft] = useState(sheet.text)
+  const [opened, set_opened] = useState(sheet.text)
+  const take_file = () => {
+    set_draft(sheet.text)
+    set_opened(sheet.text)
+  }
+  useEffect(take_file, [sheet.view_id])
+  // The file changed on disk: an untouched draft follows it, and so does one that already says the same (your own save).
+  useEffect(() => {
+    if (draft === opened || draft === sheet.text) take_file()
+  }, [sheet.text])
+  const state = draft_state(draft, opened, sheet.text)
+  return (
+    <section className="file_sheet" aria-label={`The file of ${sheet.title}`}>
+      <div className="keep_heading">
+        <span>{sheet.title}: its file</span>
+        <button onClick={() => send({ type: "close_file" })}>Close</button>
+      </div>
+      <textarea
+        aria-label={`${sheet.title} as plain text`} spellCheck={false} value={draft}
+        onChange={(event) => set_draft(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+            event.preventDefault()
+            if (state !== "same") send({ type: "save_file", view_id: sheet.view_id, text: draft })
+          }
+        }}
+      />
+      {sheet.warnings.length > 0 && <ul className="file_warnings">{sheet.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
+      <p className="file_note" role="status">{draft_note(state)}</p>
+      <div className="file_actions">
+        <button className="keep_apply" disabled={state === "same"} onClick={() => send({ type: "save_file", view_id: sheet.view_id, text: draft })}>Save</button>
+        {state === "behind" && <button onClick={take_file}>Load</button>}
+        {state === "edited" && <button onClick={take_file}>Undo my edits</button>}
+        <button onClick={() => send({ type: "reveal_file" })}>Show in Finder</button>
+      </div>
+    </section>
+  )
+}
+
 function KeepSheet({ sheet }: { sheet: StorageSheet }) {
   const { report } = sheet
   const [stop, set_stop] = useState(stop_of(sheet))
@@ -637,6 +681,7 @@ function SidePanel({ state }: { state: ShellState }) {
       <StatusLine activities={state.activities} />
       <ConfirmSheet state={state} />
       {state.storage && <KeepSheet sheet={state.storage} />}
+      {state.file && <FileEditor sheet={state.file} />}
       <OmniboxResults state={state} />
       <PlayerBar state={state} />
       <section className="notices">
