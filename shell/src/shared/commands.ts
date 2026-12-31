@@ -251,6 +251,9 @@ export function format_mirror(mirror: Mirror): string {
   if (!mirror.sources.length && !mirror.views.length) return `Nothing was read in ${period}.`
   const lines = [`What your sources showed you in ${period}:`, ...mirror.sources.map(source_line)]
   if (mirror.views.length) lines.push("How you used your views:", ...mirror.views.map(view_line))
+  // The receipt for today, in counts: what was shown, what passed and what each rule took.
+  if (mirror.today?.listed) lines.unshift(`Today your sources showed you ${times(mirror.today.listed, "item")}. ${mirror.today.kept} passed your rules.`)
+  if (mirror.hidden?.length) lines.push("What your rules hid today:", ...mirror.hidden.map((hidden) => `* ${hidden.view_id}: ${hidden.count} by ${hidden.rule}`))
   return lines.join("\n")
 }
 
@@ -317,6 +320,20 @@ export function format_collections(collections: CollectionInfo[]): string {
 }
 
 // The answer, then each source it cites with its link, so a click opens the original.
-export function format_answer(answer: Answer): string {
-  return [answer.answer, ...answer.citations.map((citation) => `[${citation.number}] ${citation.title} ${citation.url}`)].join("\n")
+// A day as an answer cites it: 14 March, with the year when it is not this one.
+export function cited_day(date: string, today = new Date()): string {
+  const found = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+  if (!found) return ""
+  const month = new Date(Date.UTC(2000, Number(found[2]) - 1, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })
+  return `${Number(found[3])} ${month}${Number(found[1]) === today.getFullYear() ? "" : ` ${found[1]}`}`
+}
+
+// An answer with where and when each source was read, and how much there is on this Mac to answer from.
+export function format_answer(answer: Answer, today = new Date()): string {
+  const lines = answer.citations.map((citation) => {
+    const read = [citation.site, citation.date ? cited_day(citation.date, today) : ""].filter(Boolean).join(", ")
+    return `[${citation.number}] ${citation.title}${read ? ` (${read})` : ""} ${citation.url}`
+  })
+  const kept = answer.kept ? [`${answer.kept.toLocaleString("en-US")} ${answer.kept === 1 ? "thing" : "things"} kept on your Mac.`] : []
+  return [answer.answer, ...lines, ...kept].join("\n")
 }

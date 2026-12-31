@@ -102,7 +102,7 @@ from moi_brain.mashups import (
 )
 from moi_brain.md import parse_sections, replace_section, section_text
 from moi_brain.memory import JOURNAL_DAYS, TOPIC_FILES, Memory
-from moi_brain.mirror import MAX_DAYS, Mirror, build_mirror
+from moi_brain.mirror import MAX_DAYS, DayCount, HiddenCount, Mirror, build_mirror, day_counts
 from moi_brain.packs import PackError, install, installed_pack, merged_policy, public_key, verified_pack
 from moi_brain.policy import Mode, load_policy, policy_for
 from moi_brain.rank import PAGE_SIZE, Circles, Order, applies, kept_share, rank
@@ -112,6 +112,7 @@ from moi_brain.storage import PACE_WINDOW, KeepChoice, Kept, StorageReport, fold
 from moi_brain.store import Store, rewritten
 from moi_brain.tag import Tagger, is_judged, rule_topics, watch_judgments, watch_list
 from moi_brain import tools
+from moi_brain.honest import is_paid, left_out, real_total, without_pushes
 from moi_brain.travel import PLACE_NAME, Travel, places, with_place
 from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
@@ -179,6 +180,27 @@ def form_due(ready: Ready, now: datetime, made_for: object) -> datetime | None:
     except ValueError:
         made = False
     return None if made or now.astimezone() - due > FORM_MISSED else due
+
+
+def group_notes(page: list[ViewItem]) -> list[ViewItem]:
+    """A page whose first card of each group says what the group holds on it: "3 posts from 3 sites". A page with no
+    groups is given back as it is."""
+    holds: dict[str, tuple[int, set[str]]] = {}
+    for entry in page:
+        if entry.group:
+            count, sites = holds.get(entry.group, (0, set()))
+            holds[entry.group] = (count + 1, sites | {source_name(entry.item.source_id)})
+    if not holds:
+        return page
+    noted: list[ViewItem] = []
+    last = None
+    for entry in page:
+        if entry.group and entry.group != last:
+            count, sites = holds[entry.group]
+            entry = entry.model_copy(update={"group_note": f"{count} post{'' if count == 1 else 's'} from {len(sites)} site{'' if len(sites) == 1 else 's'}"})
+        last = entry.group
+        noted.append(entry)
+    return noted
 
 
 def held_words(hours: float) -> str:
@@ -367,6 +389,11 @@ class ViewPage(BaseModel):
     open_form_stale: bool = False
     # Words are still being written for items on this page (a rewritten headline, a translation).
     writing: bool = False
+    # Today, for this view: how many items its sources showed, how many passed its rules and what each hide rule took.
+    today: DayCount = Field(default_factory=DayCount)
+    hidden: list[HiddenCount] = Field(default_factory=list)
+    # How the view is piled now, when you asked at a touch: "topic" or "person"; empty as it comes.
+    piled: str = ""
     # The language the view is shown in, when it is not its own.
     language: str = ""
     # Per source, the share of its items your rules let through, so the shell reads enough ahead.
@@ -526,6 +553,8 @@ class Brain:
         self.writer = Writer(self.store, self.gateway, self.changes.publish)
         # The language you asked a view to be shown in (/as Spanish) since openMoi started; empty for its own words.
         self.languages: dict[str, str] = {}
+        # How you asked a view to be piled at a touch since openMoi started: "topic" or "person".
+        self.piles: dict[str, str] = {}
         self.mac = MacHelper(mac_helper)
         self.travel = Travel(self.mac, self.places_text, paths.travel_times)
         self.tagger = Tagger(self.store, self.gateway, paths.tagging_state, self.watch_list, self.watch_judgments, self.changes.publish, self.travel)
@@ -1853,15 +1882,29 @@ class Brain:
         self.source_status[(source_id, source_id)] = "ok"
         return self.store_records(source_id, records, page_url)
 
-    def ingest_page(self, view_id: str, source_id: str, records: list[dict[str, Any]], page_url: str | None) -> tuple[list[Item], list[ViewItem]]:
-        """A Mine page: its items in page order, filtered and boosted by the site view's rules.
+    def ingest_page(self, view_id: str, source_id: str, records: list[dict[str, Any]], page_url: str | None) -> tuple[list[Item], list[ViewItem], str]:
+        """A Mine page: its items in page order, filtered and boosted by the site view's rules, and one line saying
+        what the page pushed that was left out. Results the page marks as paid for are not kept or drawn; lines
+        that hurry you are taken out of what is shown; a price comes with the fees the page states beside it.
 
         Topic rules need tags before the page can be shown, so those pages are tagged right away.
         """
         compiled = self.compiler.compiled(check_view_id(view_id))
-        items = self.store_records(source_id, records, page_url, tag_now=needs_tags(compiled))
+        unpaid = [record for record in records if not is_paid(record)]
+        items = self.store_records(source_id, unpaid, page_url, tag_now=needs_tags(compiled))
         ranked, _ = rank(items, compiled.rules, self.clock(), limit=len(items), order="page", circles=self.circles())
-        return items, ranked
+        pushes: list[str] = []
+        shown: list[ViewItem] = []
+        for entry in ranked:
+            title, in_title = without_pushes(entry.item.title or "")
+            text, in_text = without_pushes(entry.item.text or "")
+            total = real_total(entry.item)
+            pushes += [*in_title, *in_text]
+            if in_title or in_text or total:
+                plain = entry.item.model_copy(update={"title": title or entry.item.title, "text": text or None})
+                entry = entry.model_copy(update={"item": plain, "details": [*([total] if total else []), *entry.details]})
+            shown.append(entry)
+        return items, shown, left_out(len(records) - len(unpaid), pushes)
 
     def lens_state(self, view_id: str, kind: str) -> tuple[bool, str]:
         """Whether the lens for this view and kind is stale, plus the layout hash it should be built for."""
@@ -1906,6 +1949,15 @@ class Brain:
         except tools.ToolError as error:
             return VoiceState(human=False, message=str(error))
         return VoiceState(human=True, message=said)
+
+    def pile(self, view_id: str, by: str) -> str:
+        """Piles a view by topic or by person from now until openMoi stops, or gives it back as it comes."""
+        if by:
+            self.piles[check_view_id(view_id)] = by
+        else:
+            self.piles.pop(check_view_id(view_id), None)
+        self.changes.publish()
+        return by
 
     def places_text(self) -> str:
         return read_text(self.paths.memory / PLACES_FILE)
@@ -2065,6 +2117,7 @@ class Brain:
         if edition:
             entries = [(item, seen_at) for item, seen_at in entries if item.fetched_at <= edition.cutoff]
         items = [item for item, _ in entries]
+        today, hidden = day_counts(items, compiled.rules, now, self.circles(), view_id)
         # What you keep in a collection stays until you take it out, seen or not.
         long_seen = seen_long_ago(entries, max(now - SEEN_KEEP, edition.at) if edition else now - SEEN_KEEP) - kept
         if needs_tags(compiled) and self.tagger.healthy:
@@ -2096,7 +2149,14 @@ class Brain:
             items, order = sorted(items, key=lambda item: item.published_at or item.fetched_at), "page"
         seen = {item.item_id for item, seen_at in entries if seen_at}
         items, held = self.released(items, compiled.rules, now, circles)
-        ranked, has_more = rank(items, compiled.rules, now, set(exclude_ids) | long_seen, limit, order, circles, seen, self.ranker, compiled.explore, people, match.kind == "same_story")
+        # Piled at a touch: by person as a same person recipe would, by topic as a group rule would, over whatever
+        # the file says. Nothing is written to the file.
+        piled = self.piles.get(view_id, "")
+        if piled == "person":
+            people = person_groups(items, people_links(self.memory.topic_text("people.md")))
+        rules = [*compiled.rules, Rule(do="group_by", group_field="topic")] if piled == "topic" else compiled.rules
+        ranked, has_more = rank(items, rules, now, set(exclude_ids) | long_seen, limit, order, circles, seen, self.ranker, compiled.explore, people, match.kind == "same_story")
+        ranked = group_notes(ranked)
         if held:
             ranked = [entry.model_copy(update={"reasons": [*entry.reasons, held[entry.item.item_id][0]], "details": [*entry.details, *held[entry.item.item_id][1]]}) if entry.item.item_id in held else entry for entry in ranked]
         if match.kind == "enrich" and match.target:
@@ -2150,6 +2210,9 @@ class Brain:
             open_form_stale=bool(opened) and self.form_stale(view_id, "feed", opened),
             writing=writing,
             language=(self.view_language(view_id) or ("", ""))[0],
+            today=today,
+            hidden=hidden,
+            piled=piled,
             keep_rate=kept_share(items, compiled.rules, now, circles),
             reading=reading,
             edition=edition.at if edition else None,

@@ -23,7 +23,14 @@ from moi_brain.lenses import LENS_KINDS
 DEFAULT_LAYOUT = "Clean and readable."
 TOKEN_NAME = re.compile(r"(--[\w-]+)\s*:")
 MAX_EDITS = 40
-HELPER_API = """moi.on_render((items, cursor, note, title) => {})   replace everything with these items. Optional note and view title are plain text.
+HELPER_API = """moi.on_render((items, cursor, note, title, scene, about) => {})   replace everything with these items. Optional note and
+                                       view title are plain text. about, when given, is {receipt, piled}: receipt is
+                                       one line saying what the person's rules did today ("12 of 600 passed your
+                                       rules today. Hidden: ..."), to show small near the title; piled is how the
+                                       view is piled now ("topic", "person" or ""). scene is only for a film's page
+moi.pile(by)                           pile the view by "topic", by "person" or as it comes (""), on a click only; the
+                                       host draws it again, each pile's first entry carrying group and group_note
+                                       ("3 posts from 3 sites") for its heading
 moi.on_append((items, cursor) => {})   add these items below, skipping item ids already shown
 moi.on_sheet((sheet) => {})            only for a form that asked for a script: what openMoi wrote for it, after a render
 moi.ready()                            call once after registering both listeners; the host then sends the first render

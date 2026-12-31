@@ -6,9 +6,9 @@ from operator import attrgetter
 
 from pydantic import BaseModel, Field
 
-from moi_brain.compile import CompiledView, Judgment
+from moi_brain.compile import CompiledView, Judgment, Rule
 from moi_brain.items import JUDGED_PREFIX, Item
-from moi_brain.rank import Circles, applies
+from moi_brain.rank import Circles, applies, describe, live
 
 MAX_DAYS = 30
 
@@ -25,6 +25,34 @@ class SourceMirror(BaseModel):
     judged: dict[str, int] = Field(default_factory=dict)
 
 
+class HiddenCount(BaseModel):
+    """What one hide rule took today, in the rule's own few words ("topic politics")."""
+
+    rule: str
+    count: int
+    view_id: str = ""
+
+
+class DayCount(BaseModel):
+    """Today alone: how many items came and how many no hide rule took. kept is the same count across every view,
+    passed the one for a single view."""
+
+    listed: int = 0
+    kept: int = 0
+    passed: int = 0
+
+
+def day_counts(items: list[Item], rules: list[Rule], now: datetime, circles: Circles, view_id: str = "") -> tuple[DayCount, list[HiddenCount]]:
+    """What a view's sources showed today, on your clock, and what its hide rules took. An item counts for every
+    rule that hides it; it passed when none does. A rule that took nothing is not listed."""
+    start = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    todays = [item for item in items if item.fetched_at >= start]
+    hides = [rule for rule in live(rules, now) if rule.do == "hide" and rule.when is not None]
+    taken = [HiddenCount(rule=describe(rule.when), count=sum(applies(rule, item, now, circles) for item in todays), view_id=view_id) for rule in hides]
+    passed = sum(not any(applies(rule, item, now, circles) for rule in hides) for item in todays)
+    return DayCount(listed=len(todays), passed=passed), [hidden for hidden in taken if hidden.count]
+
+
 class ViewMirror(BaseModel):
     view_id: str
     visits: int = 0
@@ -37,6 +65,9 @@ class Mirror(BaseModel):
     since: datetime
     sources: list[SourceMirror]
     views: list[ViewMirror]
+    # Today alone, across every source a view reads, and what each view's hide rules took today.
+    today: DayCount = Field(default_factory=DayCount)
+    hidden: list[HiddenCount] = Field(default_factory=list)
 
 
 def kept_by_some_view(item: Item, views: list[CompiledView], now: datetime, circles: Circles) -> bool:
@@ -75,4 +106,8 @@ def build_mirror(
         for view_id, counts in sorted(moments.items())
     ]
     ordered = sorted(sorted(sources.values(), key=attrgetter("source_id")), key=attrgetter("listed"), reverse=True)
-    return Mirror(days=days, since=now - timedelta(days=days), sources=ordered, views=used)
+    start = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    todays = [item for item, _ in entries if item.source_id in read and item.fetched_at >= start]
+    today = DayCount(listed=len(todays), kept=sum(kept_by_some_view(item, views, now, circles) for item in todays))
+    hidden = [taken for view in views for taken in day_counts([item for item in todays if item.source_id in view.source_ids()], view.rules, now, circles, view.view_id)[1]]
+    return Mirror(days=days, since=now - timedelta(days=days), sources=ordered, views=used, today=today, hidden=hidden)

@@ -80,7 +80,9 @@ test("nested rules, pins and groups shape the feed in the real app", async () =>
     )
     expect(text).not.toContain("Election results shake up tech policy")
     const [groups] = await harness.in_lenses<string[]>('Array.from(document.querySelectorAll(".group"), (node) => node.innerText)')
-    expect(groups).toEqual(["TECH", "NEWS"])
+    // Each group's heading names it and says what it holds.
+    expect(groups.map((heading) => heading.replace(/\d+ posts? from \d+ sites?$/, ""))).toEqual(["TECH", "NEWS"])
+    expect(groups.every((heading) => /\d+ posts? from 1 site$/.test(heading))).toBe(true)
     expect(text.indexOf("TECH")).toBeLessThan(text.indexOf("A tour of the new space telescope images"))
     expect(text.indexOf("A tour of the new space telescope images")).toBeLessThan(text.indexOf("NEWS"))
     expect(text).toContain("pinned: topic science")

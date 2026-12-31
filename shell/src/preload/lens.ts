@@ -2,7 +2,7 @@
 import { contextBridge, ipcRenderer } from "electron"
 import type { HostToLens, LensToHost, ViewItem } from "../shared/types"
 
-type Listener = (items: ViewItem[], cursor: string | null, note: string | null, title?: string, scene?: HostToLens["scene"]) => void
+type Listener = (items: ViewItem[], cursor: string | null, note: string | null, title?: string, scene?: HostToLens["scene"], about?: HostToLens["about"]) => void
 
 const listeners: Record<HostToLens["type"], Listener[]> = { render: [], append: [], update: [] }
 // What openMoi wrote for a form's lens that asked for a script comes on a channel of its own: no item changes.
@@ -131,7 +131,7 @@ ipcRenderer.on("moi:lens", (_event, message: HostToLens) => {
   const count = Array.isArray(message.items) ? message.items.length : 0
   if (message.type === "render") lessened.clear()
   try {
-    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title, message.scene)
+    for (const listener of listeners[message.type] ?? []) listener(message.items, message.cursor, message.note ?? null, message.title, message.scene, message.about ?? {})
   } finally {
     note_lessened(message.items)
     if (anchor) restore_anchor(anchor)
@@ -173,6 +173,9 @@ contextBridge.exposeInMainWorld("moi", {
     const card = cards_by_id().get(String(item_id))
     if (card) show_lessened(card)
     send({ type: "less_like_this", item_id: String(item_id) })
+  },
+  pile: (by: string) => {
+    if (by_you()) send({ type: "pile", by: by === "topic" || by === "person" ? by : "" })
   },
   make: (item_id: string, words: string) => {
     if (by_you()) send({ type: "make", item_id: String(item_id), words: String(words).slice(0, 300) })

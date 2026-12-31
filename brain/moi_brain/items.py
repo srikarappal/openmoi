@@ -96,6 +96,8 @@ class ViewItem(BaseModel):
     rewritten: dict[str, str] = Field(default_factory=dict)
     # What your show rules put on the card, in their order.
     details: list[Detail] = Field(default_factory=list)
+    # On the first card of a group: what the group holds ("3 posts from 3 sites"), for its heading.
+    group_note: str = ""
     # The collections you keep this item in, such as read_later.
     collections: list[str] = Field(default_factory=list)
 

@@ -168,6 +168,10 @@ export interface ViewItem {
   rewritten?: Record<string, string>
   // What your show rules put on the card, in their order ("commute", "34 min").
   details?: Array<{ label: string; value: string }>
+  // A rule you just wrote takes this card: it is struck through for a moment before the view is drawn again.
+  gone?: boolean
+  // On the first card of a group: what the group holds ("3 posts from 3 sites"), for its heading.
+  group_note?: string
   // The collections you keep this item in, such as read_later.
   collections?: string[]
 }
@@ -244,6 +248,11 @@ export interface ViewPage {
   open_form_stale?: boolean
   // Words are still being written for items on this page (a rewritten headline, a translation).
   writing?: boolean
+  // Today, for this view: how many items its sources showed, how many passed its rules and what each hide rule took.
+  today?: { listed: number; passed: number }
+  hidden?: Array<{ rule: string; count: number }>
+  // How the view is piled now, when you asked at a touch: "topic" or "person".
+  piled?: string
   // The language the view is shown in, when it is not its own.
   language?: string
   revision: number
@@ -305,6 +314,10 @@ export interface Mirror {
   since: string
   sources: SourceMirror[]
   views: ViewMirror[]
+  // Today alone, across every source: how many items they showed and how many passed your rules.
+  today?: { listed: number; kept: number }
+  // What each view's hide rules took today, by rule, in the rule's own few words.
+  hidden?: Array<{ view_id: string; rule: string; count: number }>
 }
 
 export type MomentKind = "visit" | "extended" | "early"
@@ -331,6 +344,8 @@ export interface IngestResult {
   // Positions of records the source had stored before.
   already?: number[]
   view_items: ViewItem[]
+  // A page you turned into your own: what it pushed that was left out, in one line; empty when nothing was.
+  note?: string
   lens_stale: boolean
   layout_hash: string
 }
@@ -360,6 +375,14 @@ export interface HostToLens {
   cursor: string | null
   // A line for the end of the list when the host has something to say there: an edition ended, one is being read.
   note?: string | null
+  // About the view as a whole, for its top: what your rules did today in one line ("12 of 600 passed your rules
+  // today. Hidden: ...") and how it is piled now ("topic", "person" or nothing, as it comes).
+  about?: ViewAbout
+}
+
+export interface ViewAbout {
+  receipt?: string
+  piled?: string
 }
 
 export type LensToHost =
@@ -376,6 +399,8 @@ export type LensToHost =
   | { type: "lookup"; item_id: string; entity: string }
   // One item made into a form (a digest, audio, a video, a poster), as the words say.
   | { type: "make"; item_id: string; words: string }
+  // The view piled another way at a touch: by topic, by person or as it comes. Nothing is written to its file.
+  | { type: "pile"; by: "topic" | "person" | "" }
 
 export type PageOp = "info" | "challenge" | "extract" | "scroll" | "skeleton" | "readability" | "text" | "transcript" | "structured"
 
@@ -425,11 +450,16 @@ export interface Citation {
   item_id: string
   title: string
   url: string
+  // Where it was read, as people call it ("Ars Technica"), and the day it was published or read.
+  site?: string
+  date?: string
 }
 
 export interface Answer {
   answer: string
   citations: Citation[]
+  // How many things are kept on this Mac to answer from.
+  kept?: number
 }
 
 export interface ActionAnchor {

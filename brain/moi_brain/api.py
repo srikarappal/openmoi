@@ -91,6 +91,8 @@ class IngestResponse(BaseModel):
     view_items: list[ViewItem] = Field(default_factory=list)
     lens_stale: bool = False
     layout_hash: str = ""
+    # A page you turned into your own: what it pushed that was left out, in one line; empty when nothing was.
+    note: str = ""
 
 
 class FollowsRequest(BaseModel):
@@ -118,6 +120,12 @@ class SheetRequest(BaseModel):
     form: str = Field(min_length=1, max_length=300)
     # The items the form is of when it is not the whole view: a page you turned into your own, or one item.
     item_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class PileRequest(BaseModel):
+    view_id: str
+    # How to pile the view: by topic, by person, or as it comes (empty).
+    by: Literal["topic", "person", ""] = ""
 
 
 class PlaceRequest(BaseModel):
@@ -343,9 +351,9 @@ def ingest(body: IngestRequest, brain: BrainDep) -> IngestResponse:
     if body.view_id is None:
         already = brain.already_stored(body.source_id, body.records, body.page_url)
         return IngestResponse(items=brain.ingest(body.source_id, body.records, body.page_url), already=already)
-    items, view_items = brain.ingest_page(body.view_id, body.source_id, body.records, body.page_url)
+    items, view_items, note = brain.ingest_page(body.view_id, body.source_id, body.records, body.page_url)
     stale, layout_hash = brain.lens_state(body.view_id, body.kind)
-    return IngestResponse(items=items, view_items=view_items, lens_stale=stale, layout_hash=layout_hash)
+    return IngestResponse(items=items, view_items=view_items, lens_stale=stale, layout_hash=layout_hash, note=note)
 
 
 @router.post("/follows")
@@ -751,6 +759,11 @@ def install_voice(brain: BrainDep) -> VoiceState:
 @router.post("/form/sheet")
 def form_sheet(body: SheetRequest, brain: BrainDep) -> Sheet:
     return brain.form_sheet(body.view_id, body.kind, body.form, body.item_ids)
+
+
+@router.post("/pile")
+def pile(body: PileRequest, brain: BrainDep) -> dict[str, str]:
+    return {"piled": brain.pile(body.view_id, body.by)}
 
 
 @router.post("/memory/place")

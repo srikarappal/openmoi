@@ -169,7 +169,11 @@ describe("LensContext", () => {
     expect(served?.status).toBe(200)
     await lens.protocols.get("moi-media")?.(new Request(token))
     const fetched = session.fromPartition("media").fetched
-    expect(fetched.map(([url]) => url)).toEqual(["https://i.example/a.jpg"])
+    // The item's picture is fetched once, however often the lens asks; so is the mark of each site, with no cookies either.
+    expect(fetched.map(([url]) => url).filter((url) => !url.endsWith("/favicon.ico"))).toEqual(["https://i.example/a.jpg"])
+    const marks = fetched.map(([url]) => url).filter((url) => url.endsWith("/favicon.ico"))
+    expect(new Set(marks).size).toBe(marks.length)
+    expect(fetched.every(([, init]) => (init as { credentials?: string }).credentials === "omit")).toBe(true)
     expect(fetched[0][1]).toMatchObject({ credentials: "omit", redirect: "manual" })
     context.send({ type: "render", items: [view_item("c")], cursor: null })
     expect([...context.rendered.keys()]).toEqual(["c"])

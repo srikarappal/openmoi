@@ -1,8 +1,8 @@
 // Runs any lens HTML in jsdom against a recording fake of the moi helper.
 import { JSDOM } from "jsdom"
-import type { SceneInfo, Sheet, ViewItem } from "../../src/shared/types"
+import type { SceneInfo, Sheet, ViewAbout, ViewItem } from "../../src/shared/types"
 
-type Listener = (items: ViewItem[], cursor: string | null, note?: string | null, title?: string, scene?: SceneInfo) => void
+type Listener = (items: ViewItem[], cursor: string | null, note?: string | null, title?: string, scene?: SceneInfo, about?: ViewAbout) => void
 
 export class FakeMoi {
   readonly sent: Array<Record<string, unknown>> = []
@@ -68,8 +68,11 @@ export class FakeMoi {
   less_like_this(item_id: string): void {
     this.sent.push({ type: "less_like_this", item_id })
   }
-  render(items: ViewItem[], cursor: string | null): void {
-    this.render_listener?.(items, cursor)
+  render(items: ViewItem[], cursor: string | null, title?: string, about: ViewAbout = {}): void {
+    this.render_listener?.(items, cursor, null, title, undefined, about)
+  }
+  pile(by: string): void {
+    this.sent.push({ type: "pile", by })
   }
   // One scene of a video or a poster, as the scene studio sends it.
   scene(items: ViewItem[], title: string, scene: SceneInfo): void {

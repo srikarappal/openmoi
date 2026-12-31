@@ -90,6 +90,12 @@ export interface CollectionInfo {
   views: Array<string>
 }
 
+export interface DayCount {
+  listed: number
+  kept: number
+  passed: number
+}
+
 export interface Detail {
   label: string
   value: string
@@ -108,6 +114,12 @@ export interface FormAsk {
   language: string
   made_for: string
   stale: boolean
+}
+
+export interface HiddenCount {
+  rule: string
+  count: number
+  view_id: string
 }
 
 export interface Item {
@@ -299,6 +311,7 @@ export interface ViewItem {
   summary_only: boolean
   rewritten: Record<string, string>
   details: Array<Detail>
+  group_note: string
   collections: Array<string>
 }
 
@@ -320,6 +333,9 @@ export interface ViewPage {
   open_form_hash: string
   open_form_stale: boolean
   writing: boolean
+  today: DayCount
+  hidden: Array<HiddenCount>
+  piled: string
   language: string
   keep_rate: Record<string, number>
   reading: boolean

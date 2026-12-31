@@ -47,6 +47,16 @@ export function lens_request_allowed(url: string): boolean {
 
 // Items as a lens gets them: each image (the item's, its author's picture and those of a reader article) through the
 // media proxy, so the lens never sees a web address it could load; an image the proxy will not take is left out.
+// Where a site keeps its own icon, for an item read on the web; nothing for an item from an app or a file.
+export function site_mark(url: string): string | null {
+  try {
+    const address = new URL(url)
+    return address.protocol === "https:" || address.protocol === "http:" ? `${address.origin}/favicon.ico` : null
+  } catch {
+    return null
+  }
+}
+
 export function with_media(items: ViewItem[], to_media: (url: string) => string | null): ViewItem[] {
   return items.map((view_item) => {
     const item = view_item.item
@@ -65,6 +75,11 @@ export function with_media(items: ViewItem[], to_media: (url: string) => string 
     const avatar_url = extra.avatar_url ? to_media(extra.avatar_url) : null
     if (avatar_url) extra.avatar_url = avatar_url
     else delete extra.avatar_url
+    // The mark of the item's site: the site's own icon, fetched like any picture of an item, with no cookies.
+    const mark = site_mark(item.url)
+    const site_icon = mark ? to_media(mark) : null
+    if (site_icon) extra.site_icon = site_icon
+    else delete extra.site_icon
     return { ...view_item, item: { ...item, image_url, extra } }
   })
 }
@@ -108,6 +123,8 @@ export function parse_lens_message(raw: unknown): LensToHost | null {
     case "lookup":
       if (!is_id(message.item_id) || typeof message.entity !== "string" || !message.entity.trim() || message.entity.length > MAX_ENTITY_LENGTH) return null
       return { type: "lookup", item_id: message.item_id, entity: message.entity }
+    case "pile":
+      return message.by === "topic" || message.by === "person" || message.by === "" ? { type: "pile", by: message.by } : null
     case "make":
       // The words name a form in plain letters ("a digest", "a two minute video"); nothing else goes to the maker.
       if (!is_id(message.item_id) || typeof message.words !== "string" || !/^[\p{L}\p{N} ,.'-]{2,120}$/u.test(message.words)) return null

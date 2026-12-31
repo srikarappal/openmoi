@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { BrainClient } from "../../src/main/brain"
 import type { LensContext, LensManager } from "../../src/main/lenses"
 import type { FillOutcome, ReaderPool } from "../../src/main/readers"
-import { ViewController, clock_time, view_lens_key } from "../../src/main/views"
+import { ViewController, receipt_line, clock_time, view_lens_key } from "../../src/main/views"
 import type { PageSource, ViewPage } from "../../src/shared/types"
 import { Tracked } from "./tracked"
 
@@ -452,6 +452,62 @@ describe("ViewController rendering", () => {
     Object.assign(lenses, { get: () => undefined })
     await views.redraw("feed")
     expect(render_count(context)).toBe(2)
+  })
+
+  it("says at the top of a view what its rules did today, and nothing when there is nothing to say", async () => {
+    const counted = { ...PAGE, today: { listed: 600, passed: 12 }, hidden: [{ rule: "topic politics", count: 14 }, { rule: "judged angry", count: 31 }, { rule: "topic crypto", count: 0 }] } as unknown as ViewPage
+    expect(receipt_line(counted)).toBe("12 of 600 passed your rules today. Hidden: 14 by topic politics, 31 by judged angry.")
+    expect(receipt_line(PAGE)).toBe("")
+    expect(receipt_line({ ...counted, hidden: [] } as unknown as ViewPage)).toBe("")
+    expect(receipt_line({ ...counted, today: { listed: 0, passed: 0 } } as unknown as ViewPage)).toBe("")
+    const { views, context } = render_setup([counted])
+    await views.show("feed")
+    const [render] = (context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0]).filter((message) => message.type === "render")
+    expect(render.about).toEqual({ receipt: "12 of 600 passed your rules today. Hidden: 14 by topic politics, 31 by judged angry.", piled: "" })
+  })
+
+  it("piles the view another way when the lens asks at a touch: the brain remembers how and the view is drawn again", async () => {
+    const piled = { ...PAGE, version: "v2", piled: "topic" } as unknown as ViewPage
+    const made = make_views([], [piled])
+    const pile = vi.fn(async () => ({ piled: "topic" }))
+    Object.assign(made.brain, { pile })
+    await made.views.on_event(made.context, { type: "pile", by: "topic" })
+    expect(pile).toHaveBeenCalledExactlyOnceWith("feed", "topic")
+    const renders = (made.context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0]).filter((message) => message.type === "render")
+    expect(renders).toHaveLength(1)
+    expect(renders[0].about.piled).toBe("topic")
+  })
+
+  it("strikes through the cards a rule you just wrote takes, for a moment, before the view is drawn without them", async () => {
+    vi.useFakeTimers()
+    try {
+      const entry = (item_id: string) => ({ item: { item_id, title: item_id, url: `https://example.com/${item_id}` }, reasons: [] })
+      const after = { ...PAGE, version: "v2", items: [entry("b")] } as unknown as ViewPage
+      const { views, context } = render_setup([after, after])
+      context.rendered.set("a", entry("a").item as never)
+      context.rendered.set("b", entry("b").item as never)
+      const sent = () => (context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0])
+      const edited = views.after_edit("feed")
+      await vi.advanceTimersByTimeAsync(10)
+      // First the card the rule takes is marked, alone; the view is not drawn again yet.
+      expect(sent()).toEqual([{ type: "update", items: [{ item: entry("a").item, reasons: [], gone: true }], cursor: null }])
+      await vi.advanceTimersByTimeAsync(1000)
+      await edited
+      expect(sent().map((message) => message.type)).toEqual(["update", "render"])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("strikes nothing when a rule takes nothing, takes everything or the view is still being read", async () => {
+    const entry = (item_id: string) => ({ item: { item_id, title: item_id, url: `https://example.com/${item_id}` }, reasons: [] })
+    for (const page of [{ ...PAGE, items: [entry("a"), entry("b")] }, { ...PAGE, items: [] }, { ...PAGE, items: [entry("b")], refreshing: true }]) {
+      const { views, context } = render_setup([page as unknown as ViewPage, { ...page, refreshing: false } as unknown as ViewPage])
+      context.rendered.set("a", entry("a").item as never)
+      context.rendered.set("b", entry("b").item as never)
+      await views.after_edit("feed")
+      expect((context.send as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0].type)).toEqual(["render"])
+    }
   })
 
   it("after an edit renders at once, then again once the brain finished retagging", async () => {

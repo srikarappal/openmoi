@@ -22,6 +22,17 @@
   .masthead time { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .13em; color: var(--muted); }
   .masthead h1 { font: 400 clamp(36px, 6vw, 78px)/1.08 var(--font-reader); letter-spacing: -.06em; margin: 10px 0 0; max-width: 58%; overflow-wrap: anywhere; text-wrap: balance; }
   .masthead h1.long { font-size: clamp(27px, 4vw, 48px); }
+  .masthead .receipt { margin: 12px 0 0; max-width: 58%; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .masthead .receipt:empty { display: none; }
+  /* How the view is piled, changed at a touch: as it comes, by topic or by person. */
+  .piles { display: flex; gap: 4px; margin: 14px 0 0; }
+  .piles[hidden] { display: none; }
+  .piles button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+  .piles button[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+  .group small { font: 12px/1 var(--font); letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 10px; }
+  /* A rule you just wrote takes this card: struck through for a moment, then the view is drawn without it. */
+  .card.gone { opacity: .42; transition: opacity .5s; }
+  .card.gone .title, .card.gone .text { text-decoration: line-through; }
   main { display: grid; grid-template-columns: minmax(0, 1fr); }
   main.grid { grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr)); gap: 18px; padding-block: 24px; }
   .card { position: relative; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; gap: clamp(18px, 3vw, 40px); align-items: center; padding-block: 24px; min-width: 0; }
@@ -127,7 +138,7 @@
 </style>
 </head>
 <body>
-<header class="masthead" hidden><section><time></time><h1 dir="auto"></h1></section></header>
+<header class="masthead" hidden><section><time></time><h1 dir="auto"></h1><p class="receipt"></p><div class="piles" hidden><button type="button" data-pile="">As it comes</button><button type="button" data-pile="topic">By topic</button><button type="button" data-pile="person">By person</button></div></section></header>
 <main id="items"></main>
 <footer id="footer"></footer>
 <script>
@@ -647,7 +658,12 @@
     for (const view_item of items) {
       if (rendered.has(view_item.item.item_id)) continue
       const group = view_item.group || null
-      if (group && group !== last_group) items_root.append(element("h2", "group", group_label(group)))
+      if (group && group !== last_group) {
+        const heading = element("h2", "group", group_label(group))
+        // What the pile holds, when the host says: "3 posts from 3 sites".
+        if (view_item.group_note) heading.append(element("small", "", view_item.group_note))
+        items_root.append(heading)
+      }
       last_group = group
       const node = is_reader(items) ? reader(view_item) : card(view_item)
       rendered.set(view_item.item.item_id, node)
@@ -665,9 +681,19 @@
     more_observer.observe(footer)
   }
 
-  moi.on_render((items, cursor, note, title) => {
+  // Piling the view another way is asked of the host, which draws it again; nothing is written to the view's file.
+  for (const button of document.querySelectorAll(".piles button")) button.addEventListener("click", () => moi.pile(button.dataset.pile))
+
+  moi.on_render((items, cursor, note, title, scene, about) => {
     const masthead = document.querySelector(".masthead")
     masthead.hidden = !title
+    // What your rules did today, under the view's name: counts, not shares.
+    masthead.querySelector(".receipt").textContent = (about && about.receipt) || ""
+    // A view can be piled by topic or by person at a touch, when the host can do that. It shows from the first
+    // drawing, since a view often fills after it: its items come as they are read.
+    const piles = masthead.querySelector(".piles")
+    piles.hidden = !moi.pile || !about || about.piled === undefined
+    for (const button of piles.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.pile === ((about && about.piled) || "")))
     if (title) {
       const heading = masthead.querySelector("h1")
       heading.textContent = title
@@ -714,6 +740,7 @@
           if ((view_item.related || []).length) found.push(related_list(view_item.related))
           if (found.length) body.querySelector(".chips").before(...found)
         }
+        node.classList.toggle("gone", Boolean(view_item.gone))
         // Words written since the card was drawn take their place; an update that says nothing of them leaves the card's words alone.
         if (view_item.rewritten) {
           const title = body.querySelector(".title")

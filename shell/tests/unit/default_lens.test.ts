@@ -163,6 +163,45 @@ describe("default lens groups and summary only cards", () => {
     expect(menu.open).toBe(false)
   })
 
+  it("says under the view's name what your rules did today, and strikes through a card a new rule takes", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    moi.render([view_item("a", { title: "Senate votes" }), view_item("b", { title: "A bakery wins" })], null, "Feed", { receipt: "12 of 600 passed your rules today. Hidden: 14 by topic politics." })
+    const document = dom.window.document
+    expect(document.querySelector(".masthead .receipt")?.textContent).toBe("12 of 600 passed your rules today. Hidden: 14 by topic politics.")
+    moi.update([{ ...view_item("a", { title: "Senate votes" }), gone: true }])
+    expect(document.querySelector("[data-item-id='a']")?.classList.contains("gone")).toBe(true)
+    expect(document.querySelector("[data-item-id='b']")?.classList.contains("gone")).toBe(false)
+    // A view with nothing to say about today shows no line.
+    moi.render([view_item("b", { title: "A bakery wins" })], null, "Feed")
+    expect(document.querySelector(".masthead .receipt")?.textContent).toBe("")
+    expect(document.querySelector(".card.gone")).toBeNull()
+  })
+
+  it("offers to pile the view by topic or person at a touch, and says on each pile what it holds", () => {
+    const { dom, moi } = run_lens(DEFAULT_LENS)
+    const items = [
+      { ...view_item("a", { title: "One" }), group: "Maya Chen", group_note: "2 posts from 2 sites" },
+      { ...view_item("b", { title: "Two" }), group: "Maya Chen" },
+      { ...view_item("c", { title: "Three" }), group: "Sam Lee", group_note: "1 post from 1 site" },
+    ]
+    moi.render(items, null, "Feed", { piled: "person" })
+    const document = dom.window.document
+    const piles = document.querySelector(".piles") as HTMLElement
+    expect(piles.hidden).toBe(false)
+    expect(Array.from(piles.querySelectorAll("button"), (button) => `${button.textContent}:${button.getAttribute("aria-pressed")}`)).toEqual(["As it comes:false", "By topic:false", "By person:true"])
+    expect(Array.from(document.querySelectorAll("h2.group"), (heading) => heading.textContent)).toEqual(["Maya Chen2 posts from 2 sites", "Sam Lee1 post from 1 site"])
+    expect(Array.from(document.querySelectorAll("h2.group small"), (note) => note.textContent)).toEqual(["2 posts from 2 sites", "1 post from 1 site"])
+    ;(piles.querySelectorAll("button")[1] as HTMLElement).click()
+    expect(moi.sent.at(-1)).toEqual({ type: "pile", by: "topic" })
+    ;(piles.querySelectorAll("button")[0] as HTMLElement).click()
+    expect(moi.sent.at(-1)).toEqual({ type: "pile", by: "" })
+    // A host that says nothing about piles shows no switch; one that does shows it even before the items come.
+    moi.render(items, null, "Feed")
+    expect(piles.hidden).toBe(true)
+    moi.render([], null, "Feed", { piled: "" })
+    expect(piles.hidden).toBe(false)
+  })
+
   it("puts what your own rules worked out for an item on its card, before the rest", () => {
     const { dom, moi } = run_lens(DEFAULT_LENS)
     moi.render(

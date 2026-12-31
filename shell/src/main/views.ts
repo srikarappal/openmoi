@@ -3,6 +3,7 @@
 // refill the view after your rules hide some, so the feed goes on like the site's own until a source ends.
 import { site_domain } from "../shared/address"
 import { source_name } from "../shared/names"
+import { sleep } from "../shared/timing"
 import type { CollectionInfo, ContentWanted, Item, LensToHost, Notice, PageSource, RawRecord, ViewItem, ViewPage, WatchAlert } from "../shared/types"
 import type { Track } from "./activity"
 import type { BrainClient } from "./brain"
@@ -15,6 +16,8 @@ const MAX_UPDATE = 500
 // How long a view on show is followed while words are written for its cards.
 const WRITING_MS = 10 * 60_000
 const MAX_WAIT_MS = 30_000
+// How long cards a new rule takes stay struck through before the view is drawn without them.
+const STRIKE_MS = 900
 const SETTLE_MS = 30_000
 const MORE_CURSOR = "more"
 // Past the stored items the lens may ask for more: the reader tabs then scroll their sources further.
@@ -107,6 +110,14 @@ function render_version(page: ViewPage): string {
   return `${page.version}@${page.edition ?? ""}`
 }
 
+// What a view's rules did today, in one line for its top; empty when it read nothing today or hides nothing.
+export function receipt_line(page: ViewPage): string {
+  const today = page.today
+  const hidden = (page.hidden ?? []).filter((taken) => taken.count > 0)
+  if (!today?.listed || !hidden.length) return ""
+  return `${today.passed} of ${today.listed} passed your rules today. Hidden: ${hidden.map((taken) => `${taken.count} by ${taken.rule}`).join(", ")}.`
+}
+
 function label_of(item: Item): string {
   return item.title || item.text?.slice(0, MAX_TITLE) || item.url
 }
@@ -194,6 +205,21 @@ export class ViewController {
     if (context) await context.serial(() => this.render(context))
   }
 
+  // A rule you just wrote takes cards you are looking at: they are struck through for a moment, so you see what
+  // the rule did, before the view is drawn again without them.
+  private async strike(context: LensContext): Promise<void> {
+    const shown = [...context.rendered.values()]
+    if (!shown.length) return
+    const page = await this.brain.view_page(context.view_id, [], Math.min(Math.max(shown.length, 1), MAX_UPDATE))
+    // Only what a rule takes: a view still reading or tagging says nothing sure about what stays.
+    if (page.refreshing) return
+    const staying = new Set(page.items.map((view_item) => view_item.item.item_id))
+    const taken = shown.filter((item) => !staying.has(item.item_id))
+    if (!taken.length || taken.length === shown.length) return
+    context.send({ type: "update", items: taken.map((item) => ({ item, reasons: [], gone: true })), cursor: null })
+    await sleep(STRIKE_MS)
+  }
+
   private async recheck_writing(context: LensContext): Promise<void> {
     const page = await context.serial(() => this.brain.view_page(context.view_id, [], Math.min(Math.max(context.rendered.size, 1), MAX_UPDATE)))
     await this.follow_writing(context, page)
@@ -230,7 +256,7 @@ export class ViewController {
 
   private paint(context: LensContext, page: ViewPage): void {
     this.furthest.delete(context.key)
-    context.send({ type: "render", title: this.title(context.view_id), items: page.items, ...this.footer(page) })
+    context.send({ type: "render", title: this.title(context.view_id), items: page.items, ...this.footer(page), about: { receipt: receipt_line(page), piled: page.piled ?? "" } })
     this.versions.set(context.view_id, render_version(page))
     const previous = this.summaries.get(context.view_id)
     if (previous !== undefined && previous !== page.summary) this.hooks.echo(`I understood: ${page.summary}`)
@@ -773,6 +799,7 @@ export class ViewController {
     const context = this.lenses.get(view_lens_key(view_id))
     if (!context) return
     await this.hooks.track(`Updating ${this.title(view_id)} with your change`, async () => {
+      await this.strike(context)
       const page = await context.serial(() => this.render(context))
       if (!page.refreshing) return
       await this.settle(context, page)
@@ -833,6 +860,10 @@ export class ViewController {
     } else if (message.type === "play" && item) {
       if (!this.hooks.play(item)) this.hooks.open_original(item.url)
       await this.brain.events([{ view_id: context.view_id, item_id: item.item_id, event_kind: "open" }])
+    } else if (message.type === "pile") {
+      // Piled another way at a touch: the brain remembers how while openMoi runs and the view is drawn again.
+      await this.brain.pile(context.view_id, message.by)
+      await context.serial(() => this.render(context))
     } else if (message.type === "make" && item) {
       this.hooks.make_of?.(context.view_id, item, message.words)
     } else if (item && (await this.item_event(item, message))) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { COMMANDS, format_mirror, format_model, format_search, help_text, linked_parts, matching_commands, parse_chat } from "../../src/shared/commands"
+import { COMMANDS, cited_day, format_answer, format_mirror, format_model, format_search, help_text, linked_parts, matching_commands, parse_chat } from "../../src/shared/commands"
 import type { Item, Mirror } from "../../src/shared/types"
 
 describe("parse_chat", () => {
@@ -141,6 +141,52 @@ describe("command hints", () => {
     expect(text).toBe(
       "fast: m via openrouter (hosted, key missing)\nsmart: llama3 via ollama (on this machine)\nPrivacy: hybrid. Hosted models see page outlines and layouts, never your items' text, except for summaries. Change it with /model privacy local, hybrid or cloud.",
     )
+  })
+})
+
+describe("format_answer", () => {
+  it("says where and when each source was read, and how much is kept on this Mac to answer from", () => {
+    const answer = {
+      answer: "Sodium cells charge faster [1] and cost less [2].",
+      citations: [
+        { number: 1, item_id: "a", title: "Sodium cells charge in minutes", url: "https://battery.example/1", site: "The Battery Letter", date: "2026-03-14" },
+        { number: 2, item_id: "b", title: "What a cell costs", url: "https://ars.example/2", site: "Ars Technica", date: "2025-11-02" },
+        { number: 3, item_id: "c", title: "An older note", url: "https://x.example/3" },
+      ],
+      kept: 41208,
+    }
+    expect(format_answer(answer, new Date(2026, 11, 31)).split("\n")).toEqual([
+      "Sodium cells charge faster [1] and cost less [2].",
+      "[1] Sodium cells charge in minutes (The Battery Letter, 14 March) https://battery.example/1",
+      "[2] What a cell costs (Ars Technica, 2 November 2025) https://ars.example/2",
+      "[3] An older note https://x.example/3",
+      "41,208 things kept on your Mac.",
+    ])
+    expect(format_answer({ answer: "Nothing answers that.", citations: [] })).toBe("Nothing answers that.")
+    expect([cited_day("2026-03-14", new Date(2026, 0, 1)), cited_day("not a day")]).toEqual(["14 March", ""])
+  })
+})
+
+describe("format_mirror today", () => {
+  it("opens with the day in counts and closes with what each rule hid", () => {
+    const mirror: Mirror = {
+      days: 7,
+      since: "2026-11-03T09:00:00Z",
+      sources: [{ source_id: "x", listed: 600, kept: 42, seen: 120, opened: 4, strangers: null, judged: {} }],
+      views: [],
+      today: { listed: 600, kept: 12 },
+      hidden: [{ view_id: "feed", rule: "topic politics", count: 14 }, { view_id: "feed", rule: "judged angry", count: 31 }],
+    }
+    expect(format_mirror(mirror).split("\n")).toEqual([
+      "Today your sources showed you 600 items. 12 passed your rules.",
+      "What your sources showed you in the last 7 days:",
+      "* x: 600 items, 7% passed your rules. You saw 120 and opened 4.",
+      "What your rules hid today:",
+      "* feed: 14 by topic politics",
+      "* feed: 31 by judged angry",
+    ])
+    // A day with nothing read says nothing about the day.
+    expect(format_mirror({ ...mirror, today: { listed: 0, kept: 0 }, hidden: [] }).split("\n")[0]).toBe("What your sources showed you in the last 7 days:")
   })
 })
 

@@ -49,7 +49,8 @@ test("scenario 1: an edition is read ahead, comes out with 15 items your rules k
     await recorder.quickly(() => eventually(cards, (count) => count > 0, 200_000))
     await recorder.say(`${out}: the edition is out. Your rules kept 15 of 36 posts.`)
     expect(await cards()).toBe(15)
-    const text = await harness.last_lens_text()
+    // No card of what the rules hide; the line at the top names the rules themselves and is not a card.
+    const text = (await harness.in_lenses<string>(`document.getElementById("items")?.innerText ?? ""`)).at(-1) ?? ""
     for (const hidden of ["crypto", "Sponsored", "furious", "Outrage"]) expect(text).not.toContain(hidden)
     await recorder.still("01_b_edition.png")
     await harness.in_lenses(`window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })`)

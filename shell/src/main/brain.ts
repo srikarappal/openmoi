@@ -405,6 +405,11 @@ export class BrainClient {
     return this.request("POST", "/voice/install", {})
   }
 
+  // The view piled another way until openMoi stops: by topic, by person, or as it comes (empty).
+  pile(view_id: string, by: string): Promise<{ piled: string }> {
+    return this.request("POST", "/pile", { view_id, by })
+  }
+
   // A place of yours that rules may name ("desk"); the answer is every place you have, by name.
   set_place(name: string, address: string): Promise<Record<string, string>> {
     return this.request("POST", "/memory/place", { name, address })

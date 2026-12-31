@@ -25,6 +25,8 @@ interface MinePage {
   kind: PageKind
   records: RawRecord[]
   view_items: ViewItem[]
+  // What the page pushed that was left out (sponsored results, lines that hurry you), said at its foot.
+  note?: string | null
 }
 
 export interface MineHooks {
@@ -121,13 +123,14 @@ export class MineController {
   private async rank(page: MinePage): Promise<void> {
     const result = await this.brain.ingest(page.source_id, page.records, page.target.url, page.view_id, page.kind)
     page.view_items = result.view_items
+    page.note = result.note || null
     if (result.lens_stale) this.hooks.lens_stale(page.view_id, page.kind, result.layout_hash)
   }
 
   on_ready(context: LensContext): void {
     const page = this.pages.get(context.key)
     if (!page) return
-    context.send({ type: "render", items: page.view_items, cursor: null })
+    context.send({ type: "render", items: page.view_items, cursor: null, note: page.note })
     this.hooks.painted?.(page.view_id)
   }
 
@@ -168,7 +171,7 @@ export class MineController {
     for (const [key, page] of this.pages) {
       if (page.view_id !== view_id) continue
       await this.rank(page)
-      this.lenses.get(key)?.send({ type: "render", items: page.view_items, cursor: null })
+      this.lenses.get(key)?.send({ type: "render", items: page.view_items, cursor: null, note: page.note })
     }
   }
 

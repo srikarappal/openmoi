@@ -239,7 +239,8 @@ describe("MineController", () => {
     expect(hooks.lens_stale).toHaveBeenCalledWith("site_news.example.com", "article", "h1")
     expect(mine.owns(context as unknown as LensContext)).toBe(true)
     mine.on_ready(context as unknown as LensContext)
-    expect(context.send).toHaveBeenCalledWith({ type: "render", items: [], cursor: null })
+    // The page pushed nothing, so its foot has nothing to say.
+    expect(context.send).toHaveBeenCalledWith({ type: "render", items: [], cursor: null, note: null })
   })
 
   it("opens originals and passes on less like this for rendered items only", async () => {

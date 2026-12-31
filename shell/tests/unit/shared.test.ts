@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { describe, expect, it, vi } from "vitest"
 import { normalize_address, site_domain, youtube_video_id } from "../../src/shared/address"
 import { looks_like_challenge } from "../../src/shared/challenge"
-import { LENS_CSP, lens_csp, lens_data_url, lens_request_allowed, parse_lens_message, sheet_for_lens, with_media, wrap_lens } from "../../src/shared/lens_doc"
+import { LENS_CSP, lens_csp, lens_data_url, lens_request_allowed, parse_lens_message, sheet_for_lens, site_mark, with_media, wrap_lens } from "../../src/shared/lens_doc"
 import { PendingRequests } from "../../src/shared/pending"
 import { Throttle, sleep, wait_for } from "../../src/shared/timing"
 
@@ -137,6 +137,10 @@ describe("lens documents", () => {
     expect(first.item.url).toBe("https://a.example/1")
     expect(JSON.parse(first.item.extra.blocks)).toEqual([{ type: "img", src: "moi-media://m/b.jpg" }, { type: "p", text: "x" }])
     expect(first.item.extra.site).toBe("a")
+    // The mark of the item's site is its own icon, through the proxy like any picture; an item from an app has none.
+    expect(first.item.extra.site_icon).toBe("moi-media://m/n.ico")
+    expect([site_mark("https://www.example.com/a/b?c=1"), site_mark("http://127.0.0.1:8080/x"), site_mark("moi-app://mail/1"), site_mark("not an address")]).toEqual(["https://www.example.com/favicon.ico", "http://127.0.0.1:8080/favicon.ico", null, null])
+    expect(with_media([{ item: { item_id: "m", url: "moi-app://mail/1", image_url: null, extra: { site_icon: "https://evil.example/x.png" } }, reasons: [] }] as never, to_media)[0].item.extra).toEqual({})
     expect(second.item.image_url).toBeNull()
     expect(second.item.extra.blocks).toBe("not json")
     expect(third).toEqual(plain)
@@ -185,6 +189,8 @@ describe("parse_lens_message", () => {
     [{ type: "act", item_id: "a", action: "reply", text: "hi" }, { type: "act", item_id: "a", action: "reply", text: "hi" }],
     [{ type: "lookup", item_id: "a", entity: "Instant Pot Duo", x: 1 }, { type: "lookup", item_id: "a", entity: "Instant Pot Duo" }],
     [{ type: "make", item_id: "a", words: " a two minute video ", x: 1 }, { type: "make", item_id: "a", words: "a two minute video" }],
+    [{ type: "pile", by: "topic", x: 1 }, { type: "pile", by: "topic" }],
+    [{ type: "pile", by: "" }, { type: "pile", by: "" }],
   ])("accepts %j", (raw, expected) => {
     expect(parse_lens_message(raw)).toEqual(expected)
   })
@@ -209,6 +215,8 @@ describe("parse_lens_message", () => {
     { type: "act", item_id: "a", action: "Place Order" },
     { type: "act", item_id: "a", action: "like", text: "x".repeat(6000) },
     { type: "act", item_id: "a" },
+    { type: "pile", by: "price" },
+    { type: "pile" },
     { type: "make", item_id: "a" },
     { type: "make", item_id: "a", words: "x" },
     { type: "make", item_id: "a", words: "a digest; rm -rf <b>" },
