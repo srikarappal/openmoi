@@ -25,6 +25,37 @@
   footer.alone { display: none; }
   .track { flex: 1; height: 0.5vh; background: var(--line); border-radius: 1vh; overflow: hidden; }
   .bar { height: 100%; background: var(--accent); }
+
+  /* A film is drawn in layers. plate: one picture alone, filling the frame, for the camera to move over. words: the
+     scene's line and whose it is, on nothing, laid over the pictures. credits: the card that closes the film. */
+  #film { display: none; }
+  body[data-layer="plate"] #scene, body[data-layer="words"] #scene, body[data-layer="credits"] #scene,
+  body[data-layer="plate"] footer, body[data-layer="words"] footer, body[data-layer="credits"] footer { display: none; }
+  body[data-layer="plate"], body[data-layer="credits"] { background: #14110f; }
+  body[data-layer="words"], html:has(body[data-layer="words"]) { background: transparent; }
+  body[data-layer="plate"] #film, body[data-layer="words"] #film, body[data-layer="credits"] #film { display: block; position: fixed; inset: 0; color: #fffdf8; }
+  #film > * { display: none; }
+  /* A scene with no picture gets a quiet ground, so the camera still has something to move over. */
+  body[data-layer="plate"] #film .plate { display: block; position: absolute; inset: 0; background: radial-gradient(120vh 90vh at 28% 30%, #3a2f27 0%, #1c1714 55%, #100d0b 100%); }
+  .plate img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+  body[data-layer="words"] #film .wide, body[data-layer="words"] #film .scrim, body[data-layer="words"] #film .said { display: block; }
+  /* Two bars make the frame wide; under the words the picture darkens so they read on anything. */
+  .wide { position: absolute; left: 0; right: 0; height: 6.5vh; background: #000; }
+  .wide.top { top: 0; }
+  .wide.bottom { bottom: 0; }
+  .scrim { position: absolute; left: 0; right: 0; bottom: 6.5vh; height: 62vh; background: linear-gradient(to top, rgba(0, 0, 0, .78) 0%, rgba(0, 0, 0, .5) 38%, rgba(0, 0, 0, 0) 100%); }
+  .said { position: absolute; left: 6vw; right: 6vw; bottom: 12vh; }
+  .said .view { font-size: 2.5vh; letter-spacing: 0.16em; text-transform: uppercase; opacity: .82; }
+  .said .line { font: 400 9.2vh/1.08 var(--font-reader); letter-spacing: -0.02em; margin: 1.6vh 0 0; max-width: 24ch; text-wrap: balance; text-shadow: 0 0.3vh 2.4vh rgba(0, 0, 0, .55); overflow-wrap: anywhere; }
+  .said .line.long { font-size: 6.2vh; max-width: 34ch; }
+  .said .by { display: flex; align-items: baseline; gap: 1.4vw; margin-top: 3vh; padding-top: 1.8vh; border-top: 0.25vh solid rgba(255, 253, 248, .55); width: fit-content; min-width: 22vw; font-size: 3.4vh; }
+  .said .by.nobody { display: none; }
+  .said .by .name { font-weight: 600; }
+  .said .by .from { opacity: .78; }
+  body[data-layer="credits"] #film .credits { display: grid; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 2.6vh; text-align: center; padding: 0 10vw; }
+  .credits .title { font: 400 7vh/1.1 var(--font-reader); letter-spacing: -0.02em; max-width: 26ch; text-wrap: balance; }
+  .credits .made { font-size: 2.9vh; opacity: .78; }
+  .credits .made:last-child { letter-spacing: 0.14em; text-transform: uppercase; font-size: 2.2vh; margin-top: 2vh; }
 </style>
 </head>
 <body>
@@ -37,6 +68,18 @@
   <div class="pictures" id="pictures"></div>
 </main>
 <footer id="footer"><span id="count"></span><div class="track"><div class="bar" id="bar"></div></div></footer>
+<div id="film">
+  <div class="plate" id="plate"></div>
+  <div class="wide top"></div>
+  <div class="scrim"></div>
+  <div class="said">
+    <div class="view" id="film_view"></div>
+    <h1 class="line" id="line"></h1>
+    <div class="by" id="by"><span class="name" id="by_name"></span><span class="from" id="by_from"></span></div>
+  </div>
+  <div class="wide bottom"></div>
+  <div class="credits" id="credits"></div>
+</div>
 <script>
   const LONG_HEADING = 64
 
@@ -63,8 +106,44 @@
     return figure
   }
 
+  // One layer of a film: a picture alone, the words alone or the closing card.
+  function draw_film(items, title, about) {
+    const shown = items.find((view_item) => view_item.item.image_url)
+    const plate = document.getElementById("plate")
+    plate.replaceChildren()
+    // Every item keeps an element, as in any lens; in a film only a plate shows a picture.
+    for (const view_item of items) {
+      const holder = element("div")
+      holder.dataset.itemId = view_item.item.item_id
+      if (about.layer === "plate" && shown && view_item === shown) {
+        const image = element("img")
+        image.alt = ""
+        image.src = view_item.item.image_url
+        image.referrerPolicy = "no-referrer"
+        image.addEventListener("error", () => image.remove(), { once: true })
+        holder.style.cssText = "position:absolute;inset:0"
+        holder.append(image)
+      }
+      plate.append(holder)
+    }
+    document.getElementById("film_view").textContent = about.view || ""
+    const line = document.getElementById("line")
+    line.textContent = title || ""
+    line.classList.toggle("long", (title || "").length > LONG_HEADING)
+    const by = about.by || []
+    document.getElementById("by").classList.toggle("nobody", !by.length)
+    document.getElementById("by_name").textContent = by[0] || ""
+    document.getElementById("by_from").textContent = by[1] || ""
+    document.getElementById("credits").replaceChildren(element("div", "title", title || ""), ...(about.credits || []).map((made) => element("div", "made", made)))
+  }
+
   moi.on_render((items, cursor, note, title, scene) => {
     const about = scene || { index: 0, total: 1, view: "", points: [] }
+    document.body.dataset.layer = about.layer || "whole"
+    if (about.layer && about.layer !== "whole") {
+      draw_film(items, title, about)
+      return
+    }
     const heading = document.getElementById("heading")
     heading.textContent = title || ""
     heading.classList.toggle("long", (title || "").length > LONG_HEADING)

@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from moi_brain.apps import Capability
-from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
+from moi_brain.brain import SEARCH_LIMIT, AppAccess, Brain, CollectionInfo, ContentWanted, FormAsk, LookupStart, VoiceState, MineRequest, MomentKind, Overview, PageSource, PeopleReply, SearchHit, ShopStart, ViewPage, ViewSchedule, WatchReport
 from moi_brain.content import MAX_CONTENT
 from moi_brain.watch import MAX_WATCH_TEXT
 from moi_brain.mirror import Mirror
@@ -30,6 +30,7 @@ from moi_brain.llm import LlmError, PrivacyBlocked
 from moi_brain.rank import PAGE_SIZE
 from moi_brain.onboarding import Connection, Filter, Onboarding, Preview, SaveView, Source, connect, reading_mode
 from moi_brain.forms import MAX_SCENES, Sheet
+from moi_brain.renditions import MAX_SHOTS
 from moi_brain.relay import CALL_TIMEOUT_SECONDS, RelayError
 from moi_brain.renditions import Rendition
 from moi_brain.storage import Kept, StorageReport
@@ -568,8 +569,9 @@ class RenditionRequest(BaseModel):
 
 
 class RenditionStep(BaseModel):
-    # The pictures the lens engine drew for its step, by file name.
-    drawn: list[str] = Field(default_factory=list, max_length=MAX_SCENES)
+    # The pictures the lens engine drew for its step, by file name: for a film, each scene's words and each of its
+    # shots, then the closing card.
+    drawn: list[str] = Field(default_factory=list, max_length=MAX_SCENES * (1 + MAX_SHOTS) + 1)
 
 
 class ToolInstall(BaseModel):
@@ -734,6 +736,16 @@ def lens(view_id: str, brain: BrainDep, kind: LensKind = "feed", form: Annotated
 @router.post("/form/ask")
 def form_ask(body: FormAskRequest, brain: BrainDep) -> FormAsk:
     return brain.form_ask(body.view_id, body.kind, body.words)
+
+
+@router.get("/voice")
+def voice(brain: BrainDep) -> VoiceState:
+    return brain.voice()
+
+
+@router.post("/voice/install")
+def install_voice(brain: BrainDep) -> VoiceState:
+    return brain.install_voice()
 
 
 @router.post("/form/sheet")

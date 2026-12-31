@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
 import { RenditionMaker, missing_text, ready_text, type RenditionHooks } from "../../src/main/renditions"
 import type { Studio } from "../../src/main/scenes"
-import { byte_range, clock, form_noun, rendition_title, stage_html, stage_url, MAX_RANGE_BYTES } from "../../src/shared/stage_doc"
+import { createHash } from "node:crypto"
+import { JSDOM } from "jsdom"
+import { byte_range, clock, form_noun, is_spoken, rendition_title, stage_html, stage_url, MAX_RANGE_BYTES, SPOKEN_CSP, STAGE_CSP, STAGE_SCRIPT, STAGE_SCRIPT_HASH } from "../../src/shared/stage_doc"
 import { parse_chat } from "../../src/shared/commands"
 import type { Drawing, Rendition } from "../../src/shared/types"
 
@@ -185,6 +187,56 @@ describe("the stage's page", () => {
     const digest = stage_html(rendition({ status: "ready", media_type: "text/markdown", script }))
     expect(digest).not.toMatch(/<video|<audio|<img/)
     expect(stage_url("a/b")).toBe("moi-stage://rendition/a%2Fb/")
+  })
+
+  it("runs one script for something spoken, the host's own, let through by its hash and by nothing else", () => {
+    expect(STAGE_SCRIPT_HASH).toBe(`sha256-${createHash("sha256").update(STAGE_SCRIPT).digest("base64")}`)
+    expect(SPOKEN_CSP).toBe(`${STAGE_CSP}; script-src '${STAGE_SCRIPT_HASH}'`)
+    const spoken = rendition({ status: "ready", media_type: "audio/mp4", seconds: 9, script, starts: [0], wave: [0, 40, 100, 250, -3] })
+    const page = stage_html(spoken)
+    expect(is_spoken(spoken)).toBe(true)
+    expect(page).toContain(`content="${SPOKEN_CSP}"`)
+    // Exactly one script, and it is the host's, whatever the items said.
+    expect(page.match(/<script/g)).toHaveLength(1)
+    expect(page).toContain(`<script>${STAGE_SCRIPT}</script></body>`)
+    expect(page).not.toContain("alert(1)</script>")
+    // The wave: one bar a number, never shorter than a sliver or taller than the box.
+    expect(page).toContain(`<div class="wave" aria-hidden="true"><i style="height:4%"></i><i style="height:40%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:4%"></i></div><audio`)
+    // Times that do not match the scenes, or none at all: the page as it always was, with no script.
+    for (const plain of [rendition({ status: "ready", media_type: "audio/mp4", script }), rendition({ status: "ready", media_type: "audio/mp4", script, starts: [0, 4] }), rendition({ status: "ready", media_type: "text/markdown", script, starts: [0] })]) {
+      expect(is_spoken(plain)).toBe(false)
+      expect(stage_html(plain)).not.toContain("<script")
+      expect(stage_html(plain)).toContain(`content="${STAGE_CSP}"`)
+    }
+    // A film has its pictures: it gets the words in time, and no wave.
+    expect(stage_html({ ...FILM, script, starts: [0], wave: [10, 20] })).not.toContain(`class="wave"`)
+  })
+
+  it("lights the words as the voice reaches them, the scene it is in and the wave behind it", () => {
+    const two = { title: "Morning", scenes: [{ heading: "First", narration: "one two three four", points: [], item_ids: [] }, { heading: "Second", narration: "five six", points: [], item_ids: [] }] }
+    const dom = new JSDOM(stage_html(rendition({ status: "ready", media_type: "audio/mp4", seconds: 10, script: two, starts: [0, 6], wave: [10, 20, 30, 40] })), { runScripts: "outside-only" })
+    const document = dom.window.document
+    const media = document.querySelector("audio") as HTMLAudioElement
+    let played = 0
+    Object.defineProperty(media, "duration", { value: 10 })
+    Object.defineProperty(media, "currentTime", { get: () => played, set: (value: number) => (played = value) })
+    media.play = async () => {}
+    dom.window.eval(STAGE_SCRIPT)
+    const said = () => Array.from(document.querySelectorAll("p span.said"), (word) => word.textContent)
+    const now = () => Array.from(document.querySelectorAll("section.now h2"), (heading) => heading.textContent)
+    const bars = () => document.querySelectorAll(".wave i.played").length
+    expect([said(), now(), bars()]).toEqual([[], ["First"], 0])
+    played = 3
+    media.dispatchEvent(new dom.window.Event("timeupdate"))
+    expect([said(), now(), bars()]).toEqual([["one", "two"], ["First"], 2])
+    played = 8
+    media.dispatchEvent(new dom.window.Event("timeupdate"))
+    expect([said(), now(), bars()]).toEqual([["five"], ["Second"], 4])
+    // A click on a scene goes to where it starts.
+    ;(document.querySelectorAll("section")[0] as HTMLElement).click()
+    expect(played).toBe(0)
+    ;(document.querySelectorAll("section")[1] as HTMLElement).click()
+    expect(played).toBe(6)
   })
 
   it("gives a player the part of the file it asks for", () => {

@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import wait_until_refreshed
@@ -11,6 +12,7 @@ from test_tools import FAKES, REAL, png
 
 from moi_brain import tools
 from moi_brain.config import Slot
+from moi_brain.items import source_name
 from moi_brain.renditions import PAUSE_SECONDS
 from moi_brain.tools import TOOLS
 
@@ -40,11 +42,13 @@ def draw(state: dict) -> list[str]:
 def make(client, view_id: str, words: str) -> tuple[dict, list[str]]:
     """Asks for a form and pumps its steps the way the shell does; the last state and the steps it went through."""
     state = client.post("/rendition", json={"view_id": view_id, "words": words}).json()
+    assert "status" in state, state
     steps = []
     while state["status"] == "working":
         steps.append(state["step"])
         body = {"drawn": draw(state)} if state["where"] == "shell" else {}
         state = client.post(f"/rendition/{state['rendition_id']}/step", json=body).json()
+        assert "status" in state, (steps, state)
     return state, steps
 
 
@@ -82,6 +86,12 @@ def test_audio_is_each_scene_spoken_then_put_together(client, fake_tools, paths)
     # Each scene lasts its words (the stand in speaks 2.5 a second) and a breath.
     spoken = sum(len(scene["narration"].split()) / 2.5 + PAUSE_SECONDS for scene in scenes)
     assert state["seconds"] == pytest.approx(spoken, abs=0.2)
+    # For the player: when each scene starts, and the wave of the whole reading.
+    assert state["starts"] == [0, pytest.approx(len(scenes[0]["narration"].split()) / 2.5 + PAUSE_SECONDS, abs=0.05)]
+    assert len(state["wave"]) in range(tools.WAVE_BARS - 2, tools.WAVE_BARS + 3) and all(0 <= bar <= 100 for bar in state["wave"])
+    # The note beside the file keeps both, so a form opened again later still shows its words in time.
+    note = json.loads(Path(f"{state['file']}.json").read_text())
+    assert note["starts"] == state["starts"] and note["wave"] == state["wave"]
 
 
 def test_audio_asked_for_in_another_language_is_spoken_by_a_voice_of_that_language(client, services, fake_tools, monkeypatch, tmp_path):
@@ -98,6 +108,28 @@ def test_audio_asked_for_in_another_language_is_spoken_by_a_voice_of_that_langua
     assert set(log.read_text().splitlines()) == {"default"}
 
 
+def test_a_human_voice_you_installed_reads_the_forms_and_the_brain_says_which_voice_reads(client, fake_tools, monkeypatch, paths):
+    loaded(client)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: SimpleNamespace(free=5 * 1024**3))
+    state = client.get("/voice").json()
+    assert (state["human"], state["can_install"]) == (False, False)
+    assert state["message"] == "Audio and video are read aloud by the voice of this Mac. A human voice (Orpheus, about 2.5 GB, kept and run on this Mac) can be fetched with /voice install: this Mac has 5 GB free and openMoi wants 8 GB before it fetches one."
+    # Asked to fetch it all the same: nothing is fetched, and the answer says why.
+    refused = client.post("/voice/install").json()
+    assert refused["human"] is False and "This Mac has 5.0 GB free" in refused["message"]
+    assert not paths.voice_marker.exists()
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: SimpleNamespace(free=40 * 1024**3))
+    assert client.get("/voice").json()["can_install"] is True
+    mac, _ = make(client, "feed", "read it to me in 40 seconds")
+    monkeypatch.setenv("MOI_VOICE", str(FAKES / "voice"))
+    assert client.get("/voice").json() == {"human": True, "can_install": False, "message": "Audio and video are read aloud in a human voice (Orpheus), on this Mac."}
+    human, _ = make(client, "feed", "read it to me in 41 seconds")
+    words = sum(len(scene["narration"].split()) for scene in human["script"]["scenes"])
+    # The stand in human voice speaks 3 words a second, the Mac's stand in 2.5: the same words run shorter.
+    assert human["seconds"] == pytest.approx(words / 3 + PAUSE_SECONDS * len(human["script"]["scenes"]), abs=0.3)
+    assert human["seconds"] < mac["seconds"]
+
+
 def test_a_video_is_the_same_script_with_scenes_the_lens_engine_draws(client, fake_tools, paths):
     loaded(client)
     state = client.post("/rendition", json={"view_id": "feed", "words": "a one minute video"}).json()
@@ -109,16 +141,31 @@ def test_a_video_is_the_same_script_with_scenes_the_lens_engine_draws(client, fa
     assert (state["step"], state["where"], state["doing"]) == ("scenes", "shell", "Drawing the scenes")
     drawing = state["drawing"]
     assert (drawing["width"], drawing["height"]) == (1280, 720) and "moi.on_render" in drawing["lens"]
-    assert [scene["index"] for scene in drawing["scenes"]] == [0, 1, 2] and all(scene["total"] == 3 for scene in drawing["scenes"])
-    assert all(scene["heading"] and Path(scene["file"]).parent == paths.rendition_work / state["rendition_id"] for scene in drawing["scenes"])
-    assert all(len(scene["items"]) == 1 and scene["items"][0]["item"]["title"] == scene["heading"] for scene in drawing["scenes"])
+    # A film is drawn in layers: each scene's words on nothing, each of its pictures alone, then the closing card.
+    drawn = [(Path(scene["file"]).name, scene["layer"], scene["index"]) for scene in drawing["scenes"]]
+    assert drawn == [
+        ("scene_00.png", "words", 0), ("plate_00_0.png", "plate", 0),
+        ("scene_01.png", "words", 1), ("plate_01_0.png", "plate", 1),
+        ("scene_02.png", "words", 2), ("plate_02_0.png", "plate", 2),
+        ("credits.png", "credits", 3),
+    ]  # fmt: skip
+    assert all(scene["total"] == 3 and scene["heading"] and Path(scene["file"]).parent == paths.rendition_work / state["rendition_id"] for scene in drawing["scenes"])
+    words = [scene for scene in drawing["scenes"] if scene["layer"] == "words"]
+    assert all(len(scene["items"]) == 1 and scene["items"][0]["item"]["title"] == scene["heading"] for scene in words)
+    # Under each scene's line: whose words they are, when the item says, and where they were read.
+    assert all(scene["by"] and scene["by"][-1] == source_name(scene["items"][0]["item"]["source_id"]) for scene in words)
+    assert all(scene["by"] == [] for scene in drawing["scenes"] if scene["layer"] != "words")
+    credits = drawing["scenes"][-1]
+    sources = {source_name(scene["items"][0]["item"]["source_id"]) for scene in words}
+    assert credits["credits"] == [f"Made from {len(sources)} source{'' if len(sources) == 1 else 's'}", "a film by openMoi"] and credits["heading"] == state["script"]["title"]
     state = client.post(f"/rendition/{state['rendition_id']}/step", json={"drawn": draw(state)}).json()
     assert (state["step"], state["where"]) == ("film", "brain")
     state = client.post(f"/rendition/{state['rendition_id']}/step", json={}).json()
     assert (state["status"], state["media_type"], Path(state["file"]).suffix) == ("ready", "video/mp4", ".mp4")
     asked = json.loads(Path(state["file"]).read_text())
-    assert asked["inputs"] == ["scene_00.png", "clip_00.wav", "scene_01.png", "clip_01.wav", "scene_02.png", "clip_02.wav"]
-    assert "scale=1920:1080" in asked["graph"]
+    assert asked["inputs"] == ["plate_00_0.png", "scene_00.png", "clip_00.wav", "plate_01_0.png", "scene_01.png", "clip_01.wav", "plate_02_0.png", "scene_02.png", "clip_02.wav", "credits.png"]
+    assert "scale=1920:1080" in asked["graph"] and "zoompan" in asked["graph"]
+    assert state["seconds"] == pytest.approx(sum(len(scene["narration"].split()) / 2.5 + PAUSE_SECONDS for scene in state["script"]["scenes"]) + tools.CREDITS_SECONDS, abs=0.3)
     assert client.post(f"/rendition/{state['rendition_id']}/step", json={}).status_code == 400
 
 

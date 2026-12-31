@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""A stand in for a human voice in tests: it writes a silent WAV whose length follows the words (3 a second, so a
+test can tell it from the Mac's voice at 2.5) and fails when the words say BROKEN."""
+
+import sys
+import wave
+from pathlib import Path
+
+RATE = 8000
+
+
+def main() -> None:
+    arguments = sys.argv[1:]
+    words = Path(arguments[arguments.index("--text-file") + 1]).read_text().split()
+    if "BROKEN" in words:
+        sys.exit("the voice lost its words")
+    with wave.open(arguments[arguments.index("--out") + 1], "wb") as clip:
+        clip.setnchannels(1)
+        clip.setsampwidth(2)
+        clip.setframerate(RATE)
+        clip.writeframes(b"\0\0" * int(max(len(words) / 3, 0.4) * RATE))
+
+
+if __name__ == "__main__":
+    main()

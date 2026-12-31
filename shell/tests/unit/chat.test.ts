@@ -430,6 +430,21 @@ describe("ChatController your data", () => {
   })
 })
 
+describe("ChatController voice", () => {
+  it("says which voice reads aloud, and fetches a human one only when you say install", async () => {
+    const voice = vi.fn(async () => ({ human: false, can_install: true, message: "Audio and video are read aloud by the voice of this Mac." }))
+    const install_voice = vi.fn(async () => ({ human: true, can_install: false, message: "The human voice is installed. Audio and video are read in it from now on." }))
+    const { chat, labels } = make_chat({ voice, install_voice } as unknown as Partial<BrainClient>)
+    await chat.send("/voice")
+    expect(last_reply(chat)).toBe("Audio and video are read aloud by the voice of this Mac.")
+    expect(install_voice).not.toHaveBeenCalled()
+    await chat.send("/voice install")
+    expect(install_voice).toHaveBeenCalledTimes(1)
+    expect(labels).toContain("Fetching the human voice")
+    expect(last_reply(chat)).toBe("The human voice is installed. Audio and video are read in it from now on.")
+  })
+})
+
 describe("ChatController places", () => {
   it("keeps a place of yours and says how rules may name it", async () => {
     const set_place = vi.fn(async () => ({ desk: "525 Market St, San Francisco" }))

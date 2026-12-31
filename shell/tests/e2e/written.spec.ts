@@ -50,11 +50,11 @@ test("/as Spanish puts the cards into Spanish in place, each with the site's own
     await expect(said(harness, /is back to its cards, in its own words\./)).toHaveCount(1, { timeout: 30_000 })
     await eventually(() => titles(harness), (text) => !text.includes("[Spanish]") && text.includes("New laptop chip"))
     expect(await harness.in_lenses<string>(OWN_WORDS).then((found) => found.join(""))).toBe("")
-    // Asked again, the words are there already: no model hears of it.
-    const kept = await words_written()
+    // Asked again, the words are there already: whatever arrived meanwhile is written, and nothing a second time.
     await harness.chat("/as Spanish")
     await eventually(() => titles(harness), (text) => text.includes("[Spanish] New laptop chip"))
-    expect(await words_written()).toBe(kept)
+    const written = (await world.model_calls("write")).flatMap((call) => (JSON.parse(call.payload.messages[1].content) as { items: Array<{ item_id: string }> }).items.map((item) => item.item_id))
+    expect(new Set(written).size).toBe(written.length)
   } finally {
     await harness.close()
   }

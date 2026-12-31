@@ -232,6 +232,11 @@ class Paths:
         return self.logs / "llm_calls.jsonl"
 
     @property
+    def voice_marker(self) -> Path:
+        """There once you installed the human voice."""
+        return self.state / "voice.json"
+
+    @property
     def forms_made(self) -> Path:
         """For each view that makes a form ahead: the ready time it was last made for."""
         return self.state / "forms_made.json"

@@ -15,7 +15,8 @@ const READY_TIMEOUT_MS = 8_000
 const RENDER_TIMEOUT_MS = 5_000
 const PICTURE_TIMEOUT_MS = 6_000
 const SETTLE_MS = 250
-const SCENE_FILE = /^scene_\d{2}\.png$/
+// A scene's words (or a poster), one of its pictures, or the card that closes a film.
+const SCENE_FILE = /^(scene_\d{2,3}|plate_\d{2,3}_\d|credits)\.png$/
 // Resolves once every picture of the scene has loaded or failed.
 const PICTURES_SETTLED = `Promise.all(Array.from(document.images, (image) => image.complete ? null : new Promise((done) => {
   image.addEventListener("load", done, { once: true })
@@ -37,11 +38,14 @@ export class SceneStudio implements Studio {
   // Draws every scene and writes each picture where the brain asked; the names of the files it wrote.
   async draw(drawing: Drawing): Promise<string[]> {
     if (drawing.scenes.some((scene) => !path.isAbsolute(scene.file) || !SCENE_FILE.test(path.basename(scene.file)))) throw new Error("a scene has no proper file to go to")
+    // See through, with no frame: a scene's words are photographed on nothing, to be laid over its moving pictures.
     const window = new BrowserWindow({
       show: false,
       width: drawing.width,
       height: drawing.height,
       useContentSize: true,
+      transparent: true,
+      frame: false,
       webPreferences: { ...lens_preferences(this.lens_preload), backgroundThrottling: false },
     })
     const contents = window.webContents
@@ -60,7 +64,7 @@ export class SceneStudio implements Studio {
           title: scene.heading,
           items: with_media(scene.items, (url) => media_url(contents.id, url)),
           cursor: null,
-          scene: { index: scene.index, total: scene.total, view: scene.view, points: scene.points },
+          scene: { index: scene.index, total: scene.total, view: scene.view, points: scene.points, layer: scene.layer ?? "whole", by: scene.by ?? [], credits: scene.credits ?? [] },
         }
         contents.send("moi:lens", message)
         await timing.promise

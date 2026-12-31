@@ -98,9 +98,20 @@ test("/as a video: the lens engine draws each scene, the brain's tools make the 
     expect(await harness.in_stage<string>("document.body.innerText")).toContain("Feed in brief")
     const [film] = made(harness)
     expect(film).toMatch(/_video\.mp4$/)
-    // The stand in for ffmpeg wrote what it was asked: three scenes, each a drawn picture with its spoken clip.
-    const asked = JSON.parse(harness.file(`renditions/feed/${film}`)) as { inputs: string[] }
-    expect(asked.inputs).toEqual(["scene_00.png", "clip_00.wav", "scene_01.png", "clip_01.wav", "scene_02.png", "clip_02.wav"])
+    // The stand in for ffmpeg wrote what it was asked: three scenes, each with its pictures as shots the camera
+    // moves over, its words drawn on nothing and laid on top and its spoken clip; then the closing card.
+    const asked = JSON.parse(harness.file(`renditions/feed/${film}`)) as { inputs: string[]; graph: string }
+    const scenes = asked.inputs.filter((name) => /^scene_\d\d\.png$/.test(name))
+    expect(scenes).toEqual(["scene_00.png", "scene_01.png", "scene_02.png"])
+    expect(asked.inputs.filter((name) => name.endsWith(".wav"))).toEqual(["clip_00.wav", "clip_01.wav", "clip_02.wav"])
+    for (const number of ["00", "01", "02"]) {
+      const at = asked.inputs.indexOf(`scene_${number}.png`)
+      expect(asked.inputs[at - 1]).toMatch(new RegExp(`^plate_${number}_\\d\\.png$`))
+      expect(asked.inputs[at + 1]).toBe(`clip_${number}.wav`)
+    }
+    expect(asked.inputs.at(-1)).toBe("credits.png")
+    expect(asked.graph).toContain("zoompan")
+    expect(asked.graph).toContain("overlay=0:0")
     // The file reaches the stage from its own address, a part at a time as a player asks and nothing else does.
     const address = (await stage_address(harness)) as string
     const served = await harness.app.evaluate(async ({ session }, url) => {
@@ -203,6 +214,38 @@ test("with the real voice and the real ffmpeg, a view becomes a video that plays
     expect([film?.width, film?.height]).toEqual([1920, 1080])
     expect(film?.seconds).toBeGreaterThan(3)
     if (process.env.MOI_KEEP_FILM) await harness.app.evaluate(({}, [from, to]) => process.getBuiltinModule("node:fs").copyFileSync(from, to), [path.join(harness.home, "renditions", "feed", made(harness)[0]), process.env.MOI_KEEP_FILM])
+  } finally {
+    await harness.close()
+  }
+})
+
+test("with the real voice, audio plays on a stage that draws its wave and lights the words as they are said", async () => {
+  test.skip(!REAL_FFMPEG || !existsSync("/usr/bin/say"), "needs the Mac's say and ffmpeg")
+  const harness = await Harness.launch(world, { env: { MOI_SAY: "", MOI_FFMPEG: "" } })
+  try {
+    await feed_loaded(harness)
+    await harness.chrome.locator(".composer input").fill("/as a 20 second audio")
+    await harness.chrome.locator(".composer input").press("Enter")
+    await expect(harness.chrome.locator(".message.moi", { hasText: "The audio of Feed is ready" })).toBeVisible({ timeout: 120_000 })
+    // The wave of the voice is drawn from the file itself: a bar for each stretch, some tall, some flat.
+    const bars = await eventually(
+      () => harness.in_stage<number[]>("Array.from(document.querySelectorAll('.wave i'), (bar) => parseInt(bar.style.height, 10))"),
+      (found) => (found?.length ?? 0) > 100,
+      30_000,
+    )
+    expect(Math.max(...(bars ?? []))).toBe(100)
+    expect((bars ?? []).filter((height) => height <= 10).length).toBeGreaterThan(3)
+    // It plays, and the one script the stage runs follows it: words light up, the scene is marked, the wave fills.
+    const followed = await eventually(
+      () =>
+        harness.in_stage<{ said: number; now: number; played: number; scripts: number; time: number }>(
+          "(() => ({ said: document.querySelectorAll('p span.said').length, now: document.querySelectorAll('section.now').length, played: document.querySelectorAll('.wave i.played').length, scripts: document.scripts.length, time: document.querySelector('audio').currentTime }))()",
+        ),
+      (found) => (found?.said ?? 0) > 2 && (found?.played ?? 0) > 2,
+      60_000,
+    )
+    expect(followed).toMatchObject({ now: 1, scripts: 1 })
+    expect(followed?.time).toBeGreaterThan(0.5)
   } finally {
     await harness.close()
   }

@@ -68,6 +68,13 @@ export interface SceneInfo {
   total: number
   view: string
   points: string[]
+  // How the page draws it: whole (a poster), one picture alone for the camera to move over (plate), the words alone
+  // on nothing to lay over the pictures (words), or the card that closes a film (credits).
+  layer?: "whole" | "plate" | "words" | "credits"
+  // Whose words a scene of a film is from: a name, then where it was read.
+  by?: string[]
+  // The lines of the closing card.
+  credits?: string[]
 }
 
 // One scene as the lens engine draws it and the file its picture goes to.
@@ -109,6 +116,9 @@ export interface Rendition {
   file: string
   media_type: string
   seconds: number
+  // Something spoken: when each scene starts, in seconds, and how loud the voice is along the way (0 to 100).
+  starts?: number[]
+  wave?: number[]
   made_at: string
   reused: boolean
   problem: string

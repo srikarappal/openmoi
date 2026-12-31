@@ -3,6 +3,7 @@
 import hashlib
 import json
 import queue
+import shutil
 import re
 import sys
 import os
@@ -110,6 +111,7 @@ from moi_brain.relay import RelayHub
 from moi_brain.storage import PACE_WINDOW, KeepChoice, Kept, StorageReport, folder_bytes, pace, settles_at
 from moi_brain.store import Store, rewritten
 from moi_brain.tag import Tagger, is_judged, rule_topics, watch_judgments, watch_list
+from moi_brain import tools
 from moi_brain.travel import PLACE_NAME, Travel, places, with_place
 from moi_brain.written import Writer, Writing, shown
 from moi_brain.shop import MAX_QUERY, ShopState, parse_price, price_note, product_key, search_urls, shop_source_id
@@ -203,6 +205,14 @@ def numbered_script(draft: Script, title: str, entries: list[ViewItem]) -> Scrip
         for scene in draft.scenes
     ]
     return Script(title=draft.title or title, scenes=scenes)
+
+
+class VoiceState(BaseModel):
+    """Which voice reads aloud: a human one you installed, or the Mac's own; and what to tell you about it."""
+
+    human: bool
+    can_install: bool = False
+    message: str
 
 
 class FormAsk(BaseModel):
@@ -1878,6 +1888,24 @@ class Brain:
         if asked is None:
             raise BadInput("Say which form: /as a newspaper, /as a table, /as flashcards.")
         return asked
+
+    def voice(self) -> VoiceState:
+        """Which voice reads audio and video aloud, and whether a human one can be fetched."""
+        human = tools.human_voice(self.paths.voice_marker) is not None
+        free_gb = shutil.disk_usage(self.paths.home).free / 1024**3
+        if human:
+            return VoiceState(human=True, message="Audio and video are read aloud in a human voice (Orpheus), on this Mac.")
+        room = f"this Mac has {free_gb:.0f} GB free, enough" if free_gb >= tools.VOICE_FREE_GB else f"this Mac has {free_gb:.0f} GB free and openMoi wants {tools.VOICE_FREE_GB:g} GB before it fetches one"
+        return VoiceState(human=False, can_install=free_gb >= tools.VOICE_FREE_GB, message=f"Audio and video are read aloud by the voice of this Mac. A human voice (Orpheus, about {tools.VOICE_GB} GB, kept and run on this Mac) can be fetched with /voice install: {room}.")
+
+    def install_voice(self) -> VoiceState:
+        """Fetches the human voice, after you said so. Too little room, or a voice that would not speak, is said in
+        words and changes nothing."""
+        try:
+            said = tools.install_voice(self.paths.voice_marker, shutil.disk_usage(self.paths.home).free)
+        except tools.ToolError as error:
+            return VoiceState(human=False, message=str(error))
+        return VoiceState(human=True, message=said)
 
     def places_text(self) -> str:
         return read_text(self.paths.memory / PLACES_FILE)

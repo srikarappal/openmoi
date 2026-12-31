@@ -24,7 +24,7 @@ from operator import attrgetter
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from moi_brain import tools
 from moi_brain.compile import BadInput
@@ -32,7 +32,7 @@ from moi_brain.config import Paths
 from moi_brain.files import write_atomic
 from moi_brain.enrich import language
 from moi_brain.forms import FORMS, MAX_ITEM_TEXT, STEPS, Form, FormSpec, Script, Where, as_markdown, asked_language, items_wanted, known_forms, parse_form
-from moi_brain.items import WEB_SCHEMES, ViewItem
+from moi_brain.items import WEB_SCHEMES, ViewItem, source_name
 from moi_brain.llm import LlmError
 from moi_brain.tools import ToolError, ToolNeed
 
@@ -44,6 +44,12 @@ FILM_HEIGHT = 1080
 # A breath after each scene's words before the next begins.
 PAUSE_SECONDS = 0.6
 MAX_PICTURES = 2
+# A scene of a film cuts between up to this many of its items' pictures.
+MAX_SHOTS = 3
+CREDITS_FILE = "credits.png"
+# How a scene is drawn: whole (a poster), one picture alone for the camera to move over (plate), the words alone
+# on nothing to lay over the pictures (words), or the card that closes a film (credits).
+Layer = Literal["whole", "plate", "words", "credits"]
 MAX_PICTURE_BYTES = 30_000_000
 PNG_START = b"\x89PNG\r\n\x1a\n"
 MAX_WORKING = 8
@@ -64,6 +70,11 @@ class SceneCard(BaseModel):
     points: list[str]
     items: list[ViewItem]
     file: str
+    layer: Layer = "whole"
+    # Whose words a scene of a film is from, for the line under them: a name, then where it was read.
+    by: list[str] = Field(default_factory=list)
+    # The lines of the closing card.
+    credits: list[str] = Field(default_factory=list)
 
 
 class Drawing(BaseModel):
@@ -94,6 +105,10 @@ class Rendition(BaseModel):
     file: str = ""
     media_type: str = ""
     seconds: float = 0
+    # Something spoken: when each scene starts, in seconds, and how loud the voice is along the way (0 to 100), so
+    # a player can show the words as they are said and draw the wave.
+    starts: list[float] = Field(default_factory=list)
+    wave: list[int] = Field(default_factory=list)
     made_at: datetime
     # What it was made from, as one fingerprint; reused says an earlier file with the same one was given back.
     made_from: str = ""
@@ -114,7 +129,16 @@ class Work:
     steps: list[str]
     entries: dict[str, ViewItem] = field(default_factory=dict)
     clips: list[tuple[Path, float]] = field(default_factory=list)
+    # A film: the pictures of each scene, each a shot, and every file the lens engine is to draw.
+    shots: list[list[Path]] = field(default_factory=list)
+    files: list[Path] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+def byline(entry: ViewItem) -> list[str]:
+    """Whose words a scene is from: their name when the item has one, then where it was read."""
+    name = entry.item.author_name or (f"@{entry.item.author_handle}" if entry.item.author_handle else "")
+    return [part for part in (name, source_name(entry.item.source_id)) if part]
 
 
 def explain(error: Exception) -> str:
@@ -266,21 +290,42 @@ class Renditions:
         work.folder.mkdir(parents=True, exist_ok=True)
         work.clips = []
         asked = asked_language(work.spec.words)
-        voice = tools.voice_for(asked[1] if asked else language(" ".join(scene.narration for scene in script.scenes)))
+        spoken = asked[1] if asked else language(" ".join(scene.narration for scene in script.scenes))
+        voice = tools.voice_for(spoken)
+        # The human voice speaks English; another language keeps the Mac's voice of that language.
+        human = tools.human_voice(self.paths.voice_marker) if spoken in ("en", "und") else None
         for number, scene in enumerate(script.scenes):
             clip = work.folder / f"clip_{number:02d}.wav"
-            work.clips.append((clip, tools.speak(scene.narration, clip, voice)))
+            work.clips.append((clip, tools.speak(scene.narration, clip, voice, human)))
 
     def drawing(self, work: Work) -> Drawing:
         script = work.rendition.script
         if script is None:
             raise BadInput("There is no script to draw.")
         work.folder.mkdir(parents=True, exist_ok=True)
-        cards = []
+        filmed = "film" in FORMS[work.rendition.form].steps
+        cards: list[SceneCard] = []
+        work.shots = []
         for number, scene in enumerate(script.scenes):
             shown = [work.entries[item_id] for item_id in scene.item_ids if item_id in work.entries]
-            pictured = [entry for entry in shown if entry.item.image_url] + [entry for entry in shown if not entry.item.image_url]
-            cards.append(SceneCard(index=number, total=len(script.scenes), view=work.rendition.title, heading=scene.heading or script.title, points=scene.points, items=pictured[:MAX_PICTURES], file=str(self.frame(work, number))))
+            pictured = [entry for entry in shown if entry.item.image_url]
+            about = {"index": number, "total": len(script.scenes), "view": work.rendition.title, "heading": scene.heading or script.title, "points": scene.points}
+            if not filmed:
+                cards.append(SceneCard(**about, items=[*pictured, *(entry for entry in shown if not entry.item.image_url)][:MAX_PICTURES], file=str(self.frame(work, number))))
+                continue
+            # A film: the words on nothing, then each picture alone, so the camera can move over the pictures
+            # while the words stay still. A scene with no picture gets one quiet ground to move over.
+            cards.append(SceneCard(**about, items=shown[:MAX_PICTURES], file=str(self.frame(work, number)), layer="words", by=byline(shown[0]) if shown else []))
+            plates = [work.folder / f"plate_{number:02d}_{shot}.png" for shot in range(max(1, min(len(pictured), MAX_SHOTS)))]
+            cards += [SceneCard(**about, items=pictured[shot : shot + 1], file=str(plate), layer="plate") for shot, plate in enumerate(plates)]
+            work.shots.append(plates)
+        if filmed:
+            sources = {source_name(work.entries[item_id].item.source_id) for scene in script.scenes for item_id in scene.item_ids if item_id in work.entries}
+            made_from = f"Made from {len(sources)} source{'' if len(sources) == 1 else 's'}" if sources else ""
+            cards.append(
+                SceneCard(index=len(script.scenes), total=len(script.scenes), view=work.rendition.title, heading=script.title, points=[], items=[], file=str(work.folder / CREDITS_FILE), layer="credits", credits=[line for line in (made_from, "a film by openMoi") if line])
+            )
+        work.files = [Path(card.file) for card in cards]
         return Drawing(lens=self.paths.scene_lens.read_text(), width=SCENE_WIDTH, height=SCENE_HEIGHT, scenes=cards)
 
     def frame(self, work: Work, number: int) -> Path:
@@ -292,7 +337,7 @@ class Renditions:
 
     def take_drawn(self, work: Work, drawn: list[str]) -> None:
         """The lens engine says it drew the scenes: every picture must be there, in the work folder and be a PNG."""
-        expected = self.frames(work)
+        expected = work.files or self.frames(work)
         if sorted(drawn) != sorted(frame.name for frame in expected):
             raise BadInput("The scenes are not all drawn.")
         for frame in expected:
@@ -306,14 +351,22 @@ class Renditions:
         """Each clip with how long its scene lasts: its words, then a breath."""
         return [(clip, round(seconds + PAUSE_SECONDS, 2)) for clip, seconds in work.clips]
 
+    def spoken(self, work: Work) -> None:
+        """When each scene starts and the wave of the whole reading, for the player."""
+        timed = self.timed(work)
+        work.rendition.starts = [round(sum(seconds for _, seconds in timed[:number]), 2) for number in range(len(timed))]
+        work.rendition.wave = tools.wave_of(timed)
+
     def sound(self, work: Work) -> None:
         target = self.target(work, FORMS[work.rendition.form])
+        self.spoken(work)
         self.done(work, target, tools.sound(self.timed(work), target))
 
     def film(self, work: Work) -> None:
         target = self.target(work, FORMS[work.rendition.form])
-        scenes = [(frame, clip, seconds) for frame, (clip, seconds) in zip(self.frames(work), self.timed(work), strict=True)]
-        self.done(work, target, tools.film(scenes, target, FILM_WIDTH, FILM_HEIGHT))
+        scenes = [tools.FilmScene(plates=plates, words=frame, clip=clip, seconds=seconds) for frame, plates, (clip, seconds) in zip(self.frames(work), work.shots, self.timed(work), strict=True)]
+        self.spoken(work)
+        self.done(work, target, tools.film(scenes, work.folder / CREDITS_FILE, target, FILM_WIDTH, FILM_HEIGHT))
 
     def keep(self, work: Work) -> None:
         """A poster: the one scene's picture, kept as it was drawn."""

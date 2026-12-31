@@ -396,6 +396,15 @@ export class BrainClient {
     return this.request("POST", "/form/sheet", { view_id, kind, form, item_ids }, RENDITION_STEP_MS)
   }
 
+  // Which voice reads audio and video aloud, and whether a human one can be fetched; then fetching it.
+  voice(): Promise<{ human: boolean; can_install: boolean; message: string }> {
+    return this.request("GET", "/voice")
+  }
+
+  install_voice(): Promise<{ human: boolean; can_install: boolean; message: string }> {
+    return this.request("POST", "/voice/install", {})
+  }
+
   // A place of yours that rules may name ("desk"); the answer is every place you have, by name.
   set_place(name: string, address: string): Promise<Record<string, string>> {
     return this.request("POST", "/memory/place", { name, address })

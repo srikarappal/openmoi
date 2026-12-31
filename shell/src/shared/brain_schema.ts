@@ -205,6 +205,8 @@ export interface Rendition {
   file: string
   media_type: string
   seconds: number
+  starts: Array<number>
+  wave: Array<number>
   made_at: string
   made_from: string
   reused: boolean
@@ -228,6 +230,9 @@ export interface SceneCard {
   points: Array<string>
   items: Array<ViewItem>
   file: string
+  layer: "whole" | "plate" | "words" | "credits"
+  by: Array<string>
+  credits: Array<string>
 }
 
 export interface Script {
